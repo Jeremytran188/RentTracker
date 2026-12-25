@@ -1,0 +1,124 @@
+import { roomName, tr } from "./i18n.mjs";
+import { add, advance, cents, money, overlaps, sum } from "./ledger.mjs";
+
+export function agreementStatus(a, today) {
+  if (a.start > today) return "Upcoming";
+  if (a.end && a.end < today) return "Ended";
+  return a.end && a.end <= add(today, 30) ? "Ending soon" : "Active";
+}
+
+export function depositState(a, held, today, hasActivity = false) {
+  if (!a.deposit && !held && !hasActivity) return { missing: 0, status: "No deposit required" };
+  const ended = a.end && a.end < today;
+  const missing = ended ? 0 : Math.max(0, a.deposit - held);
+  const status = ended ? (held ? "Return pending" : "Settled")
+    : missing ? (held ? "Partial" : "Missing")
+    : held ? "Fully held" : "Settled";
+  return { missing, status };
+}
+
+export function settlement(a, held, today, fields) {
+  if (!held || !a.end || a.end >= today) throw Error("Select an ended agreement with a deposit balance.");
+  const deduction = cents(fields.deduction || "0");
+  if (deduction > held) throw Error("The deduction exceeds the held balance.");
+  if (deduction && !fields.reason?.trim()) throw Error("Enter a deduction reason.");
+  const refund = held - deduction;
+  if (refund && !fields.method) throw Error("Choose how the refund was paid.");
+  const base = { agreement: a.id, date: today, reference: fields.reference || "" };
+  return [
+    deduction && { ...base, kind: "Deducted", amount: deduction, note: fields.reason.trim() },
+    refund && { ...base, kind: "Returned", amount: refund, method: fields.method },
+  ].filter(Boolean);
+}
+
+export function paymentWindow(c, today) {
+  if (!c.left) return "";
+  if (c.due < today) return "Overdue";
+  if (c.due === today) return "Due today";
+  return c.due <= add(today, 7) ? "Next 7 days" : "";
+}
+
+export function matchesWindow(charge, today, window) {
+  if (!window) return true;
+  const bucket = paymentWindow(charge, today);
+  if (window === "Week") return !!bucket;
+  if (window === "UpcomingRent") return bucket === "Due today" || bucket === "Next 7 days";
+  return bucket === window;
+}
+
+// Due dates and receipt dates have independent ranges. Keep the same rental scope.
+export function switchPaymentTab(filters, view) {
+  if ((view === "history") === (filters.view === "history")) return filters;
+  const { from, to, custom, window, otherPeriod, receipt, ...shared } = filters;
+  return { ...shared, view, ...otherPeriod, otherPeriod: { from, to, custom, window } };
+}
+
+export function billStatus(shares, today) {
+  const left = sum(shares, "left");
+  if (!left) return "Paid";
+  if (shares[0].due < today) return "Overdue";
+  return left < sum(shares) ? "Partially paid" : "Unpaid";
+}
+
+export function billDefaults(bill, duplicate = false) {
+  const v = { property: bill.property, kind: bill.kind, label: bill.label,
+    split: bill.split || "Manual", amount: bill.amount / 100 };
+  for (const key of ["start", "end", "due"]) {
+    v[key] = duplicate ? advance(bill[key], "Monthly", 1) : bill[key];
+  }
+  if (duplicate && add(bill.end, 1).endsWith("-01")) {
+    v.end = add(advance(add(bill.end, 1), "Monthly", 1), -1);
+  }
+  for (const s of bill.shares) {
+    v["share" + s.agreement] = true;
+    v["part" + s.agreement] = s.amount / 100;
+  }
+  return v;
+}
+
+export function checkBillChange(bill, entries) {
+  if (bill.cancelled) throw Error("This bill was cancelled.");
+  if (entries.some(e => !e.voided && e.target?.startsWith(bill.id + ":"))) {
+    throw Error("Void linked payments and deposit applications before changing this bill.");
+  }
+}
+
+// Weight by inclusive occupied days. Assign spare cents to the largest remainders.
+export function occupancyShares(total, agreements, start, end) {
+  if (!agreements.length) throw Error("Select participants.");
+  const rows = agreements.map(a => {
+    const first = a.start > start ? a.start : start;
+    const last = a.end && a.end < end ? a.end : end;
+    const days = (Date.parse(last) - Date.parse(first)) / 86400000 + 1;
+    if (!(days > 0)) throw Error("Check the billing dates against the agreement.");
+    return { agreement: a.id, days };
+  });
+  const weight = BigInt(sum(rows, "days"));
+  const scaled = row => BigInt(total) * BigInt(row.days);
+  for (const row of rows) row.amount = Number(scaled(row) / weight);
+  const ranked = [...rows].sort((a,b) => Number(scaled(b) % weight - scaled(a) % weight));
+  for (let i = 0, spare = total - sum(rows); i < spare; i++) ranked[i].amount++;
+  if (rows.some(r => !r.amount)) throw Error("Each share must be at least one cent.");
+  return rows;
+}
+
+export function allocationSummary(entry) {
+  const lines = entry.allocations.map(a => tr("Rent from") + " " + a.period + " · " + money(a.amount));
+  if (entry.credit) lines.push(tr("Advance credit") + " · " + money(entry.credit));
+  return lines;
+}
+
+export function validateRoom(rooms, room) {
+  const normalize = name => name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (rooms.some(r => r.id !== room.id && r.property === room.property &&
+      (normalize(r.name) === normalize(room.name) || normalize(roomName(r)) === normalize(roomName(room))))) {
+    throw Error("This property already has a room with that name. Check archived rooms too.");
+  }
+}
+
+export function roomOptions(db, property, start, end) {
+  const conflicts = new Set(db.agreements
+    .filter(a => overlaps(a, { start, end })).map(a => a.room));
+  return db.rooms.filter(r => r.property === property && !r.archived)
+    .map(r => [r.id, roomName(r) + (conflicts.has(r.id) ? " " + tr("(unavailable)") : ""), conflicts.has(r.id)]);
+}

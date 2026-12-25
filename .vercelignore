@@ -1,0 +1,8 @@
+.env*
+*.log
+*.dump
+*.age
+tests/
+scripts/
+supabase/
+*.md

@@ -1,0 +1,95 @@
+import { tr, locale, chargeName, roomName } from "./i18n.mjs";
+import { add, advance, ledger } from "./ledger.mjs";
+
+export function periods(today) {
+  const month = today.slice(0, 7) + "-01";
+  return {
+    "All dates": { from: "", to: "" },
+    "This month": { from: month, to: add(advance(month, "Monthly", 1), -1) },
+    "Last month": { from: advance(month, "Monthly", -1), to: add(month, -1) },
+    "This year": { from: today.slice(0, 4) + "-01-01", to: today.slice(0, 4) + "-12-31" },
+    "Last 12 months": { from: advance(month, "Monthly", -11), to: today },
+  };
+}
+
+export function cutoff(filters, today) {
+  const end = filters.asOf || filters.to;
+  return end && end < today ? end : today;
+}
+
+export function snapshot(db, horizon, asOf) {
+  // Replay earlier payments too, since they may cover charges in this period.
+  return ledger({ ...db, entries: db.entries.filter(e => e.date <= asOf) }, horizon);
+}
+
+export function outstanding(charges, asOf) {
+  return charges.filter(c => c.left > 0 && c.due <= asOf);
+}
+
+export function balanceRows(charges, index, asOf) {
+  return [
+    ["Property", "Room", "Tenant", "Due date", "Type", "Charge", "Paid", "Outstanding", "As of"].map(label => tr(label)),
+    ...charges.map(c => {
+      const a = index[c.agreement];
+      const room = index[a.room];
+      return [index[room.property].name, roomName(room), index[a.tenant].name, c.due,
+        chargeName(c), ...[c.amount, c.amount - c.left, c.left].map(n => (n / 100).toFixed(2)), asOf];
+    }),
+  ];
+}
+
+function monthNumber(date) {
+  return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+}
+
+export function reportData({ charges, receipts, index, today, filters, balances = outstanding(charges, today) }, offset = 0) {
+  const tenants = new Map();
+  const properties = new Map();
+  const months = new Map();
+  const month = (date) => {
+    const id = monthNumber(date);
+    if (!months.has(id)) months.set(id, { expected: 0, collected: 0, received: 0 });
+    return months.get(id);
+  };
+  for (const c of charges) {
+    if (c.type === "Rent") {
+      const row = month(c.due);
+      row.expected += c.amount;
+      row.collected += c.amount - c.left;
+    }
+  }
+  for (const c of balances) {
+    const { tenant } = index[c.agreement];
+    tenants.set(tenant, (tenants.get(tenant) || 0) + c.left);
+  }
+  for (const e of receipts) {
+    if (e.voided || e.kind !== "Rent") continue;
+    month(e.date).received += e.amount;
+    const { property } = index[index[e.agreement].room];
+    properties.set(property, (properties.get(property) || 0) + e.amount);
+  }
+  const ranked = (totals) => Array.from(totals, ([id, amount]) => ({
+    id, amount, name: index[id].name,
+  })).sort((a, b) => b.amount - a.amount);
+
+  // Omit projected months by default. Explicit date filters can include future dues.
+  const through = cutoff(filters, today);
+  const end = filters.from > through && !filters.to
+    ? Math.max(monthNumber(filters.from), ...months.keys())
+    : monthNumber(filters.to || through);
+  const start = filters.from ? monthNumber(filters.from) : Math.min(end, ...months.keys());
+  const last = end - offset;
+  const first = Math.max(start, last - 11);
+  const rows = [];
+  for (let id = first; id <= last; id++) {
+    rows.push({
+      id,
+      shortLabel: new Date(Date.UTC(Math.floor(id / 12), id % 12, 1))
+        .toLocaleDateString(locale(), { month: "short", timeZone: "UTC" }),
+      label: new Date(Date.UTC(Math.floor(id / 12), id % 12, 1))
+        .toLocaleDateString(locale(), { month: "short", year: "numeric", timeZone: "UTC" }),
+      expected: 0, collected: 0, received: 0, ...months.get(id),
+    });
+  }
+  return { rows, earlier: first > start, tenants: ranked(tenants), properties: ranked(properties) };
+}

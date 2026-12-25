@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n.mjs";
 export const tables = [
   "properties",
   "rooms",
@@ -9,8 +10,18 @@ export const tables = [
 export const empty = () => Object.fromEntries(tables.map((k) => [k, []]));
 export const types = ["Electricity", "Water", "Gas", "Wi-Fi", "Custom"];
 export const frequencies = ["Weekly", "Fortnightly", "Monthly", "Quarterly"];
-export const money = (n) =>
-  (n / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const currencies = new Map();
+export function money(n) {
+  const code = locale();
+  if (!currencies.has(code)) {
+    currencies.set(code, new Intl.NumberFormat(code, {
+      style: "currency",
+      currency: "USD",
+      currencyDisplay: code === "en" ? "symbol" : "code",
+    }));
+  }
+  return currencies.get(code).format(n / 100);
+}
 export function cents(s) {
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(s))
     throw Error("Enter a valid amount with up to two decimal places.");
@@ -64,7 +75,7 @@ export function schedule(a, horizon) {
               days +
               " = " +
               money(prorated) +
-              (override ? " (adjusted)" : "")
+              (override ? " " + tr("(adjusted)") : "")
             : "",
       });
     }
@@ -94,15 +105,19 @@ export function ledger(db, horizon) {
   const charges = db.agreements.flatMap((a) =>
     schedule(a, through[a.id] || horizon),
   );
-  for (const b of db.bills)
+  for (const b of db.bills) {
+    if (b.cancelled) continue;
     for (const s of b.shares)
       charges.push({
         ...b,
         ...s,
         id: b.id + ":" + s.agreement,
         type: "Bill",
+        billId: b.id,
         label: b.label || b.kind,
+        customLabel: !!b.label,
       });
+  }
   charges.sort(
     (a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id),
   );

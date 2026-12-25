@@ -1,4 +1,7 @@
-import { useState, useRef, useEffect } from "react";
+import { calendarDate as date, tr, chargeName } from "./i18n.mjs";
+import { validationMessage, LanguageSelector } from "./language";
+import { useState, useRef, useLayoutEffect } from "react";
+import { allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
 import {
   types,
@@ -8,12 +11,15 @@ import {
   overlaps,
   ledger,
   money,
+  sum,
   add,
   schedule,
 } from "./ledger.mjs";
 
 export default function Editor({
   action,
+  guidedPayment,
+  practiceHint,
   close,
   db,
   save,
@@ -23,14 +29,79 @@ export default function Editor({
   horizon,
 }) {
   const { kind: k, item: x = {}, defaults = {} } = action;
-  const [v, setValues] = useState({ ...defaults, ...x }),
+  const [v, setValues] = useState(() => {
+      if (k === "Bill" && x.id) return billDefaults(x);
+      if (k === "Settle deposit") return { deduction: "0" };
+      if (k === "Change rent") {
+        const last = x.terms.at(-1);
+        return {
+          start: last.start >= today ? add(last.start, 1) : today,
+          frequency: last.frequency,
+        };
+      }
+      if (k === "End agreement") return { end: x.end || today };
+      if (k === "Agreement")
+        return {
+          ...defaults,
+          room: defaults.room || onlyRoom(defaults.property, defaults.start || today),
+          tenant: defaults.tenant || (db.tenants.some(t => !t.archived) ? "" : "new"),
+          sharing: defaults.renewal ? "yes" : "",
+          start: defaults.start || today,
+        };
+      return { ...defaults, ...x };
+    }),
+    [compact, setCompact] = useState(k === "Payment" && !!defaults.target),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState(null);
   const ref = useRef();
-  useEffect(() => {
-    ref.current.showModal();
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.scrollTop = 0;
+    if (preview) {
+      dialog.querySelector("h2").focus();
+      return;
+    }
+    const first =
+      dialog.querySelector("input:invalid, select:invalid") ||
+      dialog.querySelector("form input:not([type=hidden]), form select");
+    first?.focus({ preventScroll: true });
+    if (first?.type === "number") first.select();
+  }, [preview]);
+  const transactionForm = k === "Payment" || k === "Deposit";
+  function onlyRoom(property, start, end) {
+    const available = roomOptions(db, property, start, end).filter(option => !option[2]);
+    return available.length === 1 ? available[0][0] : "";
+  }
+  function change(e) {
+    const { name, value, checked, type } = e.target;
+    const next = { ...v, [name]: type === "checkbox" ? checked : value };
+    if (k === "Room" && name === "name") delete next.wholeProperty;
+    if (k === "Bill" && ["property", "kind"].includes(name)) {
+      for (const a of db.agreements) delete next["share" + a.id];
+    }
+    if (k === "Agreement" && name === "property")
+      next.room = onlyRoom(value, next.start, next.end);
+    if (transactionForm && ["agreement", "kind"].includes(name)) {
+      delete next.target;
+      delete next.amount;
+    }
+    if (name === "target" && value !== "auto") {
+      const charge = accounts.charges.find((c) => c.id === value);
+      next.amount = !charge
+        ? ""
+        : k === "Deposit"
+          ? Math.min(charge.left, accounts.held[v.agreement]) / 100
+          : charge.left / 100;
+    }
+    setError("");
+    setValues(next);
+  }
   function field(
     name,
     label,
@@ -38,18 +109,29 @@ export default function Editor({
     value = v[name],
     optional = false,
   ) {
-    const props = { name, defaultValue: value ?? "", required: !optional };
+    const props = {
+      name,
+      value: k === "Room" && name === "name" && v.wholeProperty ? tr("Whole property")
+        : v[name] ?? (name === "depositType" ? tr("Security") : value) ?? "",
+      required: !optional,
+      onChange: change,
+    };
+    if (compact && ["agreement", "kind", "target"].includes(name)) {
+      return <input type="hidden" name={name} value={props.value} />;
+    }
     return (
       <label key={name}>
-        {label}
+        {tr(label)}
         {Array.isArray(type) ? (
           <select {...props}>
-            <option value="">Select…</option>
+            <option value="" disabled={!optional}>
+              {tr("Select…")}
+            </option>
             {type.map((t) => {
-              const [id, text] = typeof t === "string" ? [t, t] : t;
+              const [id, text, disabled] = typeof t === "string" ? [t, t] : t;
               return (
-                <option key={id} value={id}>
-                  {text}
+                <option key={id} value={id} disabled={disabled}>
+                  {typeof t === "string" ? tr(text) : text}
                 </option>
               );
             })}
@@ -58,8 +140,14 @@ export default function Editor({
           <input
             {...props}
             type={type}
+            autoFocus={k === "Agreement" && name === "name" && !!v.tenant}
             {...(type === "number"
-              ? { step: ".01", min: optional ? "0" : "0.01", max: 999999999 }
+              ? {
+                  step: ".01",
+                  inputMode: "decimal",
+                  min: optional ? "0" : "0.01",
+                  max: 999999999,
+                }
               : {})}
             {...(name === "date" ? { max: today } : {})}
           />
@@ -68,11 +156,8 @@ export default function Editor({
     );
   }
   const choices = (xs) => xs.map((r) => [r.id, names[r.id]]);
-  const property = field(
-    "property",
-    "Property",
-    choices(db.properties.filter((p) => !p.archived)),
-  );
+  const properties = db.properties.filter((p) => !p.archived);
+  const property = field("property", "Property", choices(properties));
   const dates = (
     <>
       {field("start", "Period starts", "date")}
@@ -81,29 +166,41 @@ export default function Editor({
   );
   const amount = field("amount", "Amount ($)", "number");
   const due = field("due", "Due date", "date");
-  const note = field("note", "Note", "text", "", true);
+  const note = field("note", "Note (optional)", "text", "", true);
   const terms = (
     <>
       {amount}
       {field("frequency", "Rent frequency", frequencies, "Monthly")}
-      {field("due", "First due date", "date")}
+      {field(
+        "due",
+        "First due date",
+        "date",
+        (v.timing || (x.advance === false ? "In arrears" : "In advance")) ===
+          "In advance"
+          ? v.start
+          : "",
+      )}
     </>
   );
   const agreement = field(
     "agreement",
     "Tenant and room",
-    choices(db.agreements),
+    db.agreements
+      .filter(a => k !== "Payment" || !defaults.property ||
+        db.rooms.some(r => r.id === a.room && r.property === defaults.property))
+      .map(a => [a.id, names[a.id] + " · " + tr("From") + " " + date(a.start)]),
   );
   const transaction = (
     <>
       {amount}
       {field("date", "Transaction date", "date", today)}
-      {field(
-        "method",
-        "Method",
-        ["Bank transfer", "Cash", "Card", "Check", "Other"],
-        "Bank transfer",
-      )}
+      {!(k === "Deposit" && ["Deducted", "Applied"].includes(v.kind)) &&
+        field(
+          "method",
+          "Method",
+          ["Bank transfer", "Cash", "Card", "Check", "Other"],
+          "Bank transfer",
+        )}
     </>
   );
   const targets = accounts.charges
@@ -115,7 +212,7 @@ export default function Editor({
     )
     .map((c) => [
       c.id,
-      (c.label || c.type) + " · " + c.start + " · " + money(c.left),
+      chargeName(c) + " · " + tr("Due") + " " + date(c.due) + " · " + money(c.left),
     ]);
   const eligible = db.agreements.filter(
     (a) =>
@@ -130,11 +227,51 @@ export default function Editor({
     x.override == null ? "" : x.override / 100,
     true,
   );
+  const needsTarget =
+    (k === "Payment" && v.kind === "Bill") ||
+    (k === "Deposit" && v.kind === "Applied");
+  const noTargets = needsTarget && v.agreement && !targets.length;
+  const rooms = k === "Agreement" ? roomOptions(db, v.property, v.start, v.end) : [];
+  const unavailable = rooms.some(([id, , blocked]) => id === v.room && blocked);
+  const contact = <>
+    {field("name", "Full name")}
+    {field("email", "Email (optional)", "email", v.email, true)}
+    {field("phone", "Phone (optional)", "tel", v.phone, true)}
+  </>;
+  const target = compact && accounts.charges.find((c) => c.id === v.target);
+  const held = accounts.held[v.agreement] || 0;
+  const after = held + Math.round(Number(v.amount || 0) * 100) *
+    (["Returned", "Deducted", "Applied"].includes(v.kind) ? -1 : 1);
+  const refund = (accounts.held[x.id] || 0) - Math.round(Number(v.deduction || 0) * 100);
+  const unsettled = k === "Settle deposit"
+    ? sum(accounts.charges.filter(c => c.agreement === x.id), "left") : 0;
   const forms = {
+    "Settle deposit": <>
+      <p>{tr("Held")} {money(accounts.held[x.id] || 0)} {tr("· Settlement date")} {date(today)}</p>
+      {unsettled > 0 && <p className="demo-tip">{tr("Unpaid charges of {{amount}} will remain after settlement. To cover them, close this form and choose Manage deposit → Applied.", { amount: money(unsettled) })}</p>}
+      <p className="hint">{tr("Apply any amount toward unpaid charges before settling. Confirm only after returning the remaining funds.")}</p>
+      {field("deduction", "Deduction ($)", "number", "0", true)}
+      {Number(v.deduction) > 0 && field("reason", "Deduction reason")}
+      {refund > 0 && field("method", "Return method", ["Bank transfer", "Cash", "Card", "Check", "Other"], "Bank transfer")}
+      {field("reference", "Reference (optional)", "text", "", true)}
+      {refund < 0 ? <p role="alert">{tr("Deduction exceeds the held balance.")}</p> :
+        <p>{tr("Return")} {money(refund)} {tr("· Remaining held")} {money(0)}</p>}
+    </>,
+    "Cancel bill": <>
+      <p>{x.label || tr(x.kind)} · {names[x.property]} · {money(x.amount || 0)}</p>
+      <p>{tr("Cancellation removes the charges from all balances and keeps the bill in the cancelled list.")}</p>
+      {field("reason", "Cancellation reason")}
+    </>,
     Property: (
       <>
         {field("name", "Property name")}
         {field("address", "Address")}
+        {!x.id && <>
+          {field("layout", "Rental type", [["rooms", tr("Multiple rooms")], ["whole", tr("Entire property")]], "rooms")}
+          <p className="hint">{v.layout === "whole"
+            ? tr("We’ll create one unit named Whole property.")
+            : tr("Add rooms individually after saving this property.")}</p>
+        </>}
       </>
     ),
     Room: (
@@ -143,41 +280,51 @@ export default function Editor({
         {field("name", "Room name")}
       </>
     ),
-    Tenant: (
-      <>
-        {field("name", "Full name")}
-        {field("email", "Email", "email", v.email, true)}
-        {field("phone", "Phone", "tel", v.phone, true)}
-      </>
-    ),
+    Tenant: contact,
     Agreement: (
       <>
-        {property}
-        <div key={v.property}>
+        <h3>{tr("Tenant and location")}</h3>
+        <div className="pair">
+          {property}
+          {field("room", "Room", rooms)}
+        </div>
+        {v.property && !rooms.length && <p className="hint">{tr("Add a room in Properties first.")}</p>}
+        {(unavailable || (rooms.length > 0 && rooms.every(option => option[2]))) &&
+          <p className="hint">{tr("No availability for {{room}} on the selected dates. Change the dates or choose another location.", { room: unavailable ? names[v.room] : tr("these rooms") })}</p>}
+        {field("tenant", "Tenant", [["new", tr("+ Create new tenant")], ...choices(db.tenants.filter(t => !t.archived))])}
+        {v.tenant === "new" && <div className="new-contact">
+          {contact}
+          <p className="hint">{tr("This contact will be saved when you confirm the agreement.")}</p>
+        </div>}
+        <h3>{tr("Rental terms")}</h3>
+        <div className="pair">
+          {field("start", "Move-in", "date", today)}
+          {field("end", "Move-out (optional)", "date", "", true)}
+        </div>
+        <div className="pair">
+          {terms}
           {field(
-            "room",
-            "Room",
-            choices(
-              db.rooms.filter((r) => r.property === v.property && !r.archived),
-            ),
+            "timing",
+            "Rent timing",
+            ["In advance", "In arrears"],
+            "In advance",
           )}
         </div>
-        {field("tenant", "Tenant", choices(db.tenants))}
-        {field("start", "Move-in / first period starts", "date", today)}
-        {field("end", "Move-out (optional)", "date", "", true)}
-        {terms}
-        {field(
-          "timing",
-          "Rent timing",
-          ["In advance", "In arrears"],
-          "In advance",
-        )}
-        {field("depositType", "Deposit type", "text", "Security")}
-        {field("deposit", "Deposit required ($)", "number", 0, true)}
-        <h3>Bill arrangements</h3>
-        {types.map((t) =>
-          field(t, t, ["Shared", "Included", "Not applicable"], "Shared"),
-        )}
+        <h3>{tr("Deposit")}</h3>
+        <div className="pair">
+          {field("deposit", "Deposit required ($)", "number", 0, true)}
+          {field("depositType", "Deposit type", "text", "Security")}
+        </div>
+        <h3>{tr("Utilities and bills")}</h3>
+        {field("sharing", "How are bills handled?", [
+          ["no", tr("No separate bills")],
+          ["included", tr("All included in rent")],
+          ["yes", tr("Share all bills or customize by type")],
+        ])}
+        {v.sharing === "yes" && <>
+          <p className="hint">{tr("Only shared bills can be split with this tenant. Check each selection before confirming.")}</p>
+          {types.map(t => field(t, t, ["Shared", "Included", "Not applicable"], "Shared"))}
+        </>}
       </>
     ),
     "Change rent": (
@@ -194,25 +341,33 @@ export default function Editor({
     ),
     Bill: (
       <>
+        {defaults.duplicate && <p className="hint">{tr("Copied to next month. Check the dates, amount and participating tenants.")}</p>}
         {property}
         {field("kind", "Bill type", types)}
         {v.kind === "Custom" && field("label", "Custom bill name")}
         {amount}
-        {dates}
+        <div className="pair">{dates}</div>
         {due}
-        {field("split", "Allocation", ["Equal", "Manual"], "Equal")}
-        <h3>Participating tenants</h3>
+        {field("split", "Allocation", ["Equal", "Manual", "Occupancy days"], "Equal")}
+        {v.split === "Occupancy days" && <p className="hint">{tr("Each tenant pays in proportion to their occupied days in this period, including move-in and move-out days.")}</p>}
+        <h3>{tr("Participating tenants")}</h3>
         {!eligible.length && (
           <p>
-            Select a property and bill type. Only overlapping agreements sharing
-            this bill appear.
+            {v.property && v.kind
+              ? tr("No tenants share this bill for the selected dates. Check the period and bill arrangements.")
+              : tr("Select a property and bill type to see eligible tenants.")}
           </p>
         )}
         {eligible.map((a) => (
           <div key={a.id}>
             <label className="check">
-              <input type="checkbox" name={"share" + a.id} />
-              {names[a.id]} · {a.start} to {a.end || "ongoing"}
+              <input
+                type="checkbox"
+                name={"share" + a.id}
+                checked={!!v["share" + a.id]}
+                onChange={change}
+              />
+              {names[a.id]} · {date(a.start)} {tr("to")} {date(a.end) || tr("ongoing")}
             </label>
             {v.split === "Manual" &&
               v["share" + a.id] &&
@@ -223,48 +378,80 @@ export default function Editor({
     ),
     Payment: (
       <>
+        {target && (
+          <div className="payment-context">
+            <div>
+              <strong>{names[v.agreement]}</strong>
+              <p>
+                {chargeName(target)} · {tr("Due")} {date(target.due)} ·{" "}
+                {money(target.left)}
+              </p>
+            </div>
+            <button type="button" onClick={() => setCompact(false)}>
+              {tr("Change")}
+            </button>
+          </div>
+        )}
         {agreement}
         {field("kind", "Payment type", ["Rent", "Bill"], "Rent")}
-        <div key={v.agreement + v.kind}>
-          {field(
-            "target",
-            "Allocate to",
-            (v.kind === "Bill"
-              ? []
-              : [["auto", "Oldest rent first, then future rent"]]
-            ).concat(targets),
-            "auto",
-          )}
-        </div>
+        {noTargets ? (
+          <p className="hint">{tr("This agreement has no unpaid bills.")}</p>
+        ) : (
+          <div>
+            {field(
+              "target",
+              "Allocate to",
+              (v.kind === "Bill"
+                ? []
+                : [["auto", tr("Oldest rent first, then future rent")]]
+              ).concat(targets),
+              v.kind === "Bill" ? "" : "auto",
+            )}
+          </div>
+        )}
         {transaction}
+        {(v.kind || "Rent") === "Rent" && (!v.target || v.target === "auto") &&
+          <p className="hint">{tr("Payments covering multiple periods or leaving credit are reviewed before saving.")}</p>}
         {note}
       </>
     ),
     Deposit: (
       <>
         {agreement}
+        {v.agreement && (
+          <p className="hint">
+            {tr("Currently held")} <strong>{money(accounts.held[v.agreement])}</strong>
+          </p>
+        )}
         {field(
           "kind",
           "Transaction",
           ["Received", "Returned", "Deducted", "Applied"],
           "Received",
         )}
-        {v.kind === "Applied" && (
-          <div key={v.agreement}>
-            {field("target", "Outstanding charge", targets)}
-          </div>
+        {noTargets ? (
+          <p className="hint">
+            {tr("There are no outstanding charges for this agreement.")}
+          </p>
+        ) : (
+          v.kind === "Applied" && (
+            <div key={v.agreement}>
+              {field("target", "Outstanding charge", targets)}
+            </div>
+          )
         )}
         {transaction}
-        {field("heldAt", "Held or lodged at", "text", "", true)}
-        {field("reference", "Reference", "text", "", true)}
+        {v.agreement && <p className="payment-context">{tr("Balance after transaction")} <strong>{money(after)}</strong></p>}
+        {(!v.kind || v.kind === "Received") &&
+          field("heldAt", "Held at (optional)", "text", "", true)}
+        {field("reference", "Reference (optional)", "text", "", true)}
         {v.kind === "Deducted" ? field("note", "Reason") : note}
       </>
     ),
     "Void transaction": (
       <>
         <p>
-          Void {money(x.amount)} from {x.date}? The original entry stays in
-          history.
+          {tr("Void {{amount}} from {{date}}? The original entry stays in history.", { amount: money(x.amount), date: date(x.date) })}
         </p>
         {field("reason", "Correction reason")}
       </>
@@ -275,6 +462,7 @@ export default function Editor({
     const f = Object.fromEntries(new FormData(e.target));
     setError("");
     try {
+      if (unavailable) throw Error("Select a room available for the full stay.");
       if (preview) {
         setBusy(true);
         await save(preview.data);
@@ -287,15 +475,36 @@ export default function Editor({
         Tenant: "tenants",
         Agreement: "agreements",
         Bill: "bills",
+        "Cancel bill": "bills",
         Payment: "entries",
         Deposit: "entries",
         "Change rent": "agreements",
         "End agreement": "agreements",
         "Void transaction": "entries",
       }[k];
+      if (k === "Settle deposit") {
+        const rows = settlement(x, accounts.held[x.id], today, f).map((r, i) => ({
+          ...r, id: crypto.randomUUID(), created: Date.now() + i,
+        }));
+        const data = { ...db, entries: [...db.entries, ...rows] };
+        ledger(data, horizon);
+        setPreview({ data, summary: () => [...rows.map(r =>
+          tr(r.kind) + " · " + money(r.amount) + " · " + (r.note || tr(r.method))), tr("Remaining held") + " " + money(0)] });
+        return;
+      }
+      if (table === "bills" && x.id) checkBillChange(x, db.entries);
       const id = x.id || crypto.randomUUID();
+      const newTenant = k === "Agreement" && f.tenant === "new"
+        ? { id: crypto.randomUUID(), name: f.name.trim(), phone: f.phone, email: f.email } : null;
       let row = { ...x, ...f, id },
-        summary = [];
+        summary = null;
+      if (k === "Room") {
+        row.name = row.name.trim();
+        if (v.wholeProperty) row.name = x.name;
+        else delete row.wholeProperty;
+        validateRoom(db.rooms, row);
+      }
+      if (k === "Property") delete row.layout;
       if (f.amount) row.amount = cents(f.amount);
       if (f.end && f.end < f.start)
         throw Error("End must be on or after start.");
@@ -310,13 +519,15 @@ export default function Editor({
           row = {
             id,
             room: f.room,
-            tenant: f.tenant,
+            tenant: newTenant?.id || f.tenant,
             start: f.start,
             end: f.end,
             advance: f.timing === "In advance",
-            depositType: f.depositType,
+            depositType: v.depositType ?? "Security",
             deposit: cents(f.deposit || "0"),
-            arrangements: Object.fromEntries(types.map((t) => [t, f[t]])),
+            arrangements: Object.fromEntries(types.map((t) => [
+              t, f.sharing === "no" ? "Not applicable" : f.sharing === "included" ? "Included" : f[t],
+            ])),
             terms: [term],
           };
         else {
@@ -331,6 +542,9 @@ export default function Editor({
           row = { ...x, terms: [...x.terms, term], override: null };
         }
       }
+      if (k === "Agreement" && f.sharing === "yes" &&
+          !types.some((t) => row.arrangements[t] === "Shared"))
+        throw Error("Choose at least one shared bill or select No.");
       if (k === "End agreement") {
         if (f.end < x.terms.at(-1).start)
           throw Error("End cannot precede the latest term.");
@@ -343,7 +557,7 @@ export default function Editor({
           )
         )
           throw Error("This room already has an agreement for those dates.");
-        summary = schedule(
+        summary = () => schedule(
           row,
           [horizon, row.end || "", add(f.start || row.start, 365)]
             .sort()
@@ -352,11 +566,11 @@ export default function Editor({
           .filter((c) => k !== "Change rent" || c.end >= add(f.start, -1))
           .map(
             (c) =>
-              c.start +
+              date(c.start) +
               " – " +
-              c.end +
-              " · Due " +
-              c.due +
+              date(c.end) +
+              " · " + tr("Due") + " " +
+              date(c.due) +
               " · " +
               money(c.amount) +
               " " +
@@ -365,21 +579,26 @@ export default function Editor({
       }
       if (k === "Change rent" || k === "End agreement") {
         const last = x.terms.at(-1);
-        summary.unshift(
-          "Previous terms ? " +
+        const periods = summary;
+        summary = () => [
+          tr("Previous rent ·") + " " +
             money(last.amount) +
             " " +
-            last.frequency +
-            " ? Ends " +
-            (x.end || "when ended"),
-        );
+            tr(last.frequency) +
+            " · " +
+            (x.end ? tr("Ends") + " " + date(x.end) : tr("Ongoing")),
+          ...periods(),
+        ];
+      }
+      if (k === "Cancel bill") {
+        row = { ...x, cancelled: today, cancelReason: f.reason.trim() };
+        summary = () => [tr("Cancel") + " " + (x.label || tr(x.kind)) + " · " + money(x.amount), row.cancelReason];
       }
       if (k === "Bill") {
-        const shares = split(
-          row.amount,
-          eligible
-            .filter((a) => f["share" + a.id])
-            .map((a) => ({
+        const participants = eligible.filter(a => f["share" + a.id]);
+        const shares = f.split === "Occupancy days"
+          ? occupancyShares(row.amount, participants, f.start, f.end)
+          : split(row.amount, participants.map((a) => ({
               agreement: a.id,
               amount:
                 f.split === "Manual" ? cents(f["part" + a.id]) : undefined,
@@ -393,24 +612,31 @@ export default function Editor({
           due: f.due,
           kind: f.kind,
           label: f.label || "",
+          split: f.split,
           amount: row.amount,
           shares,
         };
-        summary = shares.map(
-          (s) => names[s.agreement] + " · " + money(s.amount),
+        summary = () => shares.map(
+          (s) => names[s.agreement] + (s.days ? " · " + tr("day", { count: s.days }) : "") + " · " + money(s.amount),
         );
       }
       if (k === "Void transaction")
         row = { ...x, voided: f.reason.trim(), voidDate: today };
-      if (k === "Payment" || k === "Deposit") {
+      if (transactionForm) {
         row.created = Date.now();
         if (row.target === "auto") row.target = "";
+        if (needsTarget && !row.target)
+          throw Error("Choose an outstanding charge.");
         if (
           row.target &&
           row.amount > accounts.charges.find((c) => c.id === f.target).left
         )
           throw Error(
-            "Amount exceeds balance. For advance rent choose oldest rent first.",
+            k === "Payment" && v.kind !== "Bill"
+              ? compact
+                ? "Select Change, then choose oldest rent first to pay multiple periods."
+                : "Amount exceeds this charge. Choose oldest rent first to pay multiple periods."
+              : "Amount exceeds this charge’s remaining balance.",
           );
       }
       if (Object.values(f).some((s) => s && !s.trim()))
@@ -421,63 +647,160 @@ export default function Editor({
           ? db[table].map((r) => (r.id === id ? row : r))
           : [...db[table], row],
       };
-      ledger(data, horizon);
-      if (summary.length) {
-        setPreview({ data, summary });
+      if (newTenant) data.tenants = [...db.tenants, newTenant];
+      if (k === "Property" && f.layout === "whole")
+        data.rooms = [...db.rooms, { id: crypto.randomUUID(), property: id, name: "Whole property", wholeProperty: true }];
+      const result = ledger(data, horizon);
+      if (k === "Payment" && !row.target) {
+        const entry = result.entries.find(e => e.id === id);
+        if (entry.allocations.length > 1 || entry.credit) {
+          summary = () => [names[row.agreement] + " · " + money(row.amount) + " · " + date(row.date),
+            ...allocationSummary(entry)];
+        }
+      }
+      if (summary) {
+        setPreview({ data, summary, row });
         return;
       }
       setBusy(true);
+      const intent = e.nativeEvent.submitter?.value;
       await save(data);
-      close();
+      if (intent === "another") {
+        setValues({ property: row.property });
+        ref.current.querySelector('[name="name"]').focus();
+      } else close(data, intent);
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
   }
+  // Keep the reviewed records fixed while formatting their summary in the active language.
+  const lines = preview?.summary();
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog
+      ref={ref}
+      aria-labelledby="editor-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
       <header>
-        <h2>{preview ? "Review changes" : k}</h2>
-        <button aria-label="Close" onClick={close}>
+        <h2 id="editor-title" tabIndex={-1}>
+          {preview
+            ? tr("Review changes")
+            : defaults.renewal ? tr("Renew agreement")
+            : defaults.duplicate ? tr("Duplicate bill")
+            : k === "Payment"
+              ? tr("Record payment")
+              : k === "Deposit"
+                ? tr("Deposit transaction")
+                : ["Property", "Room", "Tenant", "Agreement", "Bill"].includes(
+                      k,
+                    )
+                  ? tr((x.id ? "Edit " : "Add ") + k.toLowerCase())
+                  : tr(k)}
+        </h2>
+        <LanguageSelector />
+        <button aria-label={tr("Close")} disabled={busy} onClick={close}>
           <X />
         </button>
       </header>
-      <form
-        onSubmit={submit}
-        onChange={(e) =>
-          setValues({
-            ...v,
-            ...Object.fromEntries(new FormData(e.currentTarget)),
-            [e.target.name]:
-              e.target.type === "checkbox" ? e.target.checked : e.target.value,
-          })
-        }
-      >
+      <form onInvalid={validationMessage} onSubmit={submit}>
+        {defaults.renewal && <p className="hint">{tr("This creates a new agreement. The previous rent history and deposit stay with the original agreement.")}</p>}
+        {defaults.assign && <p className="hint">{tr("Setting up a room for {{name}}. Their contact is already saved.", { name: names[defaults.assign] })}</p>}
+        {practiceHint && !preview && <p className="demo-tip">{practiceHint}</p>}
+        {action.guide && !preview && (
+          <p className="demo-tip">
+            <strong>{tr("Step {{step}} of {{total}}", { step: action.guide.step, total: 4 })} · {tr("Add " + (k === "Agreement" ? "an" : "a") + " " + k.toLowerCase())}</strong><br />
+            {tr(action.guide.text)}
+          </p>
+        )}
+        {guidedPayment && v.kind !== "Bill" && (
+          <p className="demo-tip">
+            <strong>{tr("Record a rent payment")}</strong><br />
+            {compact ? tr("Keep the full amount or enter a smaller payment.") : tr("Choose the rental agreement and enter the rent received.")}
+            {" "}{tr("Check the date and payment method, then select Save.")}
+          </p>
+        )}
+        {x.id && names[x.id] && x.terms && (
+          <p className="hint">{names[x.id]}</p>
+        )}
         <section hidden={!!preview}>{forms[k]}</section>
         {preview && (
           <div className="preview">
-            {preview.summary.map((s, i) => (
+            {k === "Agreement" && (
+              <>
+                <p><strong>{preview.data.tenants.find(t => t.id === preview.row.tenant).name} · {names[preview.row.room]}</strong>
+                  <br />{date(preview.row.start)} – {date(preview.row.end) || tr("Ongoing")}</p>
+                <p>{money(preview.row.terms[0].amount)} · {tr(preview.row.terms[0].frequency)} · {preview.row.advance ? tr("In advance") : tr("In arrears")}
+                  <br />{tr("First due")} {date(preview.row.terms[0].due)}
+                  <br />{money(preview.row.deposit)} {tr("deposit ·")} {preview.row.depositType === "Security" ? tr("Security") : preview.row.depositType}</p>
+                {["Shared", "Included", "Not applicable"].map(rule => {
+                  const items = types.filter(t => preview.row.arrangements[t] === rule);
+                  if (items.length === types.length)
+                    return <p key={rule}>{rule === "Included" ? tr("All included in rent") :
+                      rule === "Shared" ? tr("All bills ·") + " " + tr("Shared") : tr("No shared bills")}</p>;
+                  return items.length > 0 && <p key={rule}>{tr(rule)} · {items.map(item => tr(item)).join(", ")}</p>;
+                })}
+                <details className="arrangements">
+                  <summary>{tr("Rent schedule ·")} {tr("period", { count: lines.length })}</summary>
+                  {lines.map((line, i) => <p key={i}>{line}</p>)}
+                </details>
+              </>
+            )}
+            {k === "Bill" && (
+              <p>
+                <strong>
+                  {preview.row.label || tr(preview.row.kind)} ·{" "}
+                  {money(preview.row.amount)}
+                </strong>
+                <br />
+                {names[preview.row.property]} · {tr("Due")} {date(preview.row.due)}
+              </p>
+            )}
+            {k !== "Agreement" && lines.map((s, i) => (
               <p key={i}>{s}</p>
             ))}
           </div>
         )}
-        <p role="alert">{error}</p>
+        {error && <p role="alert">{tr(error)}</p>}
         <footer>
           {preview && (
-            <button type="button" onClick={() => setPreview(null)}>
-              Edit
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                setPreview(null);
+              }}
+            >
+              {tr("Edit")}
             </button>
           )}
-          <button disabled={busy} className="primary">
-            {preview
-              ? "Confirm"
-              : ["Bill", "Agreement", "Change rent", "End agreement"].includes(
-                    k,
-                  )
-                ? "Review"
-                : "Save"}
+          <button disabled={busy || unavailable || !!noTargets || (k === "Settle deposit" && refund < 0)} className="primary">
+            {busy
+              ? tr("Saving…")
+              : preview
+                ? tr("Confirm")
+                : k === "Void transaction"
+                  ? tr("Void transaction")
+                  : [
+                        "Bill",
+                        "Cancel bill",
+                        "Settle deposit",
+                        "Agreement",
+                        "Change rent",
+                        "End agreement",
+                      ].includes(k)
+                    ? tr("Review")
+                    : k === "Tenant" && !x.id && !action.guide ? tr("Save tenant") : tr("Save")}
           </button>
+          {k === "Tenant" && !x.id && !action.guide &&
+            <button value="assign" disabled={busy}>{tr("Save and assign room")}</button>}
+          {k === "Room" && !x.id && !action.guide && !defaults.assign &&
+            <button value="another" disabled={busy}>{tr("Save and add another")}</button>}
         </footer>
       </form>
     </dialog>

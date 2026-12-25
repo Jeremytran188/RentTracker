@@ -1,0 +1,114 @@
+import { tr, percentText } from "./i18n.mjs";
+import { useState } from "react";
+import { ArrowUp, ArrowUpRight, CalendarDays, CircleCheck, ReceiptText, Wallet } from "lucide-react";
+import { money, sum } from "./ledger.mjs";
+import { dashboardData, dayGap } from "./dashboard-data.mjs";
+import { occupancy } from "./room-status.mjs";
+
+const count = (rows, noun) => tr(noun, { count: rows.length });
+
+export default function Dashboard({
+  today, property, filtered, payments, selected, inventory, names, pointing, overdueFilters,
+  go, jump, panel, blank, person, date, chargeList, history, rentOut,
+}) {
+  const [group, setGroup] = useState("All");
+  const { through, monthStart, recent, overdueRent, rentSoon, bills, collected, ending, groups } =
+    dashboardData(filtered, payments, selected, today);
+  const rooms = inventory.filter(row => !property || row.room.property === property);
+  const summary = occupancy(rooms);
+  const vacant = rooms.filter(row => row.status === "Vacant");
+  const rows = groups[group];
+  const ranges = {
+    All: "Week",
+    Overdue: "Overdue",
+    "Due today": "Due today",
+    Upcoming: "Next 7 days",
+  };
+
+  function metric(title, amount, detail, filters, Icon, late = false) {
+    return (
+      <button className="metric" onClick={() => go("Payments", { ...filters, property })}
+        data-guided={pointing && late ? "true" : undefined}>
+        <span><Icon />{tr(title)}</span>
+        <strong className={late && amount ? "late-amount" : undefined}>{money(amount)}</strong>
+        <small>{detail}</small>
+        <ArrowUpRight size={17} />
+        {pointing && late && (
+          <em className="task-pointer" aria-hidden="true">
+            <ArrowUp size={20} strokeWidth={3} /> {tr("Select overdue rent")}
+          </em>
+        )}
+      </button>
+    );
+  }
+
+  return <>
+    <div className="metrics">
+      {metric("Overdue rent", sum(overdueRent, "left"), count(overdueRent, "late charge"), overdueFilters, Wallet, true)}
+      {metric("Rent due soon", sum(rentSoon, "left"), date(today) + " – " + date(through),
+        { window: "UpcomingRent", category: "Rent" }, CalendarDays)}
+      {metric("Unpaid bills", sum(bills, "left"), count(bills, "unpaid share"),
+        { category: "Bill" }, ReceiptText)}
+      {metric("Rent received", sum(collected), count(collected, "payment") + " · " + tr("This month"),
+        { from: monthStart, to: today, view: "history", collected: true }, CircleCheck)}
+    </div>
+    <div className="columns">
+      <div>
+        {panel("Payment overview", <>
+          <div className="overview-tabs" role="group" aria-label={tr("Filter charges")}>
+            {Object.entries(groups).map(([label, charges]) =>
+              <button key={label} aria-pressed={group === label} onClick={() => setGroup(label)}>
+                {tr(label)} <span>{charges.length}</span>
+              </button>)}
+          </div>
+          <p className="overview-caption" role="status">
+            {rows.length > 6 && tr("Showing 6 of {{total}}", { total: rows.length }) + " · "}
+            {group === "Overdue" ? tr("Past due") : group === "Due today" ? tr("Due today") :
+              (group === "All" ? tr("Unpaid through") + " " : tr("After today through") + " ") + date(through)}
+          </p>
+          {rows.length ? <>
+            <div className="line overview-labels" aria-hidden="true">
+              <span>{tr("Tenant")}</span><span>{tr("Charge")}</span><span>{tr("Amount")}</span><span>{tr("Status")}</span><span>{tr("Action")}</span>
+            </div>
+            {chargeList(rows.slice(0, 6))}
+          </> : blank("No outstanding charges in this period.")}
+        </>, jump("Payments", { property, category: "Outstanding", window: ranges[group] }))}
+        {panel("Recent payments",
+          recent.length ? history(recent.slice(0, 5)) : blank("No payments recorded yet."),
+          jump("Payments", { property, view: "history" }))}
+      </div>
+      <div>
+        {panel("Occupancy", <>
+          {summary.total ? <div className="occupancy">
+            <div className="ring" style={{ "--filled": summary.percent + "%" }}>
+              <strong>{percentText(summary.percent)}</strong>
+            </div>
+            <div>
+              <p><strong>{summary.occupied} {tr("of")} {summary.total}</strong> {tr("rooms occupied")}</p>
+              <p>{summary.vacant} {tr("vacant")}</p>
+              {summary.upcoming > 0 && <p>{summary.upcoming} {tr("upcoming")}</p>}
+            </div>
+          </div> : blank("No active rooms. Add a room in Properties.")}
+          {summary.total > 0 && <>
+            <h3>{tr("Vacant rooms")}</h3>
+            {vacant.length ? vacant.map(({ room }) =>
+              <div className="row vacancy" key={room.id}>
+                <button onClick={() => go("Properties", { property: room.property, room: room.id })}>
+                  {names[room.id]}
+                </button>
+                <button className="icon" aria-label={tr("Create agreement for") + " " + names[room.id]}
+                  onClick={() => rentOut(room)}>{tr("Create agreement")}</button>
+              </div>) : blank("No vacant rooms.")}
+          </>}
+        </>, jump("Properties", { property }, "Rooms"))}
+        {panel("Agreements ending soon", ending.length ? ending.map(a => {
+          const days = dayGap(today, a.end);
+          return <div className="row move-out-row" key={a.id}>
+            {person(a.id)}
+            <span>{date(a.end)}<small>{days === 0 ? tr("Ends today") : tr("day left", { count: days })}</small></span>
+          </div>;
+        }) : blank("No agreements end in the next 30 days."))}
+      </div>
+    </div>
+  </>;
+}

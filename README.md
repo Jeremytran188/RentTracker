@@ -11,18 +11,89 @@ npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open http://127.0.0.1:3000. With both Supabase environment variables absent, development mode uses fictional data and browser local storage. Anyone using that browser profile can access it. Use sample information only. Settings → Clear demo records starts an empty portfolio. Production builds require Supabase.
+Open http://127.0.0.1:3000. With both Supabase environment variables absent, development mode saves your workspace in browser local storage. Anyone using that browser profile can access it. Use sample information only. Settings → Clear demo records starts an empty portfolio. Production builds require Supabase.
 
-Start with Properties → Add property → Add room. Add a tenant, then create and review an agreement. Open Schedule to review charges or record rent using the arrow on a charge. Use the payment form's oldest-first option to cover several periods. Expand transaction details to inspect allocations or void a mistake before entering its replacement.
+On an empty dashboard, choose **Set up my properties** to add vacant rooms, **Set up my first rental** to add a property, room, tenant and agreement, or **Explore with demo data** to try sample records. The demo runs in memory. Exiting or refreshing discards demo edits.
+
+### Create a rental and find its first payment
+
+Choose **Explore with demo data** → **Start rental setup**. Use fictional details.
+
+1. Open **Properties** from the sidebar or mobile menu. Select **Add property**, enter a name and address, and choose **Multiple rooms**. Choosing **Entire property** creates a unit automatically.
+2. On the new property’s card, select **+ Add room** and name the unit.
+3. Open **Tenants** → **Add tenant**, enter a name and select **Save tenant**. Contact details are optional.
+4. Open **Agreements** → **Add agreement**. Check the property, room and tenant the guide selected. Enter rent, keep today’s move-in date and choose **No separate bills**. Select **Review** and **Confirm**.
+5. Select **Record first payment** and **Save**. Open **Reports**, filter by the tenant you created and select **Open payment history** to find the payment.
+
+### Try overdue rent with a sample tenant
+
+1. Choose **Explore with demo data** → **Use sample rentals instead**, then **Show me where** and **Overdue rent**.
+2. Choose **Record** on the highlighted charge. Save the suggested amount or enter a smaller amount to see what remains unpaid.
+3. Choose **Open Reports**. **Overview** shows rent trends across rentals.
+4. Open **Filters** and select the suggested **Tenant**. Compare **Rent received** with **Rent due & overdue**. The first total includes earlier payments in the selected period.
+5. Select **Open payment history**, then **Finish tour** to highlight the payment. Choose **Clear filters** to see all tenants again.
+
+**Payments → Payment history** includes rent, bills and deposit activity. Choose **Filters → Transaction type** to narrow the list before exporting it. **Reports → Export CSV → Transactions** exports all transaction types matching the report filters.
+
+### Set up a rental
+
+- In **Properties**, choose **Entire property** to create a single unit named Whole property, or **Multiple rooms** to add rooms individually. Use **Save and add another** to stay on the same property. Room names must be unique within a property, including archived rooms.
+- Choose **Rent out** on a vacant room. Select an existing tenant or **Create new tenant**. An inline contact is saved when you confirm the agreement. In **Tenants**, **Save tenant** stores a standalone contact and **Save and assign room** saves the contact before starting setup.
+- Enter the move-in and optional move-out dates. Unavailable rooms have an overlapping agreement. Leaving move-out blank requests an ongoing stay, so future bookings also count.
+- Choose how to handle bills. Review rent, deposit and bill arrangements, then expand **Rent schedule** to check individual periods. Confirm the agreement and use the payment shortcuts for money already received, or choose **Done**.
+
+Open **Schedule** to review charges. Select **Record** on a charge to pay that specific period, or choose **Record payment** and allocate rent oldest first to cover several periods. Review the breakdown before confirming a payment that spans periods or leaves credit. Choose **View receipt** after saving to open the recorded entry.
+
+Payments opens on unpaid charges through seven days from today, including overdue charges. **Next 7 days** covers tomorrow through day seven. **Rent due soon** on Dashboard combines today and those seven days. Select a time card to replace the period, use **Filters → Period** for other dates, or **Clear filters** for the full schedule. **Charges** and **Payment history** keep separate due-date and receipt-date ranges while sharing the selected property, room, tenant and agreement.
+
+Use Payment history to inspect allocations, export payments or void a mistake before entering its replacement. Reports includes deposit transactions in its export.
 
 ## Private accounts
 
-1. Create a Supabase development project. Apply [the initial migration](supabase/migrations/001_portfolios.sql) in the SQL editor once.
+These setup steps are for a separate development checkout. This workspace's existing `.env.local` points to the selected production project. See [Production release](#production-release) before running any write tests.
+
+1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [001_portfolios.sql](supabase/migrations/001_portfolios.sql) and then [002_shared_access.sql](supabase/migrations/002_shared_access.sql) once each. Existing projects with 001 only need 002.
 2. Copy .env.example to .env.local. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to the project URL and public anon or publishable key. Never use a service role key. Restart Next.js.
 3. Enable email and password registration, email confirmations and password recovery. Set the development site URL and allowed redirect URL to http://127.0.0.1:3000. Use separate browser profiles to register two test accounts.
-4. Create a property as A. In B's session, check that no A data appears. With B's authenticated Supabase client, query portfolios filtered by A's owner UUID and try an update filtered the same way. Both should return zero rows. Confirm A's data remains intact. Test sign-out, reset links and password changes.
+4. Run the [hosted isolation test](#hosted-isolation-test) before adding records. In the browser, create a property as A and confirm B cannot see it. Test sign-out, reset links and password changes.
 
-The app loads a single JSONB portfolio per account. The migration enforces owner row policies, unique local IDs, record links and non-overlapping room agreements. Charges and allocations are derived from terms, bill shares and dated transactions. Application code validates financial rules. Owners with direct database access to their own document can bypass application validation. This is intended for small portfolios. Cloud writes compare revisions to prevent silently overwriting another session. Reload before retrying conflicts. Demo storage is independent and has no cloud sync.
+Each account owns one JSONB portfolio. Database policies restrict access to the owner and accepted managers. Database checks enforce unique local IDs, record links and non-overlapping room agreements. Charges and allocations are derived from terms, bill shares and dated transactions. Owners and managers making direct database requests can bypass the app's financial validation. This is intended for small portfolios. Cloud writes compare revisions to prevent silently overwriting another session. Reload before retrying conflicts. Demo storage is independent and has no cloud sync.
+
+### Shared access
+
+Keep email confirmation enabled in Supabase Auth. Invitations rely on verified addresses. Sharing applies to the entire portfolio, including future properties, tenant details and financial history. Managers can edit and export records. Only the owner can invite or revoke managers.
+
+1. Save a property, then open **Settings → Shared access**. Enter the manager's email and select **Invite manager**.
+2. Tell the manager directly. RentTracker sends no invitation email. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
+3. **Return to my portfolio** or reload to switch back. The manager can **Leave** from their own Settings. The owner can remove a pending or expired invitation or **Revoke access**. Access follows the accepting account even if its email changes. The owner sees the original invitation address.
+
+Revocation blocks subsequent database reads and writes. It cannot recall records already displayed or exported. To check a hosted setup, use two test accounts, confirm a shared edit appears after reloading as the owner, then revoke access and confirm the manager can no longer save or reopen the portfolio.
+
+Run `node tests/live/sharing-browser.mjs` against a Supabase-configured local server on port 3000 to exercise sharing and reminder settings in Edge with mocked responses.
+
+### Optional email reminders
+
+Open **Settings → Email reminders → Turn on reminders** in your own portfolio. Delivery is off by default. The daily email summarizes outstanding rent and bill shares overdue, due today or due in the next seven days, plus the number of agreements ending within 30 days. Empty summaries are skipped. Only your verified account email receives these totals. Tenant names, addresses and notes stay out of the message. Shared portfolios and demos are excluded.
+
+The schedule targets 01:00 UTC daily (08:00 in Vietnam). The calendar uses the browser time zone saved when you turn reminders on. To change zones, turn reminders off and back on in the new zone. Emails use the account language, falling back to the language at opt-in. Choose **Turn off reminders** to stop future summaries.
+
+#### Configure delivery
+
+1. After migrations 001 and 002, apply [003_email_reminders.sql](supabase/migrations/003_email_reminders.sql) in Supabase. Keep email confirmation enabled.
+2. Verify a sending domain in [Resend](https://resend.com/docs/dashboard/domains/introduction). Set these server environment values for the deployment. Keep them out of source control and never use a `NEXT_PUBLIC_` prefix for secrets.
+
+   | Variable | Value |
+   | --- | --- |
+   | `SUPABASE_SECRET_KEY` | A dedicated [Supabase backend secret](https://supabase.com/docs/guides/getting-started/api-keys) for the same project as the public URL. This key bypasses row security. |
+   | `CRON_SECRET` | A random secret of at least 32 characters for [Vercel Cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs). |
+   | `RESEND_API_KEY` | A sending key for the verified domain. |
+   | `REMINDER_FROM` | A sender such as `RentTracker <reminders@example.org>` on that domain. |
+   | `RENTTRACKER_URL` | The HTTPS dashboard URL to include in the message. |
+
+3. Deploy to Vercel. [vercel.json](vercel.json) schedules the production job. [Timing varies by plan](https://vercel.com/docs/cron-jobs/usage-and-pricing). With no configuration, Settings shows delivery as unavailable and unauthenticated cron calls return 401.
+4. Verify first with an isolated project and a confirmed test account you control. Add an unpaid charge due today and opt in. Run the job twice on the same calendar day. Check for one email, then opt out. A manual authenticated GET to `/api/cron/reminders` processes **every opted-in owner in that environment**.
+
+The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means accepted by Resend. Check the provider for actual delivery. A 502 indicates a failed lookup, calculation, send or database write. Fix the cause and rerun the job that day. Successful sends are tracked by owner and local date, with [Resend idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys) for overlapping attempts. The worker processes small portfolios sequentially. Monitor job duration and provider quotas as your user base grows.
 
 ## First-release decisions
 
@@ -30,8 +101,13 @@ The app loads a single JSONB portfolio per account. The migration enforces owner
 - Coverage starts at move-in. The first due date is explicit and takes priority over the advance or arrears label. Weekly and fortnightly periods span 7 and 14 days. Monthly and quarterly coverage and due dates use independent anchors, clamping missing dates to month end and returning to the anchor when possible.
 - Changes start a new schedule on their effective date. The previous period ends the day before. Short periods cost the full rate times occupied days divided by scheduled days, rounded to the nearest cent. End agreement permits a final override. Voiding a targeted payment may be necessary before shortening a paid term.
 - The default schedule looks ahead one year. A later report end extends the projection. Rent payments can target one charge or automatically cover oldest dues including projected charges. Remaining funds appear as credit. Extending the projection can allocate that credit. Voids preserve the original entry and reason. Payment dates cannot be in the future.
-- Shared bills include selected overlapping agreements only. Equal splits assign leftover cents in selection-list order. Manual shares support partial occupancy. Custom bills use a single shared arrangement category and individual bill names.
-- Deposit receipts, returns, deductions and applications have their own balance. Applications reduce a selected charge. Rent received counts direct rent receipts. Reports filter transactions by date received and charges by due date. CSV exports include void reasons and transaction types. Exclude voided rows from totals.
+- Agreements ending within 30 days are marked Ending soon and remain in Active and Occupied until move-out. Renew agreement is available for dated agreements and starts a separate agreement the following day by default. Review the copied terms and dates. The original deposit stays on the previous agreement.
+- Shared bills include selected overlapping agreements only. Equal splits assign leftover cents in selection-list order. Occupancy days splits the amount in proportion to each participant’s days in the period, including both endpoints, and allocates leftover cents to the largest fractional shares. Manual shares allow custom amounts. Custom bills use a single shared arrangement category and individual bill names.
+- Bills filter by due date. Each bill includes its linked payment history across dates. With a tenant, room or agreement selected, status and collection figures describe the matching shares. Overdue takes precedence over partially paid. Void linked payments or deposit applications before editing or cancelling. Cancelled bills retain their reason under the Cancelled filter and no longer generate charges. Duplicate bill copies the bill forward one month for review.
+- Deposit receipts, returns, deductions and applications have their own balance. Applications reduce a selected charge. **Rent received** counts direct rent receipts. **Rent covered** counts amounts applied to scheduled rent, including advance payments and deposit applications.
+- Deposit balances always show current holdings. Date filters apply to Transaction history. After move-out, use Manage deposit to apply funds to charges first. Settle deposit records any deduction and the return of the remaining balance together, dated today. It does not transfer money.
+- In Reports, Period filters transactions by receipt date and charges by due date. Last 12 months includes the current month through today and the preceding 11 calendar months. As of defaults to the earlier of today and the period end. It limits receipts and payments applied to charges, including advances from before the period. Expected rent can include future dues. Outstanding includes only unpaid rent and bills due by the cutoff.
+- Historical reports use current agreement and bill records and treat voids as corrections for all dates. Transaction CSVs include void reasons and transaction types. Exclude voided rows from totals. The outstanding balances CSV lists each unpaid charge. In **Outstanding**, select a tenant to see the breakdown and open their currently unpaid charges for the period through the cutoff. Under **Rent received**, **Payment history** opens the matching receipts. **Today** shows current occupancy and advance credit independently of date filters.
 
 ## Verification
 
@@ -43,10 +119,57 @@ npm run test:browser
 
 The browser test requires Edge and the unconfigured demo server running on port 3000. It uses a fresh browser context. Unit tests include an embedded PostgreSQL instance with stubbed Supabase Auth identities. These checks do not exercise hosted email delivery or production permissions.
 
-## Launch and recovery checklist
+### Hosted isolation test
 
-- Create a private GitHub repository and push the reviewed source. Import it into Vercel. Configure independent production and preview Supabase projects and environment values before building. Apply migrations to each and set matching authentication site and redirect URLs.
-- Confirm row security and grants on portfolios, run the two-account checks above against the deployed site and verify the full workflow on desktop and a physical phone.
-- Enable daily database backups with retention appropriate to the portfolio. Keep encrypted off-site copies, restrict access and test restoration into an isolated project before launch and quarterly thereafter. Verify owner IDs, Auth links, record counts and balances before switching traffic. CSV files alone cannot restore portfolios.
+Complete [Private accounts](#private-accounts) steps 1–3 with two confirmed, empty test accounts. Put their credentials in the Git-ignored `.env.isolation.local` file in the project root. Keep the project URL and [publishable key](https://supabase.com/docs/guides/getting-started/api-keys) in `.env.local`.
+
+```dotenv
+TEST_A_EMAIL=
+TEST_A_PASSWORD=
+TEST_B_EMAIL=
+TEST_B_PASSWORD=
+```
+
+Run `npm run test:isolation` with Node 22.9 or newer. The test signs in twice, saves a different property for each owner and checks that each session sees only its own portfolio. Direct reads and updates targeting the other owner must return zero rows in both directions. The test rechecks both portfolios, clears its sample properties and signs out. Empty portfolio rows and their revision numbers remain. Use disposable accounts on a development project.
+
+## Production release
+
+The selected production database is the project referenced by this workspace's `.env.local`. Treat it as production from now on. Use a different database for previews and development. Never upload local environment files or test passwords.
+
+1. Confirm a recovery point before schema changes. In Supabase SQL Editor check which [migrations](supabase/migrations) are already present. Apply missing migrations in numeric order once. Run [check-access.sql](supabase/check-access.sql) as postgres. This checks RLS flags, policy names and roles, and selected grants. Review policy predicates against the migrations too.
+2. With two unrelated test owners that already have portfolio rows, run the following in PowerShell. The read-only mode signs in, checks each owner against the other's ID, probes table availability and anonymous permissions, then signs out. Use the write test only on empty disposable accounts.
+
+   ```powershell
+   $env:ISOLATION_READ_ONLY = "1"
+   npm.cmd run test:isolation
+   Remove-Item Env:ISOLATION_READ_ONLY
+   ```
+
+3. Create a Vercel Next.js project named renttracker. Deploy the reviewed working tree including the new files. The remote branch alone will omit uncommitted changes. With the Vercel CLI signed in, run `vercel link`, then `vercel env add NEXT_PUBLIC_SUPABASE_URL production` and `vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production` using the corresponding public values. Run `vercel --prod`. Rebuild after changing these browser variables. Leave optional delivery disabled until its separate setup is complete.
+4. In [Supabase Auth URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls), set Site URL to the stable production HTTPS origin and allow the exact root redirect URL. Registration uses Site URL and password recovery requests the browser origin. Keep email confirmation enabled. Verify both email links land on that deployment.
+
+### Live browser check
+
+Use a fresh disposable mailbox you control. Put `RENTTRACKER_TEST_URL` (canonical HTTPS origin without trailing slash), `RELEASE_EMAIL` and `RELEASE_PASSWORD` in ignored `.env.release.local`. With Edge installed, run these separately.
+
+```sh
+node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs register
+# Open the email, check the destination and confirm the account before continuing.
+node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs workflow
+```
+
+The workflow signs in, checks for an empty dashboard, saves a whole property, tenant, agreement and $520 payment, reloads, verifies Reports and payment history, and signs out. It leaves the sample records for inspection. Remove only the disposable user after review. For a local rehearsal, run `npm run build`, `npm start -- -H 127.0.0.1 -p 3219` and in another terminal `node tests/live/release.mjs mock`.
+
+### Backup and restore
+
+- Check [Supabase backups](https://supabase.com/docs/guides/platform/backups) for the latest successful recovery point and actual retention. Target a maximum of 24 hours of data loss. Alert on a failed job or missing daily copy.
+- For a supplemental encrypted copy, install a compatible PostgreSQL client and age on a trusted Linux host. Configure libpq with PGHOST, PGPORT, PGUSER, PGDATABASE, the trusted root certificate and a protected password file. Use a database account able to read all rows in public and auth. Set AGE_RECIPIENT to an age public key and BACKUP_DIR to a restricted directory supporting hard links. Store the private key separately.
+- Schedule `bash /path/to/scripts/backup.sh` daily with those settings. Replicate completed `*.dump.age` files to restricted off-site storage and verify retention. This exports public and auth, including sensitive identities. Keep provider settings and roles separately. The export supplements managed recovery.
+- Before launch and quarterly, restore a managed backup into an isolated environment with email and cron disabled. For the logical copy, use `age -d -i KEYFILE BACKUP.dump.age | pg_restore --list` to inspect the archive first. Provision matching roles, extensions and an empty compatible database, then pipe decryption into `pg_restore --exit-on-error --single-transaction --dbname=DRILL_DATABASE`. Never target production or overlay an existing Auth schema.
+- Compare user IDs, manager links, reminder preferences, portfolio revisions, record counts and payment totals to the recovery point. Run the SQL audit and two-account checks there. Record restore duration and failures before considering a cutover. The embedded restore in `npm test` uses synthetic identities and a PGlite snapshot only.
+
+## Launch checklist
+
+- Complete the production release, access checks and recovery drill above. Verify the full workflow on desktop and a physical phone.
 - Invite testers only after confirming privacy and recovery. Collect feedback on adding a property, creating an agreement and recording payment.
 

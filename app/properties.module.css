@@ -1,0 +1,174 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px 0;
+  padding: 16px 0;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.metrics div {
+  padding-inline: clamp(12px, 2vw, 28px);
+  border-left: 1px solid var(--border);
+}
+.metrics div:first-child { border: none; }
+.metrics dt, .columns, .title span, .counts, .room small, .empty p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.metrics dd {
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.metrics div:last-child dd { color: var(--green); }
+.tools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(120px, 1fr) minmax(125px, .8fr) auto;
+  gap: 10px;
+  margin: 18px 0;
+}
+.tools > div { position: relative; }
+.tools svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.tools input, .tools select { margin: 0; height: 46px; }
+.tools input { padding-left: 38px; }
+.tools select:last-child { grid-column: 3 / -1; }
+.card { overflow-wrap: anywhere; }
+.card header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  padding: 16px 16px 16px 10px;
+}
+.toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.counts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 0 22px 14px;
+}
+.counts progress {
+  appearance: none;
+  width: 110px;
+  height: 6px;
+  border: 0;
+  background: #e5edeb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.counts progress::-webkit-progress-bar { background: #e5edeb; }
+.counts progress::-webkit-progress-value { background: #169880; }
+.counts progress::-moz-progress-bar { background: #169880; }
+.counts strong { color: var(--green); }
+.columns, .room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(116px, 1fr) minmax(0, 1fr) 126px 42px;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #edf0ef;
+  padding: 10px 16px 10px 22px;
+}
+.columns {
+  padding-block: 7px;
+  background: #f8fafa;
+  font-weight: 600;
+}
+.columns span:last-child { padding-left: 10px; }
+.room { position: relative; }
+.room:has(.primary:hover) { background: #f9fcfb; }
+.room small { display: block; }
+.room button, .card header button { min-height: 42px; }
+.primary { justify-self: start; font-size: 13px; }
+.primary[data-vacant="true"], .add { background: #e3f5ef; }
+.primary[data-vacant="true"]:hover, .add:hover { background: #d0eee5; }
+.primary::after { content: ""; position: absolute; inset: 0 60px 0 0; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: #edf0f1;
+  color: #47575e;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 20px;
+}
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.badge[data-status="Occupied"] { color: #09684f; background: #ddf6ea; }
+.badge[data-status="Vacant"] { color: #195fa3; background: #e5f2ff; }
+.badge[data-status="Upcoming"] { color: #6942a1; background: #f0eaff; }
+.badge[data-status="Ending soon"] { color: #885005; background: #fff1cf; }
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px #102f3226;
+  background: white;
+  min-width: 168px;
+  max-height: 95dvh;
+}
+.menu button { width: 100%; }
+.empty { padding: 36px 20px; text-align: center; }
+.empty svg, .empty button { margin: 10px auto; color: var(--green); }
+@media (max-width: 800px) {
+  .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools > div, .tools button { grid-column: 1 / -1; }
+  .tools select:last-child { grid-column: 2; }
+  .tools button { justify-self: end; }
+  .metrics { grid-template-columns: repeat(3, 1fr); }
+  .metrics div:nth-child(4) { border: none; }
+  .metrics dd { font-size: 20px; }
+  .columns { display: none; }
+  .card header { padding: 12px 6px; gap: 3px; }
+  .card header button { padding-inline: 7px; font-size: 13px; }
+  .counts { gap: 6px; padding: 0 14px 12px; }
+  .counts progress { width: 60px; }
+  .room {
+    grid-template-columns: minmax(0, 1fr) minmax(100px, 44%) 42px;
+    grid-template-areas: "name state menu" "tenant rent menu";
+    gap: 3px 6px;
+    padding: 11px 6px 11px 14px;
+  }
+  .room > strong { grid-area: name; }
+  .room > button:not(.primary) { grid-area: menu; }
+  .tenant { grid-area: tenant; }
+  .state { grid-area: state; text-align: right; }
+  .rent { grid-area: rent; text-align: right; font-size: 13px; }
+  .rent small { display: inline; font-size: 12px; }
+  .primary { grid-area: rent; justify-self: end; }
+  .primary[data-vacant="false"] {
+    position: absolute;
+    inset: 0 50px 0 0;
+    grid-area: auto;
+    justify-self: stretch;
+    font-size: 0;
+    background: transparent;
+  }
+  .primary::after { display: none; }
+  .room:has([data-vacant="true"]) .rent { display: none; }
+  .room:has([data-vacant="true"]) .primary { min-height: 36px; }
+}
+@media (max-width: 400px) {
+  .metrics div { padding-inline: 8px; }
+  .metrics dt { font-size: 12px; }
+  .counts span { width: 100%; }
+  .counts progress { flex: 1; }
+  .tools select { padding-inline: 6px; font-size: 14px; }
+}

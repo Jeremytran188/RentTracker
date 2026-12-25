@@ -1,8 +1,12 @@
 "use client";
+import { tr, serviceError } from "./i18n.mjs";
+import { validationMessage, LanguageSelector, LanguageContext, useLanguage } from "./language";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { House } from "lucide-react";
 import Workspace from "./workspace";
+import SharedAccess from "./shared-access";
+import EmailReminders from "./email-reminders";
 import { empty, add, types } from "./ledger.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -93,9 +97,14 @@ function sample(today) {
 export default function Page() {
   const [user, setUser] = useState(),
     [mode, setMode] = useState("Sign in"),
+    [busy, setBusy] = useState(false),
     [msg, setMessage] = useState(""),
     [state, setState] = useState(),
+    [shared, setShared] = useState(null),
     [today, setToday] = useState("");
+  const language = useLanguage(user, cloud);
+  const active = shared && shared.viewer === user?.id ? shared : null;
+  const owner = active?.owner ?? user?.id;
   useEffect(() => {
     const tick = () => setToday(new Date().toLocaleDateString("sv-SE"));
     tick();
@@ -103,6 +112,10 @@ export default function Page() {
     if (!cloud) setUser(local ? { id: "demo" } : null);
     const sub = cloud?.auth.onAuthStateChange((event, s) => {
       if (event === "PASSWORD_RECOVERY") setMode("New password");
+      if (!s) {
+        setShared(null);
+        setState(null);
+      }
       setUser(s?.user || null);
     });
     return () => {
@@ -112,30 +125,37 @@ export default function Page() {
   }, []);
   useEffect(() => {
     if (!user || !today) return;
+    setMessage("");
     let alive = true;
     async function read() {
       if (local)
         return setState(
           JSON.parse(localStorage.getItem("renttracker-v1")) || {
-            data: sample(today),
+            data: empty(),
             revision: 0,
           },
         );
       const { data, error } = await cloud
         .from("portfolios")
         .select()
-        .eq("owner", user.id)
+        .eq("owner", owner)
         .maybeSingle();
       if (alive) {
-        if (error) setMessage(error.message);
-        else setState(data || { data: empty(), revision: 0, owner: user.id });
+        if (error) setMessage(serviceError(error));
+        else if (!data && active) setMessage("This shared portfolio is no longer available.");
+        else setState({ data: data?.data ?? empty(), revision: data?.revision ?? 0, owner, viewer: user.id });
       }
     }
     read();
     return () => {
       alive = false;
     };
-  }, [user?.id, !!today]);
+  }, [user?.id, owner, !!today]);
+  function switchPortfolio(portfolio) {
+    setState(null);
+    setMessage("");
+    setShared(portfolio ? { ...portfolio, viewer: user.id } : null);
+  }
   async function save(data) {
     const revision = state.revision + 1;
     if (local)
@@ -149,7 +169,7 @@ export default function Page() {
         state.revision
           ? table
               .update({ data, revision })
-              .eq("owner", user.id)
+              .eq("owner", owner)
               .eq("revision", state.revision)
           : table.insert({ data, revision, owner: user.id })
       )
@@ -157,84 +177,132 @@ export default function Page() {
         .maybeSingle();
       if (error || !row)
         throw Error(
-          error?.message || "Records changed elsewhere. Reload before saving.",
+          error ? serviceError(error) : "Records changed or access ended. Reload before saving.",
         );
     }
-    setState({ data, revision, owner: user.id });
+    setState((previous) =>
+      previous === state ? { ...state, data, revision } : previous,
+    );
   }
   async function authenticate(e) {
     e.preventDefault();
+    if (busy) return;
     const { email, password } = Object.fromEntries(new FormData(e.target));
     const auth = cloud.auth;
-    setMessage("Please wait…");
-    const { error } = await (mode === "Sign in"
-      ? auth.signInWithPassword({ email, password })
-      : mode === "Register"
-        ? auth.signUp({ email, password })
-        : mode === "Reset password"
-          ? auth.resetPasswordForEmail(email, { redirectTo: location.origin })
-          : auth.updateUser({ password }));
-    setMessage(
-      error
-        ? error.message
-        : ["Register", "Reset password"].includes(mode)
-          ? "Check your email for a link."
-          : "",
-    );
-    if (!error) setMode("Sign in");
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await (mode === "Sign in"
+        ? auth.signInWithPassword({ email, password })
+        : mode === "Register"
+          ? auth.signUp({ email, password, options: { data: { language: language.code } } })
+          : mode === "Reset password"
+            ? auth.resetPasswordForEmail(email, { redirectTo: location.origin })
+            : auth.updateUser({ password }));
+      setMessage(
+        error
+          ? serviceError(error)
+          : ["Register", "Reset password"].includes(mode)
+            ? "Check your email for a link."
+            : "",
+      );
+      if (!error) setMode("Sign in");
+    } catch (error) {
+      setMessage(serviceError(error));
+    } finally {
+      setBusy(false);
+    }
   }
+  if (!language.ready) return <main className="auth"><Brand /></main>;
   if (
     user &&
     mode !== "New password" &&
     state &&
-    (local || state.owner === user.id)
+    (local || (state.owner === owner && state.viewer === user.id))
   )
     return (
-      <Workspace
-        key={user.id}
-        db={state.data}
-        save={save}
-        today={today}
-        user={user}
-        brand={<Brand />}
-        settings={() => {
-          setMode("New password");
-          setMessage("");
-        }}
-        logout={async () => {
-          await cloud.auth.signOut();
-          setState(null);
-          setMessage("");
-        }}
-      />
+      <LanguageContext.Provider value={language}>
+        <Workspace
+          key={user.id + owner}
+          shared={active}
+          returnHome={() => switchPortfolio(null)}
+          access={cloud && !active && (
+            <>
+              <EmailReminders cloud={cloud} user={user} />
+              <SharedAccess cloud={cloud} user={user} saved={!!state.revision} open={switchPortfolio} />
+            </>
+          )}
+          sample={sample}
+          db={state.data}
+          save={save}
+          today={today}
+          user={user}
+          brand={<Brand />}
+          settings={() => {
+            setMode("New password");
+            setMessage("");
+          }}
+          logout={async () => {
+            await cloud.auth.signOut();
+            setState(null);
+            setMessage("");
+          }}
+        />
+      </LanguageContext.Provider>
     );
   return (
     <main className="auth">
       <Brand />
+      <LanguageContext.Provider value={language}>
+        <LanguageSelector />
+      </LanguageContext.Provider>
       {!cloud && !local ? (
-        "Configure Supabase to enable accounts."
+        tr("Configure Supabase to enable accounts.")
       ) : user === undefined || (user && mode !== "New password") ? (
-        msg || "Loading…"
+        <div role="status">
+          {tr(msg) || tr("Loading…")}
+          {msg && user && (
+            <button onClick={() => window.location.reload()}>{tr("Try again")}</button>
+          )}
+        </div>
       ) : (
-        <form onSubmit={authenticate}>
-          <h1>{mode}</h1>
+        <form onInvalid={validationMessage} onSubmit={authenticate}>
+          <h1>{tr(mode)}</h1>
           {mode !== "New password" && (
             <label>
-              Email
-              <input required name="email" type="email" />
+              {tr("Email")}
+              <input required name="email" type="email" autoComplete="email" />
             </label>
           )}
           {mode !== "Reset password" && (
             <label>
-              Password
-              <input required name="password" minLength={8} type="password" />
+              {tr("Password")}
+              <input
+                required
+                name="password"
+                minLength={8}
+                type="password"
+                autoComplete={
+                  mode === "Sign in" ? "current-password" : "new-password"
+                }
+              />
+              {mode !== "Sign in" && <small>{tr("Use at least 8 characters.")}</small>}
             </label>
           )}
-          <button className="primary">{mode}</button>
-          <p role="status">{msg}</p>
+          <button disabled={busy} className="primary">
+            {busy ? tr("Please wait…") : tr(mode)}
+          </button>
+          <p role="status">{tr(msg)}</p>
           {user ? (
-            <button type="button" onClick={() => setMode("Sign in")}>
-              Back to dashboard
+            <button
+              disabled={busy}
+              type="button"
+              onClick={() => {
+                setMode("Sign in");
+                setMessage("");
+              }}
+            >
+              {tr("Back to workspace")}
             </button>
           ) : (
             ["Sign in", "Register", "Reset password"]
@@ -242,13 +310,14 @@ export default function Page() {
               .map((x) => (
                 <button
                   type="button"
+                  disabled={busy}
                   key={x}
                   onClick={() => {
                     setMode(x);
                     setMessage("");
                   }}
                 >
-                  {x}
+                  {tr(x)}
                 </button>
               ))
           )}
