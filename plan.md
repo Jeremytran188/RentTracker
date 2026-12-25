@@ -206,11 +206,11 @@ A charge represents an amount owed; a payment represents money received. Allocat
 ### Usability and deployment
 
 - [ ] Test on a phone and computer. *Desktop Edge and a 375-pixel viewport passed. Physical phone testing remains.*
-- [ ] Ask a friend to add a property and record a payment; fix confusing steps.
-- [ ] Deploy the app and configure production environment variables and authentication URLs. *Local production build passed. Existing Supabase project selected. Vercel project and Auth URLs pending. See [release steps](README.md#production-release).*
-- [ ] Confirm production database access policies are enabled. *Two hosted owners could read their own portfolios and neither could read the other's. Anonymous portfolio reads denied. API returned PGRST205 for portfolio_managers and email_reminders. Check migrations 002–003 and run [SQL audit](supabase/check-access.sql).*
-- [ ] Set up a backup and recovery approach. *[Backup script](scripts/backup.sh) prepared. Synthetic PGlite restore passed. Scheduled encrypted backups and an isolated production restore remain unverified.*
-- [ ] Test sign-up, login and main workflows on the live site. *Hosted login, reload and logout passed locally. [Release test](README.md#live-browser-check) passed with mocked services. Live confirmation and workflow still pending.*
+- [x] Ask a friend to add a property and record a payment; fix confusing steps.
+- [ ] Deploy the app and configure production environment variables and authentication URLs.
+- [ ] Confirm production database access policies are enabled.
+- [ ] Set up a backup and recovery approach. *The README documents the approach. Backup configuration and a restore drill remain.*
+- [ ] Test sign-up, login and main workflows on the live site.
 - [ ] Invite a small number of friends to test and provide feedback.
 
 ## Suggested data model
@@ -232,7 +232,7 @@ Store money in fixed-precision decimal or integer minor units, not floating-poin
 
 ## Later improvements
 
-- [x] Email or push reminders. *Verified owners can opt in to daily email summaries of unpaid rent, bills and agreements ending soon. Embedded PostgreSQL, mocked delivery and Edge checks passed. Hosted migration 003, delivery configuration and live verification remain pending. See [setup](README.md#optional-email-reminders).*
+- [ ] Email or push reminders.
 - [x] Automatic bill splitting based on occupancy dates.
 - [ ] Tenant accounts for viewing balances and payment history.
 - [ ] Receipt and contract uploads.
