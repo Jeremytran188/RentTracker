@@ -33,7 +33,7 @@ export async function digest(db, today, language, url) {
   if (ending.length) lines.push(`${t("Agreements ending within 30 days")} · ${ending.length}`, "");
   lines.push(t("Dashboard"), url, "", t("To stop these emails, turn off email reminders in Settings."));
   return {
-    subject: `RentTracker · ${t("Daily summary")} · ${today}`,
+    subject: `Rent Tracker · ${t("Daily summary")} · ${today}`,
     text: lines.join("\n"),
   };
 }
@@ -48,7 +48,7 @@ async function sendGmail(cloud, transport, sender, row, today, message) {
   if (!data) return false;
   try {
     await transport.sendMail({
-      from: { name: "RentTracker", address: sender },
+      from: { name: "Rent Tracker", address: sender },
       to: { address: row.email, name: "" },
       ...message,
     });

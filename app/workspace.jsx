@@ -389,7 +389,7 @@ function Portfolio({
   const sidebar = useRef(null);
   const menuButton = useRef(null);
   useEffect(() => {
-    document.title = tr(page) + " | RentTracker";
+    document.title = tr(page) + " | Rent Tracker";
   }, [page, locale()]);
   useEffect(() => {
     heading.current.focus({ preventScroll: true });
@@ -1156,7 +1156,7 @@ function Portfolio({
         )}
         {welcome && (
           <article className="setup">
-            <h2>{tr("Welcome to RentTracker")}</h2>
+            <h2>{tr("Welcome to Rent Tracker")}</h2>
             <p>{tr("How would you like to get started?")}</p>
             <div className="welcome-options">
               <button onClick={() => go("Properties")}>

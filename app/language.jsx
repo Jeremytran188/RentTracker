@@ -32,7 +32,7 @@ export function useLanguage(user, cloud) {
       try { await loadLanguage(next); } catch { next = "en"; }
       if (request !== sequence.current) return;
       activate(next);
-      if (!user) document.title = "RentTracker | " + tr("Rental management");
+      if (!user) document.title = "Rent Tracker | " + tr("Rental management");
       if (saved === next) stored(key, next);
       if (user) explicit.current = null;
       if (initial && next === initial) {
@@ -55,7 +55,7 @@ export function useLanguage(user, cloud) {
       stored(key, code);
       if (!user) {
         explicit.current = code;
-        document.title = "RentTracker | " + tr("Rental management");
+        document.title = "Rent Tracker | " + tr("Rental management");
       }
       setState({ id, code, busy: !!(user && cloud) });
       if (user && cloud) {

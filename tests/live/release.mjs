@@ -74,7 +74,7 @@ try {
     console.log("Confirmed email, live sign-in and sign-out passed");
   } else if (mode !== "register") {
     await submit();
-    await page.getByText("Welcome to RentTracker", { exact: true }).waitFor();
+    await page.getByText("Welcome to Rent Tracker", { exact: true }).waitFor();
     await click("Properties");
     await click("Add property");
     await field("name").fill("Release house");

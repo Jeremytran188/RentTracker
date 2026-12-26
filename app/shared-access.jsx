@@ -43,7 +43,7 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
       await ensurePortfolio();
       await cloud.from("portfolio_managers").insert({ email: address }).throwOnError();
       setEmail("");
-    }, tr("Invitation ready. Ask {{email}} to open Settings in RentTracker.", { email: address }));
+    }, tr("Invitation ready. Ask {{email}} to open Settings in Rent Tracker.", { email: address }));
   }
 
   function remove(id, question) {

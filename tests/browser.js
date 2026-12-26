@@ -535,7 +535,7 @@ async function run() {
     // Use only this test's isolated demo browser storage.
     await p.setViewportSize({ width: 375, height: 812 });
     await button("Exit demo");
-    await p.getByText("Welcome to RentTracker").waitFor();
+    await p.getByText("Welcome to Rent Tracker").waitFor();
     await button(/^Explore with demo data/);
     await check();
     await checkCentered();
@@ -572,7 +572,7 @@ async function run() {
     await check();
     await check();
     await button("Exit demo");
-    await p.getByText("Welcome to RentTracker").waitFor();
+    await p.getByText("Welcome to Rent Tracker").waitFor();
     assert.equal(await p.evaluate(() => localStorage.getItem("renttracker-v1")), null);
     await check();
     await button(/^Explore with demo data/);

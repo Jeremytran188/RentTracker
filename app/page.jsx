@@ -16,7 +16,7 @@ const local = !url && !key && process.env.NODE_ENV === "development";
 export function Brand() {
   return (
     <strong className="brand">
-      <House size={30} /> RentTracker
+      <House size={30} /> Rent Tracker
     </strong>
   );
 }
