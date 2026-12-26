@@ -58,6 +58,13 @@ export function tr(key, values) {
   if (!Object.hasOwn(source, key) && !Object.hasOwn(source, key + "_other")) return key;
   return engine.t(key, { ...values, defaultValue: key });
 }
+export function signInError(error) {
+  if (error?.code === "user_not_found") return "This email isn’t registered. Select Register to create an account.";
+  if (error?.code === "invalid_credentials" || error?.message === "Invalid login credentials")
+    return "This email may be unregistered, or the password may be incorrect. New here? Select Register.";
+  return serviceError(error);
+}
+
 export function serviceError(error) {
   return Object.hasOwn(source, error?.message) ? error.message : "Request failed. Please try again.";
 }

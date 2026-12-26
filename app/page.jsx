@@ -1,5 +1,5 @@
 "use client";
-import { tr, serviceError } from "./i18n.mjs";
+import { tr, serviceError, signInError } from "./i18n.mjs";
 import { validationMessage, LanguageSelector, LanguageContext, useLanguage } from "./language";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
@@ -201,7 +201,7 @@ export default function Page() {
             : auth.updateUser({ password }));
       setMessage(
         error
-          ? serviceError(error)
+          ? (mode === "Sign in" ? signInError(error) : serviceError(error))
           : ["Register", "Reset password"].includes(mode)
             ? "Check your email for a link."
             : "",

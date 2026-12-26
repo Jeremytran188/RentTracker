@@ -588,7 +588,8 @@
   },
   "messages": {
     "Could not load or sync language.": "Could not load or sync language.",
-    "Invalid login credentials": "Invalid login credentials",
+    "This email isn’t registered. Select Register to create an account.": "This email isn’t registered. Select Register to create an account.",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "This email may be unregistered, or the password may be incorrect. New here? Select Register.",
     "Email not confirmed": "Email not confirmed",
     "User already registered": "User already registered",
     "Request failed. Please try again.": "Request failed. Please try again.",

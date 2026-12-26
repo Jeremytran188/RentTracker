@@ -588,7 +588,8 @@
   },
   "messages": {
     "Could not load or sync language.": "无法加载或同步语言。",
-    "Invalid login credentials": "邮箱或密码错误",
+    "This email isn’t registered. Select Register to create an account.": "此邮箱尚未注册。请选择“注册”创建账号。",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "此邮箱可能尚未注册，或密码有误。新用户请选择“注册”。",
     "Email not confirmed": "邮箱未验证",
     "User already registered": "账户已注册",
     "Request failed. Please try again.": "请求失败，请重试。",

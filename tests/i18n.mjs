@@ -2,7 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { activate, chargeName, languages, loadLanguage, preference, roomName, transactionName, tr } from "../app/i18n.mjs";
+import { signInError } from "../app/i18n.mjs";
 import { money, schedule } from "../app/ledger.mjs";
+
+test("sign-in distinguishes missing accounts from ambiguous credentials", () => {
+  assert.match(signInError({ code: "user_not_found" }), /isn’t registered/);
+  for (const error of [{ code: "invalid_credentials" }, { message: "Invalid login credentials" }])
+    assert.match(signInError(error), /password.*Register/);
+  assert.equal(signInError({ code: "unknown" }), "Request failed. Please try again.");
+});
 
 const catalog = code => JSON.parse(readFileSync(new URL("../app/locales/" + code + ".json", import.meta.url)));
 const english = catalog("en");

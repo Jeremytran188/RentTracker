@@ -588,7 +588,8 @@
   },
   "messages": {
     "Could not load or sync language.": "言語を読み込みまたは同期できません。",
-    "Invalid login credentials": "メールまたはパスワードが違います",
+    "This email isn’t registered. Select Register to create an account.": "このメールアドレスは未登録です。「登録」からアカウントを作成してください。",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "メールアドレスが未登録か、パスワードが間違っています。初めての方は「登録」を選択してください。",
     "Email not confirmed": "メール未認証",
     "User already registered": "登録済みです",
     "Request failed. Please try again.": "失敗しました。もう一度お試しください。",

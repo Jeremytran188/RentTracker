@@ -588,7 +588,8 @@
   },
   "messages": {
     "Could not load or sync language.": "Không thể tải hoặc đồng bộ ngôn ngữ.",
-    "Invalid login credentials": "Email hoặc mật khẩu không đúng",
+    "This email isn’t registered. Select Register to create an account.": "Email này chưa được đăng ký. Chọn Đăng ký để tạo tài khoản.",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "Email này có thể chưa được đăng ký hoặc mật khẩu không đúng. Nếu chưa có tài khoản, hãy chọn Đăng ký.",
     "Email not confirmed": "Email chưa xác minh",
     "User already registered": "Tài khoản đã đăng ký",
     "Request failed. Please try again.": "Yêu cầu thất bại. Vui lòng thử lại.",
