@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import nodemailer from "nodemailer";
 import { setTimeout as delay } from "node:timers/promises";
 import { add, ledger, sum } from "../../../ledger.mjs";
 import { dashboardData } from "../../../dashboard-data.mjs";
@@ -37,7 +38,29 @@ export async function digest(db, today, language, url) {
   };
 }
 
-export async function runReminders(request, env, http = fetch, now = new Date()) {
+// SMTP has no idempotency key. Claim the day only if the snapshot is still current.
+async function sendGmail(cloud, transport, sender, row, today, message) {
+  const claim = cloud.from("email_reminders").update({ last_sent_on: today })
+    .eq("owner", row.owner).eq("enabled", true);
+  const current = row.last_sent_on ? claim.eq("last_sent_on", row.last_sent_on)
+    : claim.is("last_sent_on", null);
+  const { data } = await current.select("owner").maybeSingle().throwOnError();
+  if (!data) return false;
+  try {
+    await transport.sendMail({
+      from: { name: "RentTracker", address: sender },
+      to: { address: row.email, name: "" },
+      ...message,
+    });
+    return true;
+  } catch (error) {
+    await cloud.from("email_reminders").update({ last_sent_on: row.last_sent_on })
+      .eq("owner", row.owner).eq("last_sent_on", today).throwOnError();
+    throw error;
+  }
+}
+
+export async function runReminders(request, env, http = fetch, now = new Date(), createTransport = nodemailer.createTransport) {
   if (!env.CRON_SECRET || request.headers.get("authorization") !== `Bearer ${env.CRON_SECRET}`)
     return new Response(null, { status: 401 });
   if (!remindersConfigured(env)) return new Response(null, { status: 503 });
@@ -47,6 +70,11 @@ export async function runReminders(request, env, http = fetch, now = new Date())
     const cloud = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: http },
+    });
+    const gmail = env.GMAIL_USER && createTransport({
+      service: "gmail",
+      auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD.replace(/\s/g, "") },
+      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
     });
     let cursor = null;
     let nextSend = 0;
@@ -61,6 +89,11 @@ export async function runReminders(request, env, http = fetch, now = new Date())
             await digest(row.data, today, row.language, env.RENTTRACKER_URL);
           if (!message) {
             counts.skipped++;
+            continue;
+          }
+          if (gmail) {
+            const sent = await sendGmail(cloud, gmail, env.GMAIL_USER, row, today, message);
+            counts[sent ? "sent" : "skipped"]++;
             continue;
           }
           // Pace provider requests and deduplicate overlapping runs or a failed DB write.

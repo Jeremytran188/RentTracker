@@ -12,6 +12,7 @@ try {
   let reminders = null;
   const shared = { id: "invite", owner: "shared", owner_email: "owner@example.org", accepted: false };
   let sent = [];
+  let personal;
   await page.route("**/*", async (route) => {
     const request = route.request();
     const target = new URL(request.url());
@@ -21,11 +22,26 @@ try {
     if (target.pathname === "/auth/v1/token")
       return reply({ user, access_token: "mock", refresh_token: "mock", expires_in: 3600, token_type: "bearer" });
     if (target.pathname === "/rest/v1/portfolios") {
+      if (request.method() === "POST") {
+        assert.equal(personal, undefined);
+        personal = request.postDataJSON();
+        return reply([{ revision: personal.revision }]);
+      }
       const owner = target.searchParams.get("owner").slice(3);
+      if (owner === user.id) {
+        if (request.method() === "PATCH") {
+          assert.equal(target.searchParams.get("revision"), "eq." + personal.revision);
+          personal = { ...personal, ...request.postDataJSON() };
+        }
+        return reply(personal ? [personal] : []);
+      }
       return reply([{ owner, revision: 1, data: { ...empty(), properties: [{ id: "house", name: owner + " house" }] } }]);
     }
     if (target.pathname === "/rest/v1/portfolio_managers") {
-      if (request.method() === "POST") sent = [{ id: "out", ...request.postDataJSON(), expires_at: "2099-01-01" }];
+      if (request.method() === "POST") {
+        assert.equal(personal.owner, user.id);
+        sent = [{ id: "out", ...request.postDataJSON(), expires_at: "2099-01-01" }];
+      }
       if (request.method() === "DELETE") sent = [];
       return reply(sent);
     }
@@ -34,7 +50,7 @@ try {
       reminders = { ...reminders, ...request.postDataJSON() };
       return reply(reminders);
     }
-    if (target.pathname.endsWith("/rpc/shared_portfolios")) return reply([shared]);
+    if (target.pathname.endsWith("/rpc/shared_portfolios")) return reply(personal ? [shared] : []);
     if (target.pathname.endsWith("/rpc/accept_portfolio")) {
       shared.accepted = request.postDataJSON().invitation === shared.id;
       return reply(null);
@@ -48,6 +64,8 @@ try {
   await page.getByLabel("Password").fill("test-only");
   await click("Sign in");
   await click("Settings");
+  await page.getByText("You have no invitations to manage other portfolios.").waitFor();
+  assert.equal(personal, undefined);
   await click("Turn on reminders");
   await page.getByRole("button", { name: "Turn off reminders" }).waitFor();
   assert.deepEqual(reminders, { owner: user.id, enabled: true, language: "en",
@@ -62,6 +80,16 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByLabel("Manager email").fill("Other@example.org");
   await click("Invite manager");
+  await page.getByText("other@example.org", { exact: false }).first().waitFor();
+  assert.deepEqual(personal, { owner: user.id, revision: 1, data: empty() });
+  await click("Properties");
+  await click("Add property");
+  await page.locator('input[name="name"]').fill("personal house");
+  await page.locator('input[name="address"]').fill("99 Test Road");
+  await click("Save");
+  await page.getByRole("heading", { name: "personal house" }).waitFor();
+  assert.equal(personal.revision, 2);
+  await click("Settings");
   await click("Remove invitation");
   await click("Accept invitation");
   assert.deepEqual(sent, []);

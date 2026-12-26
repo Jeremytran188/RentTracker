@@ -2,7 +2,7 @@ import { validationMessage } from "./language";
 import { tr, serviceError } from "./i18n.mjs";
 ﻿import { useEffect, useState } from "react";
 
-export default function SharedAccess({ cloud, user, saved, open }) {
+export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
   const [outgoing, setOutgoing] = useState([]);
   const [incoming, setIncoming] = useState([]);
   const [busy, setBusy] = useState(true);
@@ -13,7 +13,7 @@ export default function SharedAccess({ cloud, user, saved, open }) {
     setBusy(true);
     setMessage("");
     try {
-      if (change) await change.throwOnError();
+      if (change) await change();
       const [sent, received] = await Promise.all([
         cloud.from("portfolio_managers").select().eq("owner", user.id).order("email").throwOnError(),
         cloud.rpc("shared_portfolios").throwOnError(),
@@ -39,14 +39,16 @@ export default function SharedAccess({ cloud, user, saved, open }) {
     const address = email.trim().toLowerCase();
     if (address === user.email.toLowerCase()) return setMessage("Enter another person's email.");
     if (!confirm(tr("Allow {{email}} to view, export and edit your entire portfolio once they accept?", { email: address }))) return;
-    setEmail("");
-    refresh(cloud.from("portfolio_managers").insert({ email: address }),
-      tr("Invitation ready. Ask {{email}} to open Settings in RentTracker.", { email: address }));
+    refresh(async () => {
+      await ensurePortfolio();
+      await cloud.from("portfolio_managers").insert({ email: address }).throwOnError();
+      setEmail("");
+    }, tr("Invitation ready. Ask {{email}} to open Settings in RentTracker.", { email: address }));
   }
 
   function remove(id, question) {
     if (confirm(tr(question)))
-      refresh(cloud.from("portfolio_managers").delete().eq("id", id), "Access list updated.");
+      refresh(() => cloud.from("portfolio_managers").delete().eq("id", id).throwOnError(), "Access list updated.");
   }
 
   return (
@@ -55,9 +57,9 @@ export default function SharedAccess({ cloud, user, saved, open }) {
         <h2>{tr("Shared access")}</h2>
         <button disabled={busy} onClick={() => refresh()}>{tr("Refresh")}</button>
       </header>
-      <div className="line">
+      <div className="access-section">
         <h3>{tr("Shared with me")}</h3>
-        {!incoming.length && <p>{tr("Invitations sent to your verified email appear here.")}</p>}
+        {!busy && !incoming.length && <p>{tr("You have no invitations to manage other portfolios.")}</p>}
       </div>
       {incoming.map((item) => (
         <div className="row notice" key={item.id}>
@@ -69,23 +71,21 @@ export default function SharedAccess({ cloud, user, saved, open }) {
             </>
           ) : (
             <button disabled={busy} className="primary" onClick={() =>
-              refresh(cloud.rpc("accept_portfolio", { invitation: item.id }), "Invitation accepted. Open the portfolio to start managing it.")
+              refresh(() => cloud.rpc("accept_portfolio", { invitation: item.id }).throwOnError(), "Invitation accepted. Open the portfolio to start managing it.")
             }>{tr("Accept invitation")}</button>
           )}
         </div>
       ))}
-      <div className="line">
+      <div className="access-section">
         <h3>{tr("Managers of my portfolio")}</h3>
-        {saved ? (
-          <form onInvalid={validationMessage} onSubmit={invite}>
-            <p>{tr("Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.")}</p>
-            <label>{tr("Manager email")}
-              <input required type="email" maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            <p>{tr("Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.")}</p>
-            <button className="primary mt-3" disabled={busy}>{tr("Invite manager")}</button>
-          </form>
-        ) : <p>{tr("Save your first property before inviting a manager.")}</p>}
+        <form onInvalid={validationMessage} onSubmit={invite}>
+          <p>{tr("Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.")}</p>
+          <label>{tr("Manager email")}
+            <input required disabled={busy} type="email" maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <p>{tr("Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.")}</p>
+          <button className="primary mt-3" disabled={busy}>{tr("Invite manager")}</button>
+        </form>
       </div>
       {outgoing.map((item) => (
         <div className="row notice" key={item.id}>
@@ -96,7 +96,7 @@ export default function SharedAccess({ cloud, user, saved, open }) {
           </button>
         </div>
       ))}
-      {(busy || message) && <p className="line" role="status">{busy ? tr("Updating shared access…") : tr(message)}</p>}
+      {(busy || message) && <p className="access-section" role="status">{busy ? tr("Updating shared access…") : tr(message)}</p>}
     </article>
   );
 }

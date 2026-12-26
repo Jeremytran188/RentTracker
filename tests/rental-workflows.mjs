@@ -1,7 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { add, ledger, sum } from "../app/ledger.mjs";
-import { agreementStatus, billDefaults, billStatus, checkBillChange, depositState, matchesWindow, occupancyShares, paymentWindow, roomOptions, settlement, switchPaymentTab, validateRoom } from "../app/rental-workflows.mjs";
+import { agreementStatus, billDefaults, billStatus, checkBillChange, depositState, matchesWindow, occupancyShares, paymentWindow, roomOptions, settlement, switchPaymentTab, validateRoom, withoutProperty } from "../app/rental-workflows.mjs";
+
+test("property deletion removes only its linked records regardless of dates or archive status", () => {
+  const db = {
+    properties: [{ id: "keep" }, { id: "test" }],
+    rooms: [{ id: "r", property: "keep" }, { id: "a", property: "test" }, { id: "b", property: "test", archived: true }],
+    tenants: [{ id: "tenant" }],
+    agreements: [
+      { id: "other", room: "r", tenant: "tenant" },
+      { id: "active", room: "a", tenant: "tenant", end: "" },
+      { id: "future", room: "a", start: "2099-01-01" },
+      { id: "past", room: "b", end: "2020-01-01" },
+    ],
+    bills: [{ property: "keep" }, { property: "test" }],
+    entries: [{ agreement: "other" }, { agreement: "past" }, { agreement: "active" }, { agreement: "future" }],
+  };
+  const expected = Object.fromEntries(Object.entries(db).map(([key, rows]) => [key, rows.slice(0, 1)]));
+  assert.deepEqual(withoutProperty(db, "test"), expected);
+  assert.equal(db.agreements.length, 4);
+});
 
 const today = "2026-02-28";
 const a = { id: "a", start: "2026-02-01", deposit: 40000, terms: [] };

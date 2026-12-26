@@ -229,7 +229,8 @@ export default function Page() {
           access={cloud && !active && (
             <>
               <EmailReminders cloud={cloud} user={user} />
-              <SharedAccess cloud={cloud} user={user} saved={!!state.revision} open={switchPortfolio} />
+              <SharedAccess cloud={cloud} user={user} open={switchPortfolio}
+                ensurePortfolio={() => state.revision ? undefined : save(state.data)} />
             </>
           )}
           sample={sample}

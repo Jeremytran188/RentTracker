@@ -79,7 +79,7 @@ function Room({ row, property, names, open, go, archive, rentOut, date }) {
   );
 }
 
-function PropertyCard({ property, rows, visible, open, archive, practiceProperty, ...actions }) {
+function PropertyCard({ property, rows, visible, open, archive, deleteProperty, practiceProperty, ...actions }) {
   const [expanded, setExpanded] = useState(true);
   const canArchive = !rows.some(row => row.agreement);
   return (
@@ -103,6 +103,9 @@ function PropertyCard({ property, rows, visible, open, archive, practiceProperty
           {!property.archived && <button onClick={() => open("Property", property)}>{tr("Edit property")}</button>}
           {canArchive && <button onClick={() => archive("properties", property)}>
             {property.archived ? tr("Restore property") : tr("Archive property")}
+          </button>}
+          {deleteProperty && <button className={styles.remove} onClick={() => deleteProperty(property)}>
+            {tr("Delete property")}
           </button>}
         </Actions>
       </header>

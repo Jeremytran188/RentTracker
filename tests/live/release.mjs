@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 const mode = process.argv[2];
-assert(["mock", "register", "workflow"].includes(mode), "Choose mock, register or workflow");
+assert(["mock", "register", "confirm", "workflow"].includes(mode), "Choose mock, register, confirm or workflow");
 const mock = mode === "mock";
 const url = mock ? "http://127.0.0.1:3219" : process.env.RENTTRACKER_TEST_URL;
 const email = mock ? "release@example.org" : process.env.RELEASE_EMAIL;
@@ -46,13 +46,33 @@ try {
   };
   await page.goto(url);
   assert.equal(new URL(page.url()).origin, url);
-  if (mode !== "workflow") {
+  if (mock || mode === "register") {
     await click("Register");
+    const response = page.waitForResponse(r => r.request().method() === "POST" &&
+      new URL(r.url()).pathname === "/auth/v1/signup");
     await submit();
+    const signup = await response;
+    const result = await signup.json();
+    assert(signup.ok(), "Sign-up failed: " + (result.code || result.error_code || signup.status()));
+    assert(!result.access_token, "Unexpected session before confirmation");
+    if (!mock) assert(result.identities?.length, "No new identity returned. Use a fresh address.");
     await page.getByText("Check your email for a link.").waitFor();
     if (!mock) console.log("Registration submitted. Confirm the email and verify the landing URL before workflow.");
   }
-  if (mode !== "register") {
+  if (mode === "confirm") {
+    const response = page.waitForResponse(r => r.request().method() === "POST" &&
+      new URL(r.url()).pathname === "/auth/v1/token");
+    await submit();
+    const login = await response;
+    const result = await login.json();
+    assert(login.ok() && result.user?.email_confirmed_at &&
+      result.user.email.toLowerCase() === email.toLowerCase(), "Confirmed email login failed");
+    await page.locator("aside").waitFor();
+    await click("Settings");
+    await click("Sign out");
+    await page.locator(".auth input").first().waitFor();
+    console.log("Confirmed email, live sign-in and sign-out passed");
+  } else if (mode !== "register") {
     await submit();
     await page.getByText("Welcome to RentTracker", { exact: true }).waitFor();
     await click("Properties");

@@ -56,6 +56,51 @@ const env = {
 };
 const request = new Request(url, { headers: { authorization: "Bearer cron" } });
 
+test("Gmail claims once across concurrent runs and releases a failed send for retry", async () => {
+  const config = { ...env, RESEND_API_KEY: "", REMINDER_FROM: "",
+    GMAIL_USER: "sender@gmail.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop" };
+  const row = { owner: "a", time_zone: "UTC", last_sent_on: null,
+    data: portfolio, language: "en", email: "owner@example.org" };
+  let claimed = null;
+  const messages = [];
+  const http = async (input, options) => {
+    const target = new URL(input);
+    const body = JSON.parse(options.body);
+    if (target.pathname.endsWith("/rpc/reminder_recipients"))
+      return Response.json(body.after_owner ? [] : [row]);
+    assert.equal(target.pathname, "/rest/v1/email_reminders");
+    assert.equal(target.searchParams.get("owner"), "eq.a");
+    if (body.last_sent_on) {
+      assert.equal(target.searchParams.get("enabled"), "eq.true");
+      assert.equal(target.searchParams.get("last_sent_on"), "is.null");
+      if (claimed) return Response.json([]);
+      claimed = body.last_sent_on;
+      return Response.json([{ owner: row.owner }]);
+    }
+    assert.equal(target.searchParams.get("last_sent_on"), "eq." + claimed);
+    claimed = null;
+    return new Response(null, { status: 204 });
+  };
+  const transport = options => {
+    assert.equal(options.service, "gmail");
+    assert.equal(options.auth.pass, "abcdefghijklmnop");
+    return { async sendMail(message) {
+      messages.push(message);
+      if (messages.length === 1) throw Error("SMTP rejected");
+    } };
+  };
+  const run = () => runReminders(request, config, http, new Date(today), transport);
+  assert.equal((await run()).status, 502);
+  assert.equal(claimed, null);
+  const results = await Promise.all([run(), run()].map(async result => (await result).json()));
+  assert.deepEqual(results.map(r => r.sent).sort(), [0, 1]);
+  assert.equal(claimed, today);
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].to.address, row.email);
+  assert.equal(messages[1].from.address, config.GMAIL_USER);
+  assert.match(messages[1].text, /220\.00/);
+});
+
 test("cron fails closed before reading portfolios", async () => {
   const noNetwork = () => assert.fail("Unexpected network request");
   assert.equal((await runReminders(new Request(url), env, noNetwork)).status, 401);

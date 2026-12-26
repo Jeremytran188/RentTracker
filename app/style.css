@@ -587,6 +587,7 @@ dialog header {
 }
 .row,
 .line,
+.access-section,
 .empty {
   padding: 16px 20px;
   border-top: 1px solid #edf0ef;
@@ -645,6 +646,14 @@ dialog header {
 .recent-payment {
   grid-template-columns: 5fr 3fr 2fr;
 }
+.access-section, .access-section form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+}
+.access-section label { max-width: 420px; }
+.access-section button { justify-self: start; }
 .line {
   grid-template-columns: minmax(145px, 2fr) minmax(90px, 1fr) 84px 85px 68px;
   align-items: center;

@@ -79,6 +79,49 @@ async function run() {
     await signup.locator("form .primary").click();
     await signup.getByText("请查收邮件中的链接。").waitFor();
     assert.equal(profiles.get("new@example.com").user_metadata.language, "zh-CN");
+    const owner = await device();
+    const blank = { properties: [], rooms: [], tenants: [], agreements: [], bills: [], entries: [] };
+    let portfolio = { revision: 3, data: {
+      ...blank,
+      properties: [{ id: "p", name: "Test", address: "test address" }],
+      rooms: [{ id: "r", name: "1", property: "p" }],
+      tenants: [{ id: "t", name: "Test tenant" }],
+      agreements: [{ id: "a", tenant: "t", room: "r", arrangements: {}, deposit: 0,
+        start: "2026-01-01", end: "", advance: true,
+        terms: [{ start: "2026-01-01", due: "2026-01-01", amount: 1200, frequency: "Monthly" }] }],
+    }};
+    const writes = [];
+    await owner.route("**/rest/v1/portfolios?*", route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
+      if (request.method() === "PATCH") {
+        writes.push(request.postDataJSON());
+        if (writes.length === 1) return route.fulfill({ json: [] });
+        portfolio = writes[1];
+      }
+      return route.fulfill({ json: [portfolio] });
+    });
+    await login(owner, "owner", "en");
+    const button = name => owner.getByRole("button", { name, exact: true });
+    await button("Properties").click();
+    async function remove(accept) {
+      await button("Actions for Test").click();
+      const dialog = owner.waitForEvent("dialog");
+      const click = button("Delete property").click();
+      const prompt = await dialog;
+      assert.match(prompt.message(), /Permanently delete Test\?/);
+      await (accept ? prompt.accept() : prompt.dismiss());
+      await click;
+    }
+    await remove(false);
+    assert.equal(writes.length, 0);
+    await remove(true);
+    await owner.locator("[role=alert]").waitFor();
+    await remove(true);
+    await owner.getByText("Add your first property", { exact: true }).first().waitFor();
+    assert.deepEqual(writes, Array(2).fill({ revision: 4, data: {
+      ...blank, tenants: [{ id: "t", name: "Test tenant" }],
+    }}));
     assert.deepEqual(errors, []);
     console.log("Mocked account isolation and sync checks passed");
   } finally {

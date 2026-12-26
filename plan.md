@@ -2,7 +2,7 @@
 
 ## Progress
 
-**91 of 99 first-release activities complete.** Two-account isolation passed on the hosted Supabase development project. Production verification and launch remain pending. Later improvements are excluded from this count.
+**107 of 110 first-release activities complete.** The app is live on Vercel. Production authentication, database access and a local restore were verified on 26 December 2026. Later improvements are excluded from this count.
 
 ## Project goal
 
@@ -207,10 +207,12 @@ A charge represents an amount owed; a payment represents money received. Allocat
 
 - [ ] Test on a phone and computer. *Desktop Edge and a 375-pixel viewport passed. Physical phone testing remains.*
 - [x] Ask a friend to add a property and record a payment; fix confusing steps.
-- [ ] Deploy the app and configure production environment variables and authentication URLs.
-- [ ] Confirm production database access policies are enabled.
-- [ ] Set up a backup and recovery approach. *The README documents the approach. Backup configuration and a restore drill remain.*
-- [ ] Test sign-up, login and main workflows on the live site.
+- [x] Deploy [RentTracker](https://rent-tracker-sigma.vercel.app) and configure the production Supabase URL and publishable key on Vercel.
+- [x] Configure and verify production authentication URLs in Supabase. *The email confirmation link opened the deployed dashboard.*
+- [x] Confirm production database access policies are enabled. *Applied 002 and 003, reviewed seven policies, passed the SQL audit and verified two-owner isolation and anonymous denial.*
+- [x] Set up a backup and recovery approach. *The [daily Windows backup](README.md#backup-and-restore) passed its isolated restore drill. Off-site storage and full Auth recovery are outstanding.*
+- [x] Test live login, reload, sign-out, property and tenant creation, agreement, payment, Reports and payment history. Test records removed.
+- [x] Test live sign-up and email confirmation. *Verified the confirmed account could sign in and reload the dashboard.*
 - [ ] Invite a small number of friends to test and provide feedback.
 
 ## Suggested data model
@@ -232,12 +234,12 @@ Store money in fixed-precision decimal or integer minor units, not floating-poin
 
 ## Later improvements
 
-- [ ] Email or push reminders.
+- [ ] Email or push reminders. *Gmail reminders deployed with migration 003. Production reports reminders available and rejects unauthenticated cron requests. Verify inbox delivery and opt-out with a consenting test account. See [setup](README.md#optional-email-reminders).*
 - [x] Automatic bill splitting based on occupancy dates.
 - [ ] Tenant accounts for viewing balances and payment history.
 - [ ] Receipt and contract uploads.
 - [ ] Online payments and bank transaction matching.
-- [x] Shared access for another property manager. *Settings supports in-app invitations, full-portfolio editing, switching and revocation. Embedded PostgreSQL and mocked Edge checks passed. Hosted migration 002 and verification remain pending.*
+- [x] Shared access for another property manager. *Settings supports in-app invitations, full-portfolio editing, switching and revocation. Embedded PostgreSQL and mocked Edge checks passed. Hosted migration 002 applied. Live invitation and revocation checks remain pending.*
 - [x] Add Reports charts for expected vs. collected rent, monthly rent received, outstanding balances by tenant, room occupancy and income by property.
 - [ ] Additional reports.
 

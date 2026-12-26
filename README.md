@@ -63,7 +63,7 @@ Each account owns one JSONB portfolio. Database policies restrict access to the 
 
 Keep email confirmation enabled in Supabase Auth. Invitations rely on verified addresses. Sharing applies to the entire portfolio, including future properties, tenant details and financial history. Managers can edit and export records. Only the owner can invite or revoke managers.
 
-1. Save a property, then open **Settings → Shared access**. Enter the manager's email and select **Invite manager**.
+1. Open **Settings → Shared access**, enter the manager's email and select **Invite manager**. You can invite a manager before adding your first property.
 2. Tell the manager directly. RentTracker sends no invitation email. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
 3. **Return to my portfolio** or reload to switch back. The manager can **Leave** from their own Settings. The owner can remove a pending or expired invitation or **Revoke access**. Access follows the accepting account even if its email changes. The owner sees the original invitation address.
 
@@ -80,20 +80,22 @@ The schedule targets 01:00 UTC daily (08:00 in Vietnam). The calendar uses the b
 #### Configure delivery
 
 1. After migrations 001 and 002, apply [003_email_reminders.sql](supabase/migrations/003_email_reminders.sql) in Supabase. Keep email confirmation enabled.
-2. Verify a sending domain in [Resend](https://resend.com/docs/dashboard/domains/introduction). Set these server environment values for the deployment. Keep them out of source control and never use a `NEXT_PUBLIC_` prefix for secrets.
+2. Set the three shared server variables and one provider pair. Gmail takes precedence when either Gmail variable is set. Keep credentials out of source control and never use a `NEXT_PUBLIC_` prefix for secrets.
 
    | Variable | Value |
    | --- | --- |
    | `SUPABASE_SECRET_KEY` | A dedicated [Supabase backend secret](https://supabase.com/docs/guides/getting-started/api-keys) for the same project as the public URL. This key bypasses row security. |
    | `CRON_SECRET` | A random secret of at least 32 characters for [Vercel Cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs). |
-   | `RESEND_API_KEY` | A sending key for the verified domain. |
-   | `REMINDER_FROM` | A sender such as `RentTracker <reminders@example.org>` on that domain. |
    | `RENTTRACKER_URL` | The HTTPS dashboard URL to include in the message. |
+   | `GMAIL_USER` | Gmail option. Dedicated sender address ending in @gmail.com. |
+   | `GMAIL_APP_PASSWORD` | Gmail option. A 16-character [Google app password](https://myaccount.google.com/apppasswords). Spaces are stripped. |
+   | `RESEND_API_KEY` | Resend option. A sending key for a [verified domain](https://resend.com/docs/dashboard/domains/introduction). |
+   | `REMINDER_FROM` | Resend option. A sender such as `RentTracker <reminders@example.org>` on that domain. |
 
 3. Deploy to Vercel. [vercel.json](vercel.json) schedules the production job. [Timing varies by plan](https://vercel.com/docs/cron-jobs/usage-and-pricing). With no configuration, Settings shows delivery as unavailable and unauthenticated cron calls return 401.
 4. Verify first with an isolated project and a confirmed test account you control. Add an unpaid charge due today and opt in. Run the job twice on the same calendar day. Check for one email, then opt out. A manual authenticated GET to `/api/cron/reminders` processes **every opted-in owner in that environment**.
 
-The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means accepted by Resend. Check the provider for actual delivery. A 502 indicates a failed lookup, calculation, send or database write. Fix the cause and rerun the job that day. Successful sends are tracked by owner and local date, with [Resend idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys) for overlapping attempts. The worker processes small portfolios sequentially. Monitor job duration and provider quotas as your user base grows.
+The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means accepted by the provider. Check actual delivery before retrying a 502. Gmail reserves the owner's local date before sending and releases it on a reported failure. A crash can leave a reservation in place, and a lost SMTP acknowledgement can cause a duplicate on retry. Resend uses [idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys). Monitor job duration and provider quotas as your user base grows.
 
 ## First-release decisions
 
@@ -145,8 +147,10 @@ The selected production database is the project referenced by this workspace's `
    Remove-Item Env:ISOLATION_READ_ONLY
    ```
 
-3. Create a Vercel Next.js project named renttracker. Deploy the reviewed working tree including the new files. The remote branch alone will omit uncommitted changes. With the Vercel CLI signed in, run `vercel link`, then `vercel env add NEXT_PUBLIC_SUPABASE_URL production` and `vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production` using the corresponding public values. Run `vercel --prod`. Rebuild after changing these browser variables. Leave optional delivery disabled until its separate setup is complete.
-4. In [Supabase Auth URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls), set Site URL to the stable production HTTPS origin and allow the exact root redirect URL. Registration uses Site URL and password recovery requests the browser origin. Keep email confirmation enabled. Verify both email links land on that deployment.
+3. The [Vercel project](https://vercel.com/jeremytran188s-projects/rent-tracker) tracks the `master` branch. For a manual release, run `vercel link --scope jeremytran188s-projects --project rent-tracker` from a clean checkout, then `vercel deploy --prod --verify`. Production uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Rebuild after changing either value. Leave optional delivery disabled until its separate setup is complete.
+4. In [Supabase Auth URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls), set Site URL to `https://rent-tracker-sigma.vercel.app` and allow the exact root redirect URL. Registration uses Site URL and password recovery requests the browser origin. Keep email confirmation enabled. Verify both email links land on that deployment.
+
+The [production Auth configuration](scripts/production/supabase/config.toml) targets Supabase CLI 3.8.0. Inspect `supabase config diff --workdir scripts/production --remote=onvhriqsglthlzmtpuqd` before using `config push` with the same flags. Preserve any other required production redirects. Recheck the diff after applying.
 
 ### Live browser check
 
@@ -155,12 +159,19 @@ Use a fresh disposable mailbox you control. Put `RENTTRACKER_TEST_URL` (canonica
 ```sh
 node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs register
 # Open the email, check the destination and confirm the account before continuing.
+node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs confirm
 node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs workflow
 ```
 
 The workflow signs in, checks for an empty dashboard, saves a whole property, tenant, agreement and $520 payment, reloads, verifies Reports and payment history, and signs out. It leaves the sample records for inspection. Remove only the disposable user after review. For a local rehearsal, run `npm run build`, `npm start -- -H 127.0.0.1 -p 3219` and in another terminal `node tests/live/release.mjs mock`.
 
 ### Backup and restore
+
+On 26 December 2026 the Windows task **RentTracker - Daily encrypted backup** completed a production snapshot and an isolated restore check. It runs at 09:00 local time under the signed-in Windows user, with catch-up enabled. It depends on this checkout, Node dependencies, a signed-in Supabase CLI and the Windows profile. Check Task Scheduler for a last result of 0 and confirm the newest file is less than 24 hours old. The task keeps each snapshot until manually archived or removed.
+
+Supabase listed no physical recovery points at setup and point-in-time recovery was disabled. The Windows task covers the three application tables and identity links. It cannot recover authentication credentials or survive loss of the Windows profile by itself. The off-site procedure below still needs a separate host and storage.
+
+For a supplemental Windows copy after migrations 001–003, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/backup.ps1` with Supabase CLI 3.8.0 on PATH, or pass `-Supabase` with its full path. The script reads a single snapshot of the three application tables and Auth identity links. It encrypts the file with Windows DPAPI under `%LOCALAPPDATA%\RentTracker\Backups\onvhriqsglthlzmtpuqd`, decrypts it, restores it into an isolated in-memory database and compares the rows. Recheck an existing snapshot with `-VerifyFile PATH`. Keep the Windows user profile available for decryption. This copy excludes passwords and sessions and requires a separate Auth recovery source. A failed check requires investigation before relying on that file.
 
 - Check [Supabase backups](https://supabase.com/docs/guides/platform/backups) for the latest successful recovery point and actual retention. Target a maximum of 24 hours of data loss. Alert on a failed job or missing daily copy.
 - For a supplemental encrypted copy, install a compatible PostgreSQL client and age on a trusted Linux host. Configure libpq with PGHOST, PGPORT, PGUSER, PGDATABASE, the trusted root certificate and a protected password file. Use a database account able to read all rows in public and auth. Set AGE_RECIPIENT to an age public key and BACKUP_DIR to a restricted directory supporting hard links. Store the private key separately.

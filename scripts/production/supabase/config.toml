@@ -1,0 +1,9 @@
+# Apply only with a reviewed config diff against the production project.
+[auth]
+site_url = "https://rent-tracker-sigma.vercel.app"
+additional_redirect_urls = ["https://rent-tracker-sigma.vercel.app/"]
+enable_signup = true
+
+[auth.email]
+enabled = true
+enable_confirmations = true

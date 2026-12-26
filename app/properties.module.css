@@ -125,6 +125,7 @@
   max-height: 95dvh;
 }
 .menu button { width: 100%; }
+.menu .remove { color: #ad2525; }
 .empty { padding: 36px 20px; text-align: center; }
 .empty svg, .empty button { margin: 10px auto; color: var(--green); }
 @media (max-width: 800px) {

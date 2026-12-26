@@ -22,7 +22,7 @@ import {
   Check,
 } from "lucide-react";
 import { Agreements, Payments, Bills, Deposits } from "./rental-views";
-import { agreementStatus, matchesWindow } from "./rental-workflows.mjs";
+import { agreementStatus, matchesWindow, withoutProperty } from "./rental-workflows.mjs";
 import { empty, add, ledger, money, sum, types } from "./ledger.mjs";
 import Dashboard from "./dashboard";
 import { collectedRent, dayGap } from "./dashboard-data.mjs";
@@ -582,6 +582,25 @@ function Portfolio({
         ];
       }),
     ]);
+  async function deleteProperty(property) {
+    if (shared) return;
+    const next = withoutProperty(db, property.id);
+    if (!confirm([
+      tr("Permanently delete {{name}}?", { name: property.name }),
+      property.address,
+      "",
+      tr("This deletes all rooms, agreements (including active and future ones), bills, payments and deposit history for this property. Tenant profiles are kept. This cannot be undone."),
+    ].join("\n"))) return;
+    try {
+      await save(next);
+      if (practiceRental?.property === property.id) setPracticeRental(null);
+      setFilters({});
+      setNotice(tr("Deleted {{name}}", { name: property.name }));
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
   async function archive(table, x) {
     if (
       !x.archived &&
@@ -1183,6 +1202,7 @@ function Portfolio({
         )}
         {page === "Properties" && (
           <Properties practiceProperty={practiceStep === 1 ? practiceRental.property : null}
+            deleteProperty={shared ? undefined : deleteProperty}
             {...{ properties, inventory, summary, names, filters, setFilters,
             open, go, archive, rentOut, date }} />
         )}
