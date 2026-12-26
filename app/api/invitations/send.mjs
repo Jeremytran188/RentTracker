@@ -10,7 +10,7 @@ export async function invitation(owner, language, url) {
   const intro = t("{{owner}} invited you to manage their Rent Tracker portfolio.", { owner });
   const steps = t("Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.");
   const expiry = t("Invitations expire in 7 days.");
-  const action = t("Open Rent Tracker");
+  const action = t("Accept invitation");
   const footer = t("If you don’t recognize the sender, ignore this invitation.");
   return {
     subject: `Rent Tracker · ${title}`,
@@ -37,7 +37,9 @@ export async function sendInvitation(request, env, http = fetch) {
     }).throwOnError();
     if (!address || !/^[^\s@,;<>:"\\()]+@[^\s@,;<>:"\\()]+$/.test(address) ||
         address === user.email.toLowerCase()) return new Response(null, { status: 409 });
-    const message = await invitation(user.email, user.user_metadata?.language, env.RENTTRACKER_URL);
+    const link = new URL(env.RENTTRACKER_URL);
+    link.searchParams.set("invitation", id);
+    const message = await invitation(user.email, user.user_metadata?.language, link.href);
     await deliver(env, gmailTransport(env), address, message, `invitation/${id}`, http);
     return new Response(null, { status: 204 });
   } catch {

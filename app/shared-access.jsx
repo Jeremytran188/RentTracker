@@ -37,6 +37,15 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
 
   useEffect(() => { refresh(); }, []);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("invitation");
+    if (!id || !incoming.some(item => item.id === id)) return;
+    document.getElementById("invitation-" + id)?.scrollIntoView({ block: "center" });
+    url.searchParams.delete("invitation");
+    window.history.replaceState(window.history.state, "", url);
+  }, [incoming]);
+
   function invite(event) {
     event.preventDefault();
     const address = email.trim().toLowerCase();
@@ -80,17 +89,12 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
         {!busy && !incoming.length && <p>{tr("You have no invitations to manage other portfolios.")}</p>}
       </div>
       {incoming.map((item) => (
-        <div className="row notice" key={item.id}>
+        <div className="row notice" id={"invitation-" + item.id} key={item.id}>
           <strong>{item.owner_email}</strong>
           {item.accepted ? (
             <>
               <button disabled={busy} onClick={() => open(item)}>{tr("Open portfolio")}</button>
-              {!item.manager && Date.parse(item.expires_at) > Date.now() + 167 * 3600000 && (
-            <button disabled={busy} onClick={() => refresh(() => emailInvitation(item.id, item.email))}>
-              {tr("Send invitation email")}
-            </button>
-          )}
-          <button disabled={busy} onClick={() => remove(item.id, "Leave this portfolio? You’ll need a new invitation to return.")}>{tr("Leave")}</button>
+              <button disabled={busy} onClick={() => remove(item.id, "Leave this portfolio? You’ll need a new invitation to return.")}>{tr("Leave")}</button>
             </>
           ) : (
             <button disabled={busy} className="primary" onClick={() =>
@@ -114,6 +118,11 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
         <div className="row notice" key={item.id}>
           <span>{item.email}<small>{item.manager ? tr("Active") :
             Date.parse(item.expires_at) <= Date.now() ? tr("Expired") : tr("Pending")}</small></span>
+          {!item.manager && Date.parse(item.expires_at) > Date.now() + 167 * 3600000 && (
+            <button disabled={busy} onClick={() => refresh(() => emailInvitation(item.id, item.email))}>
+              {tr("Send invitation email")}
+            </button>
+          )}
           <button disabled={busy} onClick={() => remove(item.id, tr("Remove access for {{email}}?", { email: item.email }))}>
             {item.manager ? tr("Revoke access") : tr("Remove invitation")}
           </button>

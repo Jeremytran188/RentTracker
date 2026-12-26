@@ -33,5 +33,8 @@ test("invitation uses the verified sender and database recipient only", async ()
   assert.equal(messages.length, 1);
   assert.deepEqual(messages[0].to, ["manager@example.org"]);
   assert.match(messages[0].html, /a&amp;b@example.org/);
+  const link = env.RENTTRACKER_URL + "?invitation=" + id;
+  assert.ok(messages[0].html.includes('href="' + link + '">Accept invitation'));
+  assert.ok(messages[0].text.includes(link));
   assert.match(messages[0].text, /Accept invitation/);
 });

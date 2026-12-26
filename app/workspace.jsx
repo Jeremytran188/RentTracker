@@ -359,6 +359,8 @@ function Portfolio({
 }) {
   const workspaceId = shared ? user.id + "/" + shared.owner : user.id;
   const [location, setLocation] = useState(() => {
+      const invitation = new URLSearchParams(window.location.search).get("invitation");
+      if (!exitDemo && !shared && invitation) return { page: "Settings", filters: {} };
       const saved = window.history.state?.rental;
       return !exitDemo && saved?.owner === workspaceId
         ? saved

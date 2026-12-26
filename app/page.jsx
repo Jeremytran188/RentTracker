@@ -195,7 +195,8 @@ export default function Page() {
       const { error } = await (mode === "Sign in"
         ? auth.signInWithPassword({ email, password })
         : mode === "Register"
-          ? auth.signUp({ email, password, options: { data: { language: language.code } } })
+          ? auth.signUp({ email, password, options: { data: { language: language.code },
+              emailRedirectTo: new URLSearchParams(location.search).has("invitation") ? location.origin + location.pathname + "?invitation=" + encodeURIComponent(new URLSearchParams(location.search).get("invitation")) : undefined } })
           : mode === "Reset password"
             ? auth.resetPasswordForEmail(email, { redirectTo: location.origin })
             : auth.updateUser({ password }));
