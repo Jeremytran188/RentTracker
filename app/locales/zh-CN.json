@@ -687,6 +687,8 @@
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "请使用此邮箱登录或注册。在设置中打开“与我共享”，然后选择“接受邀请”。",
     "Open Rent Tracker": "打开 Rent Tracker",
     "If you don’t recognize the sender, ignore this invitation.": "如果您不认识发件人，请忽略此邀请。",
+    "Send invitation email": "发送邀请邮件",
+    "Invitation saved. Email is not configured on this server.": "邀请已保存。服务器尚未配置邮件服务。",
     "Invitation emailed to {{email}}.": "邀请已发送至 {{email}}。",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "无法确认邮件是否发出。请让 {{email}} 在 Rent Tracker 中打开设置。"
   }

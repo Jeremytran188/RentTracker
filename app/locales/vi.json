@@ -687,6 +687,8 @@
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "Đăng nhập hoặc đăng ký bằng địa chỉ email này. Trong Cài đặt, mở mục Chia sẻ với tôi và chọn Chấp nhận lời mời.",
     "Open Rent Tracker": "Mở Rent Tracker",
     "If you don’t recognize the sender, ignore this invitation.": "Nếu không biết người gửi, hãy bỏ qua lời mời này.",
+    "Send invitation email": "Gửi email mời",
+    "Invitation saved. Email is not configured on this server.": "Đã lưu lời mời. Máy chủ chưa được cấu hình để gửi email.",
     "Invitation emailed to {{email}}.": "Đã gửi lời mời đến {{email}}.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "Chưa xác nhận được việc gửi email. Hãy nhờ {{email}} mở Cài đặt trong Rent Tracker."
   }

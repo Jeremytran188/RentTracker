@@ -687,6 +687,8 @@
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "このメールアドレスでログインまたは登録し、設定の「共有された物件」から「招待を承認」を選んでください。",
     "Open Rent Tracker": "Rent Tracker を開く",
     "If you don’t recognize the sender, ignore this invitation.": "送信者に心当たりがない場合は、この招待を無視してください。",
+    "Send invitation email": "招待メールを送信",
+    "Invitation saved. Email is not configured on this server.": "招待を保存しました。サーバーのメール設定が完了していません。",
     "Invitation emailed to {{email}}.": "{{email}} に招待メールを送りました。",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "送信を確認できません。{{email}} に Rent Tracker の設定を開くよう伝えてください。"
   }

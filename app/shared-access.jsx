@@ -46,17 +46,22 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
       await ensurePortfolio();
       const { data } = await cloud.from("portfolio_managers").insert({ email: address }).select("id").single().throwOnError();
       setEmail("");
-      try {
-        const { data: { session } } = await cloud.auth.getSession();
-        const response = await fetch("/api/invitations", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
-          body: JSON.stringify({ id: data.id }),
-        });
-        if (response.status === 204) return tr("Invitation emailed to {{email}}.", { email: address });
-      } catch { /* The invitation is still available in Settings. */ }
-      return tr("Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.", { email: address });
+      return emailInvitation(data.id, address);
     });
+  }
+
+  async function emailInvitation(id, address) {
+    try {
+      const { data: { session } } = await cloud.auth.getSession();
+      const response = await fetch("/api/invitations", {
+        method: "POST", keepalive: true,
+        headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (response.status === 503) return tr("Invitation saved. Email is not configured on this server.");
+      if (response.status === 204) return tr("Invitation emailed to {{email}}.", { email: address });
+    } catch { /* The invitation is still available in Settings. */ }
+    return tr("Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.", { email: address });
   }
 
   function remove(id, question) {
@@ -80,7 +85,12 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
           {item.accepted ? (
             <>
               <button disabled={busy} onClick={() => open(item)}>{tr("Open portfolio")}</button>
-              <button disabled={busy} onClick={() => remove(item.id, "Leave this portfolio? You’ll need a new invitation to return.")}>{tr("Leave")}</button>
+              {!item.manager && Date.parse(item.expires_at) > Date.now() + 167 * 3600000 && (
+            <button disabled={busy} onClick={() => refresh(() => emailInvitation(item.id, item.email))}>
+              {tr("Send invitation email")}
+            </button>
+          )}
+          <button disabled={busy} onClick={() => remove(item.id, "Leave this portfolio? You’ll need a new invitation to return.")}>{tr("Leave")}</button>
             </>
           ) : (
             <button disabled={busy} className="primary" onClick={() =>

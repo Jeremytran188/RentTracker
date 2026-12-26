@@ -687,6 +687,8 @@
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.",
     "Open Rent Tracker": "Open Rent Tracker",
     "If you don’t recognize the sender, ignore this invitation.": "If you don’t recognize the sender, ignore this invitation.",
+    "Send invitation email": "Send invitation email",
+    "Invitation saved. Email is not configured on this server.": "Invitation saved. Email is not configured on this server.",
     "Invitation emailed to {{email}}.": "Invitation emailed to {{email}}.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker."
   }
