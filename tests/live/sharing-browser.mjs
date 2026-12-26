@@ -79,7 +79,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByLabel("Manager email").fill("Other@example.org");
-  await click("Invite manager");
+  await click("Send invitation email");
   await page.getByText("other@example.org", { exact: false }).first().waitFor();
   assert.deepEqual(personal, { owner: user.id, revision: 1, data: empty() });
   await click("Properties");

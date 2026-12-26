@@ -111,7 +111,7 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
             <input required disabled={busy} type="email" maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <p>{tr("Invitations expire in 7 days.")}</p>
-          <button className="primary mt-3" disabled={busy}>{tr("Invite manager")}</button>
+          <button className="primary mt-3" disabled={busy}>{tr("Send invitation email")}</button>
         </form>
       </div>
       {outgoing.map((item) => (
@@ -120,7 +120,7 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
             Date.parse(item.expires_at) <= Date.now() ? tr("Expired") : tr("Pending")}</small></span>
           {!item.manager && Date.parse(item.expires_at) > Date.now() + 167 * 3600000 && (
             <button disabled={busy} onClick={() => refresh(() => emailInvitation(item.id, item.email))}>
-              {tr("Send invitation email")}
+              {tr("Resend invitation email")}
             </button>
           )}
           <button disabled={busy} onClick={() => remove(item.id, tr("Remove access for {{email}}?", { email: item.email }))}>

@@ -580,7 +580,7 @@
     "Managers of my portfolio": "自分の物件の管理者",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "管理者は現在と将来の全物件、入居者情報、財務記録を表示、出力、編集できます。共有できるのはあなただけです。",
     "Manager email": "管理者のメール",
-    "Invite manager": "管理者を招待",
+    "Resend invitation email": "招待メールを再送信",
     "Revoke access": "権限を取り消す",
     "Remove invitation": "招待を削除",
     "Updating shared access…": "共有を更新中…"

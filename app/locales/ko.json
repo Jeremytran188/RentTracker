@@ -580,7 +580,7 @@
     "Managers of my portfolio": "내 부동산 관리자",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "관리자는 현재 및 향후 모든 부동산, 임차인 정보 및 재무 기록을 조회, 내보내기, 수정할 수 있습니다. 본인만 공유할 수 있습니다.",
     "Manager email": "관리자 이메일",
-    "Invite manager": "관리자 초대",
+    "Resend invitation email": "초대 이메일 다시 보내기",
     "Revoke access": "권한 철회",
     "Remove invitation": "초대 삭제",
     "Updating shared access…": "권한 갱신 중…"
