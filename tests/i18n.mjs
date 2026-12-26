@@ -33,6 +33,23 @@ test("catalogs have identical groups, unique keys and interpolation variables", 
   }
 });
 
+test("guided instructions use the button labels for the selected language", () => {
+  const instructions = [
+    ["Select + Add room on the {{property}} card.", "+ Add room"],
+    ["Enter a room name, such as Studio 1, then select Save.", "Save"],
+    ["Enter a name, such as Alex Morgan, then select Save tenant.", "Save tenant"],
+    ["Check the agreement details, then select Confirm.", "Confirm"],
+    ["Open Filters to find payments from {{name}}.", "Filters"],
+    ["Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.", "Exit demo"],
+  ];
+  for (const code of Object.keys(languages)) {
+    const dict = Object.assign({}, ...Object.values(catalog(code)));
+    for (const [hint, label] of instructions) {
+      assert.ok(dict[hint].includes(dict[label]), code + " " + label);
+    }
+  }
+});
+
 test("literal translation calls and form labels exist in English", () => {
   for (const file of readdirSync("app").filter(name => /\.(jsx|mjs)$/.test(name))) {
     const src = readFileSync("app/" + file, "utf8");

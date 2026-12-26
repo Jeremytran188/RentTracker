@@ -20,6 +20,7 @@ export default function Editor({
   action,
   guidedPayment,
   practiceHint,
+  progress,
   close,
   db,
   save,
@@ -710,7 +711,15 @@ export default function Editor({
       <form onInvalid={validationMessage} onSubmit={submit}>
         {defaults.renewal && <p className="hint">{tr("This creates a new agreement. The previous rent history and deposit stay with the original agreement.")}</p>}
         {defaults.assign && <p className="hint">{tr("Setting up a room for {{name}}. Their contact is already saved.", { name: names[defaults.assign] })}</p>}
-        {practiceHint && !preview && <p className="demo-tip">{practiceHint}</p>}
+        {practiceHint && (
+          <p className="demo-tip">
+            <strong>{progress}</strong><br />
+            {preview ? tr("Check the agreement details, then select Confirm.")
+              : k === "Property" && v.layout === "whole"
+                ? tr("Select Save to create the unit automatically and continue to the tenant.")
+                : practiceHint}
+          </p>
+        )}
         {action.guide && !preview && (
           <p className="demo-tip">
             <strong>{tr("Step {{step}} of {{total}}", { step: action.guide.step, total: 4 })} · {tr("Add " + (k === "Agreement" ? "an" : "a") + " " + k.toLowerCase())}</strong><br />
@@ -719,7 +728,7 @@ export default function Editor({
         )}
         {guidedPayment && v.kind !== "Bill" && (
           <p className="demo-tip">
-            <strong>{tr("Record a rent payment")}</strong><br />
+            <strong>{progress} · {tr("Record a rent payment")}</strong><br />
             {compact ? tr("Keep the full amount or enter a smaller payment.") : tr("Choose the rental agreement and enter the rent received.")}
             {" "}{tr("Check the date and payment method, then select Save.")}
           </p>
@@ -797,9 +806,9 @@ export default function Editor({
                     ? tr("Review")
                     : k === "Tenant" && !x.id && !action.guide ? tr("Save tenant") : tr("Save")}
           </button>
-          {k === "Tenant" && !x.id && !action.guide &&
+          {k === "Tenant" && !x.id && !action.guide && !practiceHint &&
             <button value="assign" disabled={busy}>{tr("Save and assign room")}</button>}
-          {k === "Room" && !x.id && !action.guide && !defaults.assign &&
+          {k === "Room" && !x.id && !action.guide && !practiceHint && !defaults.assign &&
             <button value="another" disabled={busy}>{tr("Save and add another")}</button>}
         </footer>
       </form>

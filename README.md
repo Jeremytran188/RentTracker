@@ -15,23 +15,22 @@ Open http://127.0.0.1:3000. With both Supabase environment variables absent, dev
 
 On an empty dashboard, choose **Set up my properties** to add vacant rooms, **Set up my first rental** to add a property, room, tenant and agreement, or **Explore with demo data** to try sample records. The demo runs in memory. Exiting or refreshing discards demo edits.
 
-### Create a rental and find its first payment
+### Guided demo
 
 Choose **Explore with demo data** → **Start rental setup**. Use fictional details.
 
-1. Open **Properties** from the sidebar or mobile menu. Select **Add property**, enter a name and address, and choose **Multiple rooms**. Choosing **Entire property** creates a unit automatically.
-2. On the new property’s card, select **+ Add room** and name the unit.
-3. Open **Tenants** → **Add tenant**, enter a name and select **Save tenant**. Contact details are optional.
-4. Open **Agreements** → **Add agreement**. Check the property, room and tenant the guide selected. Enter rent, keep today’s move-in date and choose **No separate bills**. Select **Review** and **Confirm**.
-5. Select **Record first payment** and **Save**. Open **Reports**, filter by the tenant you created and select **Open payment history** to find the payment.
+1. Open **Properties** → **Add property**. Try Sunrise House at 12 Oak Street. Choose **Multiple rooms** and **Save**.
+2. Select **+ Add room** on the new property, enter Studio 1 and select **Save**. Choosing **Entire property** in step 1 creates the unit automatically and skips this step.
+3. Open **Tenants** → **Add tenant**, enter Alex Morgan and select **Save tenant**.
+4. Open **Agreements** → **Add agreement**. Check the preselected property, room and tenant. Enter $900 rent, keep today’s move-in date, choose **No separate bills**, then **Review** and **Confirm**.
+5. Select **Record first payment**, check the details and select **Save**.
+6. Open **Reports**, select **Show me where**, open **Filters** and choose your tenant. Compare rent received with any unpaid rent.
+7. Select **Open payment history**. Check the highlighted payment and select **Continue** beside it.
+8. Practice collecting overdue rent from a sample tenant. Follow the highlights to **Overdue rent** and **Record**, then save a full or partial payment. Check the confirmation.
+9. Read the instructions for inviting a manager from your own account. The demo sends no invitations.
+10. Select **Finish tour** to explore freely, or **Exit demo** to return to your portfolio.
 
-### Try overdue rent with a sample tenant
-
-1. Choose **Explore with demo data** → **Use sample rentals instead**, then **Show me where** and **Overdue rent**.
-2. Choose **Record** on the highlighted charge. Save the suggested amount or enter a smaller amount to see what remains unpaid.
-3. Choose **Open Reports**. **Overview** shows rent trends across rentals.
-4. Open **Filters** and select the suggested **Tenant**. Compare **Rent received** with **Rent due & overdue**. The first total includes earlier payments in the selected period.
-5. Select **Open payment history**, then **Finish tour** to highlight the payment. Choose **Clear filters** to see all tenants again.
+During setup, **Skip to sample payment** uses a sample tenant’s overdue rent for the payment and reporting exercises. **End tour** stops the instructions and keeps the demo open. Exiting or refreshing discards demo changes.
 
 **Payments → Payment history** includes rent, bills and deposit activity. Choose **Filters → Transaction type** to narrow the list before exporting it. **Reports → Export CSV → Transactions** exports all transaction types matching the report filters.
 

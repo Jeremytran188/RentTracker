@@ -1,5 +1,6 @@
 import { calendarDate as date, tr, locale, chargeName, roomName, transactionName } from "./i18n.mjs";
 import { LanguageSelector } from "./language";
+import ManagerGuide from "./manager-guide";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
@@ -325,7 +326,7 @@ function DemoTask({ children, dismiss }) {
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
-    dialog.querySelector(".primary").focus();
+    dialog.querySelector("[tabindex='-1'], .primary").focus();
     return () => dialog.close();
   }, []);
   return (
@@ -368,15 +369,22 @@ function Portfolio({
     }),
     [action, setAction] = useState(null),
     [createdId, setCreatedId] = useState(null),
-    [guiding, setGuiding] = useState(!!exitDemo),
-    [intro, setIntro] = useState(!!exitDemo),
-    [practiceRental, setPracticeRental] = useState(null),
-    [revealedThrough, setRevealedThrough] = useState(0),
-    [receiptId, setReceiptId] = useState(null),
+    [tour, setTour] = useState(exitDemo ? { phase: "intro" } : null),
+    [revealed, setRevealed] = useState(null),
     [menu, setMenu] = useState(false),
     [notice, setNotice] = useState(""),
     [error, setError] = useState("");
   const { page, filters } = location;
+  const phase = tour?.phase;
+  const practiceRental = tour?.rental;
+  const [sampleAgreements] = useState(() => exitDemo && new Set(db.agreements.map(a => a.id)));
+  function changeTour(next) {
+    setRevealed(null);
+    setTour(next);
+  }
+  function endTour() {
+    changeTour(null);
+  }
   const exportDialog = useRef(null);
   const [savedReceipt, setSavedReceipt] = useState(null);
   const receiptRow = useRef(null);
@@ -518,27 +526,44 @@ function Portfolio({
     if (!matchesWindow(c, today, filters.window)) return false;
     return !filters.category || (c.left && (filters.category === "Outstanding" || c.type === filters.category));
   });
-  const receipt = receiptId && db.entries.find((e) => e.id === receiptId && !e.voided);
-  const practice = guiding && !receipt && charges.find(c => c.left && c.due < today && c.type === "Rent");
+  const receipt = tour?.receipt;
+  const collecting = phase === "overdue" || phase === "sample";
+  const practice = collecting && charges.find(c =>
+    sampleAgreements.has(c.agreement) && c.left && c.due < today && c.type === "Rent");
   const recording = practice && page === "Payments" && !showHistory &&
     visibleCharges.includes(practice);
-  const filteringReport = receipt && page === "Reports";
-  const receiptTenant = receipt && index[receipt.agreement].tenant;
+  const filteringReport = phase === "reports" && page === "Reports";
+  const receiptTenant = receipt && index[receipt.agreement]?.tenant;
   const reported = filteringReport && filters.tenant === receiptTenant &&
     transactions.some((e) => e.id === receipt.id);
   const overdueFilters = { window: "Overdue", category: "Rent" };
   const rentReceived = sum(payments.filter(e => !e.voided && e.kind === "Rent"));
   const rentDue = sum(balances.filter(c => c.type === "Rent"), "left");
-  const foundReceipt = receipt && page === "Payments" && showHistory &&
+  const foundReceipt = phase === "reports" && page === "Payments" && showHistory &&
     historyRows.some(e => e.id === receipt.id);
-  const tourDone = foundReceipt || (!receipt && !practice);
-  const taskNumber = tourDone ? 6 : reported ? 5 : filteringReport ? 4 : receipt ? 3 : recording ? 2 : 1;
-  const showTask = guiding && !action && !menu && taskNumber > revealedThrough;
+  const practiceStep = practiceRental ? Object.keys(practiceRental).length : -1;
+  const stepNumber = {
+    setup: practiceStep + 1, first: 5, sample: 5, reports: foundReceipt ? 7 : 6,
+    overdue: 8, paid: 8, manager: 9, complete: 10,
+  }[phase];
+  const progress = stepNumber && tr("Step {{step}} of {{total}}", { step: stepNumber, total: 10 });
+  const guideTarget = collecting && practice ? (recording ? "record" : "overdue")
+    : filteringReport && !reported ? "filter" : null;
+  const showTask = !action && !menu && !foundReceipt &&
+    (collecting || phase === "reports") && (!guideTarget || guideTarget !== revealed) &&
+    !(guideTarget === "overdue" && revealed === "record");
   const pointing = practice && !showTask && !action && !menu;
-  const highlightedReceipt = foundReceipt && revealedThrough === 6 ? receipt.id : null;
+  const showingTarget = !!guideTarget && !showTask && !action && !menu;
+  const showEndButton = practiceRental || showingTarget || foundReceipt;
+  const highlightedReceipt = foundReceipt ? receipt.id : null;
+  useEffect(() => {
+    if (highlightedReceipt && receiptRow.current) {
+      receiptRow.current.focus({ preventScroll: true });
+      receiptRow.current.scrollIntoView({ block: "center" });
+    }
+  }, [highlightedReceipt]);
   function revealTask() {
-    if (tourDone) setGuiding(false);
-    setRevealedThrough(taskNumber);
+    setRevealed(guideTarget);
     requestAnimationFrame(() => {
       const target = document.querySelector("[data-guided]");
       target?.focus({ preventScroll: true });
@@ -595,7 +620,7 @@ function Portfolio({
     ].join("\n"))) return;
     try {
       await save(next);
-      if (practiceRental?.property === property.id) setPracticeRental(null);
+      if (practiceRental?.property === property.id) endTour();
       setFilters({});
       setNotice(tr("Deleted {{name}}", { name: property.name }));
       setError("");
@@ -646,23 +671,25 @@ function Portfolio({
     open("Agreement", {}, { tenant, property: properties.size === 1 ? live[0].property : "" });
   }
   const created = index[createdId];
-  const firstRent = created && charges.find(c => c.agreement === createdId && c.type === "Rent");
+  const firstAgreement = phase === "first" ? tour.agreement : createdId;
+  const firstRent = firstAgreement && charges.find(c => c.agreement === firstAgreement && c.type === "Rent");
   const remainingDeposit = created && created.deposit - (accounts.held[createdId] || 0);
-  const nextActions = created && (
+  const recordFirst = firstRent?.left > 0 && (
+    <button className="primary" onClick={() => open("Payment", {}, {
+      agreement: firstAgreement, kind: "Rent", target: firstRent.id, amount: firstRent.left / 100,
+    })}>{tr("Record first payment")}</button>
+  );
+  const nextActions = created && phase !== "first" && (
     <div className="rental-next">
       <strong><Check size={16} /> {tr("Agreement saved")}</strong>
       {(remainingDeposit > 0 || !!firstRent?.left) && <p>
-        {exitDemo && firstRent?.left
-          ? tr("Select Record first payment, then Save to see this tenant’s payment in Reports.")
-          : tr("Record only payments you’ve received.")}
+        {tr("Record only payments you’ve received.")}
       </p>}
       <div>
         {remainingDeposit > 0 && <button onClick={() => open("Deposit", {}, {
           agreement: createdId, kind: "Received", amount: remainingDeposit / 100,
         })}>{tr("Record deposit")}</button>}
-        {!!firstRent?.left && <button className="primary" onClick={() => open("Payment", {}, {
-          agreement: createdId, kind: "Rent", target: firstRent.id, amount: firstRent.left / 100,
-        })}>{tr("Record first payment")}</button>}
+        {recordFirst}
         {Object.values(created.arrangements).includes("Shared") && (
           <button onClick={() => open("Bill", {}, { property: index[created.room].property })}>{tr("Add bill")}</button>
         )}
@@ -792,9 +819,8 @@ function Portfolio({
             }
             key={e.id}
             data-guided={e.id === highlightedReceipt ? "true" : undefined}
-            ref={e.id === filters.receipt ? receiptRow : undefined}
+            ref={e.id === (highlightedReceipt || filters.receipt) ? receiptRow : undefined}
             tabIndex={e.id === highlightedReceipt || e.id === filters.receipt ? -1 : undefined}
-            onBlur={e.id === highlightedReceipt ? () => setRevealedThrough(0) : undefined}
           >
             {person(e.agreement)}
             <span>
@@ -830,9 +856,13 @@ function Portfolio({
               </details>
             )}
             {e.id === highlightedReceipt && (
-              <em className="task-pointer" aria-hidden="true">
-                <ArrowUp size={20} strokeWidth={3} /> {tr("Your recorded payment")}
-              </em>
+              <div className="receipt-step">
+                <strong>{progress} · {tr("Your recorded payment")}</strong>
+                <button className="primary" onClick={() => {
+                  if (tour.sample) changeTour({ phase: "paid", receipt });
+                  else startOverdueTask();
+                }}>{tr("Continue")} <ChevronRight size={16} /></button>
+              </div>
             )}
           </div>
         ));
@@ -843,11 +873,11 @@ function Portfolio({
     dashboard && !filters.setup && !properties.length && !tenants.length &&
     !agreements.length;
   function startRentalTask() {
-    setIntro(false);
-    setGuiding(false);
-    setReceiptId(null);
-    setRevealedThrough(0);
-    setPracticeRental({});
+    changeTour({ phase: "setup", rental: {} });
+    go("Dashboard");
+  }
+  function startOverdueTask(skipSetup = false) {
+    changeTour({ phase: skipSetup ? "sample" : "overdue" });
     go("Dashboard");
   }
   const needsSetup =
@@ -877,18 +907,22 @@ function Portfolio({
         ? 2
         : 3;
   const title = needsSetup ? steps[step] : actions[page];
-  const practiceStep = practiceRental ? Object.keys(practiceRental).length : -1;
   const destination = ["Properties", "Properties", "Tenants", "Agreements"][practiceStep];
   const onDestination = page === destination;
-  const practiceText = practiceRental && [
-    "Select Add property. Try Maple House at 12 Oak Street. Choose Multiple rooms to add a room next, or Entire property to create one unit automatically.",
-    tr("Select + Add room on the {{property}} card. Try Studio 1 and select Save.", { property: names[practiceRental.property] }),
-    "Select Add tenant. Enter a name such as Alex Morgan, then select Save tenant.",
-    tr("Select Add agreement. Choose {{property}}, {{room}} and {{tenant}}. Try $900 rent and No separate bills. Select Review, then Confirm.", { property: names[practiceRental.property], room: practiceRental.room && roomName(index[practiceRental.room]), tenant: names[practiceRental.tenant] }),
-  ][practiceStep];
+  const practiceText = practiceRental && (!onDestination
+    ? tr("Open {{page}} in the navigation menu.", { page: tr(destination) })
+    : practiceStep === 1
+      ? tr("Select + Add room on the {{property}} card.", { property: names[practiceRental.property] })
+      : tr("Select {{action}}.", { action: tr("Add " + steps[practiceStep].toLowerCase()) }));
   const practiceForm = practiceRental && action && !action.item?.id &&
     action.kind === steps[practiceStep] &&
     (practiceStep !== 1 || action.defaults?.property === practiceRental.property);
+  const practiceHint = practiceForm && [
+    tr("Try Sunrise House at 12 Oak Street. Choose Multiple rooms, then select Save."),
+    tr("Enter a room name, such as Studio 1, then select Save."),
+    tr("Enter a name, such as Alex Morgan, then select Save tenant."),
+    tr("Check the preselected property, room and tenant. Enter $900 for rent, choose No separate bills, then select Review."),
+  ][practiceStep];
   useEffect(() => {
     if (!practiceRental || action || menu) return;
     if (practiceStep === 1 && onDestination) {
@@ -925,6 +959,7 @@ function Portfolio({
     open(title, {}, defaults,
       needsSetup && { step: step + 1, text: instructions[step] });
   }
+  const endButton = <button onClick={endTour}>{tr("End tour")} <X size={16} /></button>;
   const primary = title && (
     <button className="primary" data-practice={onDestination && title === steps[practiceStep] || undefined} onClick={start}>
       <Plus size={18} />
@@ -999,58 +1034,64 @@ function Portfolio({
         )}
         {exitDemo && (
           <div className="demo-banner">
-            <div className={!guiding && !practiceRental ? "demo-controls compact" : "demo-controls"}>
+            <div className={!tour ? "demo-controls compact" : "demo-controls"}>
               <span><strong data-unsaved={tr("Unsaved")}>{tr("Demo mode")}</strong><span className="demo-warning"> {tr("· Changes disappear on exit or refresh.")}</span></span>
-              {practiceRental ? (
-                <button onClick={() => setPracticeRental(null)}>{tr("End rental task")}</button>
-              ) : !showTask && (
-                <>
-                <button onClick={startRentalTask}>{tr("Practice rental setup")}</button>
-                <button onClick={() => {
-                  if ((dashboard && filters.property) || filteringReport) setFilters({});
-                  setRevealedThrough(0);
-                  setGuiding(true);
-                }}>{tr("Show guide")}</button>
-                </>
+              {practiceRental && (
+                <button onClick={() => startOverdueTask(true)}>{tr("Skip to sample payment")}</button>
+              )}
+              {showingTarget && <strong>{progress}</strong>}
+              {showEndButton && endButton}
+              {!tour && (
+                <button onClick={() => changeTour({ phase: "intro" })}>{tr("Guided demo")}</button>
               )}
               <button onClick={exitDemo}>{tr("Exit demo")}</button>
             </div>
             {practiceRental && (
               <div className="practice-instructions" role="status">
-                <strong>{tr("Step {{step}} of {{total}}", { step: practiceStep + 1, total: 4 })} · {tr(destination)}</strong>
-                <p>{!onDestination && <>{tr("Open {{page}} in the navigation menu.", { page: tr(destination) })} </>}{tr(practiceText)}</p>
+                <strong>{progress} · {tr(destination)}</strong>
+                <p>{practiceText}</p>
               </div>
             )}
-            {showTask && intro && (
-              <DemoTask key="intro" dismiss={() => { setIntro(false); setGuiding(false); }}>
+            {phase === "first" && !action && !menu && (
+              <DemoTask dismiss={endTour}>
+                <header><small>{progress} · {tr("Payments")}</small>{endButton}</header>
+                <h2 id="task-title">{tr("Agreement saved")}</h2>
+                {recordFirst ? (
+                  <>
+                    <p>{tr("Now record the first rent payment of {{amount}} from {{name}}.", {
+                      amount: money(firstRent.left), name: names[index[firstAgreement].tenant],
+                    })}</p>
+                    {recordFirst}
+                  </>
+                ) : (
+                  <>
+                    <p>{tr("There’s no first payment to record. Practice with a sample tenant instead.")}</p>
+                    <button className="primary" onClick={() => startOverdueTask(true)}>{tr("Skip to sample payment")}</button>
+                  </>
+                )}
+              </DemoTask>
+            )}
+            {phase === "intro" && (
+              <DemoTask key="intro" dismiss={endTour}>
                 <header>
                   <small>{tr("Guided demo")}</small>
-                  <button onClick={() => { setIntro(false); setGuiding(false); }}>{tr("Skip tour")} <X size={16} /></button>
+                  {endButton}
                 </header>
                 <div>
                   <h2 id="task-title">{tr("Add a property and a tenant")}</h2>
-                  <p>{tr("Create a property, add a room and a tenant, then link them with an agreement. Record the first payment and find it in Reports.")}</p>
+                  <p>{tr("Set up a rental, record the first payment and check Reports. Then collect overdue rent on a sample rental and learn how to invite a manager.")}</p>
                   <p>{tr("Use made-up details. Your changes disappear when you exit or refresh.")}</p>
                 </div>
                 <button className="primary" onClick={startRentalTask}>{tr("Start rental setup")} <ChevronRight size={16} /></button>
-                <button onClick={() => setIntro(false)}>{tr("Use sample rentals instead")}</button>
               </DemoTask>
             )}
-            {showTask && !intro && (
-              <DemoTask key={taskNumber} dismiss={() => setGuiding(false)}>
+            {showTask && (
+              <DemoTask key={reported ? "totals" : guideTarget || phase} dismiss={endTour}>
                 <header>
-                  <small>{tourDone ? tr("Tour complete") : receipt ? tr("Reports") + " · " + tr("Step {{step}} of {{total}}", { step: taskNumber - 2, total: 3 }) : tr("Payments") + " · " + tr("Step {{step}} of {{total}}", { step: taskNumber, total: 2 })}</small>
-                  {!tourDone && (
-                    <button onClick={() => setGuiding(false)}>{tr("Skip tour")} <X size={16} /></button>
-                  )}
+                  <small>{progress} · {tr(receipt ? "Reports" : "Payments")}</small>
+                  {endButton}
                 </header>
-                {receipt ? tourDone ? (
-                  <div>
-                    <h2 id="task-title">{tr("Check your payment in Payment history")}</h2>
-                    <p>{tr("Find the {{amount}} payment for {{name}} on {{date}}. It’s included in Rent received.", { amount: money(receipt.amount), name: names[receipt.agreement], date: date(receipt.date) })}</p>
-                    <p>{tr("Use Filters to choose a transaction type or Clear filters to see all tenants again.")}</p>
-                  </div>
-                ) : reported ? (
+                {receipt ? reported ? (
                   <div>
                     <h2 id="task-title">{tr("Read {{name}}’s rent totals", { name: names[receiptTenant] })}</h2>
                     <p>{tr("Rent received is {{total}}, including the {{amount}} you just recorded.", { total: money(rentReceived), amount: money(receipt.amount) })}</p>
@@ -1061,12 +1102,12 @@ function Portfolio({
                 ) : filteringReport ? (
                   <div>
                     <h2 id="task-title">{tr("Filter Reports by tenant")}</h2>
-                    <p>{tr("Overview shows rent trends across your rentals. Open Filters and choose {{name}} under Tenant to see their totals.", { name: names[receiptTenant] })}</p>
+                    <p>{tr("Open Filters to find payments from {{name}}.", { name: names[receiptTenant] })}</p>
                   </div>
                 ) : (
                   <>
                     <div>
-                      <h2 id="task-title">{tr("See where the payment went")}</h2>
+                      <h2 id="task-title">{tr("Payment recorded")}</h2>
                       <p>{tr("You recorded {{amount}} in rent. Open Reports to find this payment among all your rentals.", { amount: money(receipt.amount) })}</p>
                     </div>
                     <button className="primary" onClick={() => go("Reports")}>
@@ -1082,12 +1123,12 @@ function Portfolio({
                   <>
                     <div>
                       <h2 id="task-title">{tr("Find overdue rent")}</h2>
-                      <p>{tr("Each rental agreement creates a rent schedule.")} {dashboard ? <>{tr("Select Overdue rent to see which payments are late.")}</> : tr("Open the overdue charges to continue.")}</p>
+                      <p>{tr("Now practice with {{name}}, a sample tenant who has overdue rent.", { name: names[index[practice.agreement].tenant] })} {dashboard ? <>{tr("Select Overdue rent to see which payments are late.")}</> : tr("Open the overdue charges to continue.")}</p>
                     </div>
                     {!dashboard && <button className="primary" onClick={() => go("Payments", overdueFilters)}>{tr("View overdue charges")}</button>}
                   </>
                 ) : (
-                  <h2 id="task-title">{tr("All overdue rent is paid. Explore Reports to review your collections.")}</h2>
+                  <h2 id="task-title">{tr("No sample rent is overdue. Continue to manager access.")}</h2>
                 )}
                 {reported && (
                   <button className="primary" onClick={() => go("Payments", { view: "history", tenant: receiptTenant })}>
@@ -1099,14 +1140,36 @@ function Portfolio({
                     {tr("Show me where")} <ChevronRight size={16} />
                   </button>
                 )}
-                {tourDone && (
-                  <button className="primary" onClick={foundReceipt ? revealTask : () => setGuiding(false)}>
-                    {tr("Finish tour")} <Check size={16} />
-                  </button>
+                {collecting && !practice && (
+                  <button className="primary" onClick={() => changeTour({ phase: "manager" })}>{tr("Continue")}</button>
                 )}
-                {(taskNumber === 1 || tourDone) && (
-                  <button onClick={startRentalTask}>{tr("Practice rental setup")}</button>
-                )}
+              </DemoTask>
+            )}
+            {phase === "paid" && (
+              <DemoTask dismiss={endTour}>
+                <header><small>{progress} · {tr("Payments")}</small>{endButton}</header>
+                <h2 id="task-title">{tr("Payment recorded")}</h2>
+                <p>{tr("You recorded {{amount}} from {{name}}. Next, learn how to invite a manager.", {
+                  amount: money(receipt.amount), name: names[receiptTenant],
+                })}</p>
+                <button className="primary" onClick={() => changeTour({ phase: "manager" })}>{tr("Continue")}</button>
+              </DemoTask>
+            )}
+            {phase === "manager" && (
+              <DemoTask dismiss={endTour}>
+                <header><small>{progress} · {tr("Shared access")}</small>{endButton}</header>
+                <h2 id="task-title" tabIndex={-1}>{tr("How to add a manager")}</h2>
+                <p>{tr("Follow these steps in your own account after exiting the demo.")}</p>
+                <ManagerGuide />
+                <button className="primary" onClick={() => changeTour({ phase: "complete" })}>{tr("Continue")}</button>
+              </DemoTask>
+            )}
+            {phase === "complete" && (
+              <DemoTask dismiss={endTour}>
+                <small>{progress}</small>
+                <h2 id="task-title">{tr("Tour complete")}</h2>
+                <p>{tr("Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.")}</p>
+                <button className="primary" onClick={endTour}>{tr("Finish tour")} <Check size={16} /></button>
               </DemoTask>
             )}
           </div>
@@ -1219,7 +1282,7 @@ function Portfolio({
               key={page}
               {...{ page, today, db, index, names, filters }}
               update={setFilters}
-              guidedTenant={guiding && filteringReport && !reported && !showTask && names[receiptTenant]}
+              guidedTenant={filteringReport && !reported && !showTask && names[receiptTenant]}
             />
           )}
         {page === "Agreements" && !needsSetup && <Agreements
@@ -1316,9 +1379,8 @@ function Portfolio({
       {action && (
         <Editor
           key={action.kind}
-          practiceHint={practiceForm && tr(practiceText)}
-          {...{ action, db, today, names, accounts, horizon }}
-          guidedPayment={action.kind === "Payment" && ((guiding && !receipt) || (exitDemo && createdId && action.defaults?.agreement === createdId))}
+          {...{ action, db, today, names, accounts, horizon, practiceHint, progress }}
+          guidedPayment={action.kind === "Payment" && (collecting || phase === "first")}
           save={async (data) => {
             await save(data);
             if (action.kind === "Payment") setSavedReceipt(data.entries.at(-1));
@@ -1326,20 +1388,26 @@ function Portfolio({
               const table = ["properties", "rooms", "tenants"][practiceStep];
               const next = { ...practiceRental, [action.kind.toLowerCase()]: data[table].at(-1).id };
               if (data.rooms.length > rooms.length) next.room = data.rooms.at(-1).id;
-              setPracticeRental(next);
+              changeTour({ phase: "setup", rental: next });
             }
-            if (exitDemo && action.kind === "Payment" && data.entries.at(-1).kind === "Rent") {
-              setReceiptId(data.entries.at(-1).id);
-              if (createdId && action.defaults?.agreement === createdId) {
-                setRevealedThrough(0);
-                setGuiding(true);
+            if ((collecting || phase === "first") && action.kind === "Payment") {
+              const payment = data.entries.at(-1);
+              const expected = collecting ? practice?.agreement : tour.agreement;
+              if (payment.kind === "Rent" && payment.agreement === expected) {
+                setCreatedId(null);
+                changeTour({
+                  phase: phase === "overdue" ? "paid" : "reports",
+                  sample: phase === "sample",
+                  receipt: payment,
+                });
+                window.scrollTo(0, 0);
               }
-              if (guiding) window.scrollTo(0, 0);
             }
             if (action.kind === "Agreement") {
               const agreement = data.agreements.at(-1);
-              if (practiceForm && agreement.room === practiceRental.room && agreement.tenant === practiceRental.tenant)
-                setPracticeRental(null);
+              if (practiceForm) {
+                changeTour({ phase: "first", agreement: agreement.id });
+              }
               go("Agreements");
               setCreatedId(agreement.id);
               return;
