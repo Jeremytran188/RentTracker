@@ -580,7 +580,6 @@
     "Managers of my portfolio": "Managers of my portfolio",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.",
     "Manager email": "Manager email",
-    "Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.": "Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.",
     "Invite manager": "Invite manager",
     "Revoke access": "Revoke access",
     "Remove invitation": "Remove invitation",
@@ -616,7 +615,6 @@
     "{{name}} archived": "{{name}} archived",
     "Managing {{email}}’s portfolio": "Managing {{email}}’s portfolio",
     "Allow {{email}} to view, export and edit your entire portfolio once they accept?": "Allow {{email}} to view, export and edit your entire portfolio once they accept?",
-    "Invitation ready. Ask {{email}} to open Settings in Rent Tracker.": "Invitation ready. Ask {{email}} to open Settings in Rent Tracker.",
     "Remove access for {{email}}?": "Remove access for {{email}}?",
     "Record {{type}} payment for {{name}} due {{date}}": "Record {{type}} payment for {{name}} due {{date}}",
     "Showing 6 of {{total}}": "Showing 6 of {{total}}",
@@ -680,5 +678,16 @@
     "day late_other": "{{count}} days late",
     "day left_one": "{{count}} day left",
     "day left_other": "{{count}} days left"
+  },
+  "mail": {
+    "View dashboard": "View dashboard",
+    "Invitations expire in 7 days.": "Invitations expire in 7 days.",
+    "Invitation to manage a portfolio": "Invitation to manage a portfolio",
+    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}} invited you to manage their Rent Tracker portfolio.",
+    "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.",
+    "Open Rent Tracker": "Open Rent Tracker",
+    "If you don’t recognize the sender, ignore this invitation.": "If you don’t recognize the sender, ignore this invitation.",
+    "Invitation emailed to {{email}}.": "Invitation emailed to {{email}}.",
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker."
   }
 }

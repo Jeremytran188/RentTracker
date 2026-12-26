@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import nodemailer from "nodemailer";
+import { deliver, gmailTransport, layout } from "../../mail.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { add, ledger, sum } from "../../../ledger.mjs";
 import { dashboardData } from "../../../dashboard-data.mjs";
@@ -14,12 +14,12 @@ export async function digest(db, today, language, url) {
   const code = preference(language);
   const t = await translator(code);
   const usd = new Intl.NumberFormat(code, { style: "currency", currency: "USD" });
-  const lines = [];
+  const sections = [];
   for (const [period, rows] of [
     ["Overdue", groups.Overdue], ["Due today", groups["Due today"]], ["Next 7 days", groups.Upcoming],
   ]) {
     if (!rows.length) continue;
-    lines.push(t(period));
+    const lines = [];
     for (const type of ["Rent", "Bill"]) {
       const items = rows.filter(row => row.type === type);
       if (items.length) {
@@ -28,18 +28,20 @@ export async function digest(db, today, language, url) {
         lines.push(`${t(type === "Rent" ? "Rent" : "Bills")} (${items.length}) · ${usd.format(amount / 100)}`);
       }
     }
-    lines.push("");
+    sections.push([t(period), lines, period === "Overdue" ? "#ac3328" : period === "Due today" ? "#905100" : "#096e5c"]);
   }
-  if (ending.length) lines.push(`${t("Agreements ending within 30 days")} · ${ending.length}`, "");
-  lines.push(t("Dashboard"), url, "", t("To stop these emails, turn off email reminders in Settings."));
+  if (ending.length) sections.push([t("Agreements ending within 30 days") + " · " + ending.length, [], "#405897"]);
+  const footer = t("To stop these emails, turn off email reminders in Settings.");
+  const action = t("View dashboard");
   return {
     subject: `Rent Tracker · ${t("Daily summary")} · ${today}`,
-    text: lines.join("\n"),
+    html: layout(code, t("Daily summary"), today, sections, action, url, footer),
+    text: [...sections.map(([label, rows]) => [label, ...rows].join("\n")), action, url, footer].join("\n\n"),
   };
 }
 
 // SMTP has no idempotency key. Claim the day only if the snapshot is still current.
-async function sendGmail(cloud, transport, sender, row, today, message) {
+async function sendGmail(cloud, transport, env, row, today, message) {
   const claim = cloud.from("email_reminders").update({ last_sent_on: today })
     .eq("owner", row.owner).eq("enabled", true);
   const current = row.last_sent_on ? claim.eq("last_sent_on", row.last_sent_on)
@@ -47,11 +49,7 @@ async function sendGmail(cloud, transport, sender, row, today, message) {
   const { data } = await current.select("owner").maybeSingle().throwOnError();
   if (!data) return false;
   try {
-    await transport.sendMail({
-      from: { name: "Rent Tracker", address: sender },
-      to: { address: row.email, name: "" },
-      ...message,
-    });
+    await deliver(env, transport, row.email, message);
     return true;
   } catch (error) {
     await cloud.from("email_reminders").update({ last_sent_on: row.last_sent_on })
@@ -60,7 +58,7 @@ async function sendGmail(cloud, transport, sender, row, today, message) {
   }
 }
 
-export async function runReminders(request, env, http = fetch, now = new Date(), createTransport = nodemailer.createTransport) {
+export async function runReminders(request, env, http = fetch, now = new Date(), createTransport) {
   if (!env.CRON_SECRET || request.headers.get("authorization") !== `Bearer ${env.CRON_SECRET}`)
     return new Response(null, { status: 401 });
   if (!remindersConfigured(env)) return new Response(null, { status: 503 });
@@ -71,11 +69,7 @@ export async function runReminders(request, env, http = fetch, now = new Date(),
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: http },
     });
-    const gmail = env.GMAIL_USER && createTransport({
-      service: "gmail",
-      auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD.replace(/\s/g, "") },
-      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
-    });
+    const gmail = gmailTransport(env, createTransport);
     let cursor = null;
     let nextSend = 0;
     while (true) {
@@ -92,24 +86,14 @@ export async function runReminders(request, env, http = fetch, now = new Date(),
             continue;
           }
           if (gmail) {
-            const sent = await sendGmail(cloud, gmail, env.GMAIL_USER, row, today, message);
+            const sent = await sendGmail(cloud, gmail, env, row, today, message);
             counts[sent ? "sent" : "skipped"]++;
             continue;
           }
           // Pace provider requests and deduplicate overlapping runs or a failed DB write.
           if (nextSend > Date.now()) await delay(nextSend - Date.now());
           nextSend = Date.now() + 150;
-          const result = await http("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${env.RESEND_API_KEY}`,
-              "Content-Type": "application/json",
-              "Idempotency-Key": `renttracker/${row.owner}/${today}`,
-            },
-            body: JSON.stringify({ from: env.REMINDER_FROM, to: [row.email], ...message }),
-            signal: AbortSignal.timeout(10000),
-          });
-          if (!result.ok || !(await result.json()).id) throw Error("Email request failed");
+          await deliver(env, null, row.email, message, `renttracker/${row.owner}/${today}`, http);
           await cloud.from("email_reminders").update({ last_sent_on: today })
             .eq("owner", row.owner).throwOnError();
           counts.sent++;

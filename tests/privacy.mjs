@@ -18,6 +18,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/002_shared_access.sql", "utf8"));
     await pg.exec("create role service_role bypassrls; alter table auth.users add raw_user_meta_data jsonb");
     await pg.exec(await readFile("supabase/migrations/003_email_reminders.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/004_invitation_mail.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -84,6 +85,13 @@ test("Postgres policies isolate two owners and validate links", async () => {
     const { id } = (await pg.query(
       "insert into portfolio_managers(email) values ('manager@example.org') returning id",
     )).rows[0];
+    const claim = async owner => (await pg.query("select claim_invitation_mail($1,$2) as email", [owner, id])).rows[0].email;
+    await assert.rejects(claim(a), /permission denied/);
+    await pg.exec("set role service_role");
+    assert.equal(await claim(b), null);
+    assert.equal(await claim(a), "manager@example.org");
+    assert.equal(await claim(a), null);
+    await pg.exec("set role authenticated");
     const accept = () => pg.query("select accept_portfolio($1)", [id]);
     await assert.rejects(accept(), /unavailable/);
     await pg.exec(`set app.uid='${b}'`);

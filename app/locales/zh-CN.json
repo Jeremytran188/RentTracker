@@ -580,7 +580,6 @@
     "Managers of my portfolio": "我的房产管理员",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "管理员可查看、导出并编辑当前和未来的所有房产、租户资料和财务记录。仅您可共享权限。",
     "Manager email": "管理员邮箱",
-    "Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.": "邀请7天后过期。系统不会发邮件，请提醒管理员登录并打开设置。",
     "Invite manager": "邀请管理员",
     "Revoke access": "撤销权限",
     "Remove invitation": "删除邀请",
@@ -616,7 +615,6 @@
     "{{name}} archived": "已归档 {{name}}",
     "Managing {{email}}’s portfolio": "正在管理 {{email}} 的房产",
     "Allow {{email}} to view, export and edit your entire portfolio once they accept?": "接受后允许 {{email}} 查看、导出和编辑所有房产资料？",
-    "Invitation ready. Ask {{email}} to open Settings in Rent Tracker.": "已邀请。请让 {{email}} 打开 Rent Tracker 设置。",
     "Remove access for {{email}}?": "移除 {{email}} 的权限？",
     "Record {{type}} payment for {{name}} due {{date}}": "记录 {{name}} 于 {{date}} 到期的{{type}}付款",
     "Showing 6 of {{total}}": "共 {{total}} 项，显示 6 项",
@@ -680,5 +678,16 @@
     "day late_other": "{{count}} 天逾期",
     "day left_one": "{{count}} 天后结束",
     "day left_other": "{{count}} 天后结束"
+  },
+  "mail": {
+    "View dashboard": "查看仪表板",
+    "Invitations expire in 7 days.": "邀请将在 7 天后过期。",
+    "Invitation to manage a portfolio": "管理房产组合的邀请",
+    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}} 邀请您管理其 Rent Tracker 房产组合。",
+    "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "请使用此邮箱登录或注册。在设置中打开“与我共享”，然后选择“接受邀请”。",
+    "Open Rent Tracker": "打开 Rent Tracker",
+    "If you don’t recognize the sender, ignore this invitation.": "如果您不认识发件人，请忽略此邀请。",
+    "Invitation emailed to {{email}}.": "邀请已发送至 {{email}}。",
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "无法确认邮件是否发出。请让 {{email}} 在 Rent Tracker 中打开设置。"
   }
 }

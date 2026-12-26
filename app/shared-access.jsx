@@ -13,7 +13,10 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
     setBusy(true);
     setMessage("");
     try {
-      if (change) await change();
+      if (change) {
+        const result = await change();
+        if (typeof result === "string") success = result;
+      }
       const [sent, received] = await Promise.all([
         cloud.from("portfolio_managers").select().eq("owner", user.id).order("email").throwOnError(),
         cloud.rpc("shared_portfolios").throwOnError(),
@@ -41,9 +44,19 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
     if (!confirm(tr("Allow {{email}} to view, export and edit your entire portfolio once they accept?", { email: address }))) return;
     refresh(async () => {
       await ensurePortfolio();
-      await cloud.from("portfolio_managers").insert({ email: address }).throwOnError();
+      const { data } = await cloud.from("portfolio_managers").insert({ email: address }).select("id").single().throwOnError();
       setEmail("");
-    }, tr("Invitation ready. Ask {{email}} to open Settings in Rent Tracker.", { email: address }));
+      try {
+        const { data: { session } } = await cloud.auth.getSession();
+        const response = await fetch("/api/invitations", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+          body: JSON.stringify({ id: data.id }),
+        });
+        if (response.status === 204) return tr("Invitation emailed to {{email}}.", { email: address });
+      } catch { /* The invitation is still available in Settings. */ }
+      return tr("Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.", { email: address });
+    });
   }
 
   function remove(id, question) {
@@ -83,7 +96,7 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
           <label>{tr("Manager email")}
             <input required disabled={busy} type="email" maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <p>{tr("Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.")}</p>
+          <p>{tr("Invitations expire in 7 days.")}</p>
           <button className="primary mt-3" disabled={busy}>{tr("Invite manager")}</button>
         </form>
       </div>

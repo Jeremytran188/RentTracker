@@ -580,7 +580,6 @@
     "Managers of my portfolio": "내 부동산 관리자",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "관리자는 현재 및 향후 모든 부동산, 임차인 정보 및 재무 기록을 조회, 내보내기, 수정할 수 있습니다. 본인만 공유할 수 있습니다.",
     "Manager email": "관리자 이메일",
-    "Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.": "초대는 7일 후 만료됩니다. 이메일은 발송되지 않습니다. 관리자에게 로그인 후 설정을 열도록 안내하세요.",
     "Invite manager": "관리자 초대",
     "Revoke access": "권한 철회",
     "Remove invitation": "초대 삭제",
@@ -616,7 +615,6 @@
     "{{name}} archived": "{{name}} 보관 완료",
     "Managing {{email}}’s portfolio": "{{email}} 부동산 관리 중",
     "Allow {{email}} to view, export and edit your entire portfolio once they accept?": "수락 후 {{email}}에게 전체 부동산 조회, 내보내기 및 수정 권한을 부여할까요?",
-    "Invitation ready. Ask {{email}} to open Settings in Rent Tracker.": "초대 완료. {{email}}에게 Rent Tracker 설정을 열도록 안내하세요.",
     "Remove access for {{email}}?": "{{email}} 권한을 철회할까요?",
     "Record {{type}} payment for {{name}} due {{date}}": "{{name}}의 {{date}} 기한 {{type}} 수납 기록",
     "Showing 6 of {{total}}": "총 {{total}}건 중 6건 표시",
@@ -680,5 +678,16 @@
     "day late_other": "{{count}} 일 연체",
     "day left_one": "{{count}} 일 남음",
     "day left_other": "{{count}} 일 남음"
+  },
+  "mail": {
+    "View dashboard": "대시보드 보기",
+    "Invitations expire in 7 days.": "초대는 7일 후 만료됩니다.",
+    "Invitation to manage a portfolio": "포트폴리오 관리 초대",
+    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}}님이 Rent Tracker 포트폴리오 관리에 초대했습니다.",
+    "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "이 이메일 주소로 로그인하거나 가입하세요. 설정에서 나와 공유됨을 열고 초대 수락을 선택하세요.",
+    "Open Rent Tracker": "Rent Tracker 열기",
+    "If you don’t recognize the sender, ignore this invitation.": "모르는 사람이 보낸 초대라면 무시하세요.",
+    "Invitation emailed to {{email}}.": "{{email}} 주소로 초대장을 보냈습니다.",
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "발송 여부를 확인할 수 없습니다. {{email}}님에게 Rent Tracker 설정을 열도록 알려주세요."
   }
 }

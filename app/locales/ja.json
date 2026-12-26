@@ -580,7 +580,6 @@
     "Managers of my portfolio": "自分の物件の管理者",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "管理者は現在と将来の全物件、入居者情報、財務記録を表示、出力、編集できます。共有できるのはあなただけです。",
     "Manager email": "管理者のメール",
-    "Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.": "招待期限は7日間です。メールは送信されません。ログインして設定を開くよう伝えてください。",
     "Invite manager": "管理者を招待",
     "Revoke access": "権限を取り消す",
     "Remove invitation": "招待を削除",
@@ -616,7 +615,6 @@
     "{{name}} archived": "{{name}} をアーカイブしました",
     "Managing {{email}}’s portfolio": "{{email}} の物件を管理中",
     "Allow {{email}} to view, export and edit your entire portfolio once they accept?": "承認後に {{email}} に全物件の閲覧、出力、編集を許可しますか？",
-    "Invitation ready. Ask {{email}} to open Settings in Rent Tracker.": "招待しました。{{email}} に Rent Tracker の設定を開くよう伝えてください。",
     "Remove access for {{email}}?": "{{email}} の権限を解除しますか？",
     "Record {{type}} payment for {{name}} due {{date}}": "{{name}} の {{date}} 期限の{{type}}入金を記録",
     "Showing 6 of {{total}}": "全{{total}}件中6件表示",
@@ -680,5 +678,16 @@
     "day late_other": "{{count}} 日遅延",
     "day left_one": "{{count}} 日で終了",
     "day left_other": "{{count}} 日で終了"
+  },
+  "mail": {
+    "View dashboard": "ダッシュボードを表示",
+    "Invitations expire in 7 days.": "招待の有効期限は7日間です。",
+    "Invitation to manage a portfolio": "ポートフォリオ管理への招待",
+    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}} さんから Rent Tracker のポートフォリオ管理に招待されました。",
+    "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "このメールアドレスでログインまたは登録し、設定の「共有された物件」から「招待を承認」を選んでください。",
+    "Open Rent Tracker": "Rent Tracker を開く",
+    "If you don’t recognize the sender, ignore this invitation.": "送信者に心当たりがない場合は、この招待を無視してください。",
+    "Invitation emailed to {{email}}.": "{{email}} に招待メールを送りました。",
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "送信を確認できません。{{email}} に Rent Tracker の設定を開くよう伝えてください。"
   }
 }

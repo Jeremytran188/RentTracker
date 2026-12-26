@@ -580,7 +580,6 @@
     "Managers of my portfolio": "Người quản lý danh mục của tôi",
     "Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.": "Người quản lý có thể xem, xuất và sửa tất cả nhà, thông tin người thuê và hồ sơ tài chính hiện tại và tương lai. Chỉ bạn có thể chia sẻ quyền.",
     "Manager email": "Email người quản lý",
-    "Invitations expire in 7 days. No email is sent. Ask the manager to sign in and open Settings.": "Lời mời hết hạn sau 7 ngày. Không gửi email. Hãy nhờ người quản lý đăng nhập và mở Cài đặt.",
     "Invite manager": "Mời quản lý",
     "Revoke access": "Thu hồi quyền",
     "Remove invitation": "Xóa lời mời",
@@ -616,7 +615,6 @@
     "{{name}} archived": "Đã lưu trữ {{name}}",
     "Managing {{email}}’s portfolio": "Đang quản lý danh mục của {{email}}",
     "Allow {{email}} to view, export and edit your entire portfolio once they accept?": "Cho phép {{email}} xem, xuất và sửa toàn bộ danh mục sau khi chấp nhận?",
-    "Invitation ready. Ask {{email}} to open Settings in Rent Tracker.": "Đã tạo lời mời. Nhờ {{email}} mở Cài đặt trong Rent Tracker.",
     "Remove access for {{email}}?": "Thu hồi quyền của {{email}}?",
     "Record {{type}} payment for {{name}} due {{date}}": "Ghi nhận {{type}} của {{name}} đến hạn {{date}}",
     "Showing 6 of {{total}}": "Hiện 6 trong {{total}}",
@@ -680,5 +678,16 @@
     "day late_other": "{{count}} ngày trễ",
     "day left_one": "{{count}} ngày còn lại",
     "day left_other": "{{count}} ngày còn lại"
+  },
+  "mail": {
+    "View dashboard": "Xem bảng điều khiển",
+    "Invitations expire in 7 days.": "Lời mời hết hạn sau 7 ngày.",
+    "Invitation to manage a portfolio": "Lời mời quản lý danh mục bất động sản",
+    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}} mời bạn quản lý danh mục bất động sản trên Rent Tracker.",
+    "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "Đăng nhập hoặc đăng ký bằng địa chỉ email này. Trong Cài đặt, mở mục Chia sẻ với tôi và chọn Chấp nhận lời mời.",
+    "Open Rent Tracker": "Mở Rent Tracker",
+    "If you don’t recognize the sender, ignore this invitation.": "Nếu không biết người gửi, hãy bỏ qua lời mời này.",
+    "Invitation emailed to {{email}}.": "Đã gửi lời mời đến {{email}}.",
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "Chưa xác nhận được việc gửi email. Hãy nhờ {{email}} mở Cài đặt trong Rent Tracker."
   }
 }

@@ -23,7 +23,11 @@ const portfolio = {
 };
 
 test("digest matches dashboard balances without including tenant or bill details", async () => {
-  const { text } = await digest(portfolio, today, "en", url);
+  const { text, html } = await digest(portfolio, today, "en", url);
+  assert.ok(html.includes(`href="${url}"`));
+  assert.match(html, /Overdue/);
+  assert.match(html, /turn off email reminders/);
+  assert.doesNotMatch(html, /Private/);
   assert.ok(text.includes("Overdue\nRent (1) · $220.00"));
   assert.ok(text.includes("Due today\nBills (1) · $10.00"));
   assert.ok(text.includes("Next 7 days\nBills (1) · $20.00"));
