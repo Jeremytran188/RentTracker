@@ -100,7 +100,8 @@ try {
     await click("Save");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.reload();
-    await click("Reports");
+    await click("Dashboard");
+    await click("Income");
     await page.locator(".summary strong").first().waitFor();
     assert.equal(await page.locator(".summary strong").first().innerText(), "$520.00");
     await click("Payment history");

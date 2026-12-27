@@ -24,7 +24,7 @@ Choose **Explore with demo data** → **Start rental setup**. Use fictional deta
 3. Open **Tenants** → **Add tenant**, enter Alex Morgan and select **Save tenant**.
 4. Open **Agreements** → **Add agreement**. Check the preselected property, room and tenant. Enter $900 rent, keep today’s move-in date, choose **No separate bills**, then **Review** and **Confirm**.
 5. Select **Record first payment**, check the details and select **Save**.
-6. Open **Reports**, select **Show me where**, open **Filters** and choose your tenant. Compare rent received with any unpaid rent.
+6. Select **Open Income**, select **Show me where**, open **Filters** and choose your tenant. Compare rent received with any unpaid rent.
 7. Select **Open payment history**. Check the highlighted payment and select **Continue** beside it.
 8. Practice collecting overdue rent from a sample tenant. Follow the highlights to **Overdue rent** and **Record**, then save a full or partial payment. Check the confirmation.
 9. Read the instructions for inviting a manager from your own account. The demo sends no invitations.
@@ -32,7 +32,7 @@ Choose **Explore with demo data** → **Start rental setup**. Use fictional deta
 
 During setup, **Skip to sample payment** uses a sample tenant’s overdue rent for the payment and reporting exercises. **End tour** stops the instructions and keeps the demo open. Exiting or refreshing discards demo changes.
 
-**Payments → Payment history** includes rent, bills and deposit activity. Choose **Filters → Transaction type** to narrow the list before exporting it. **Reports → Export CSV → Transactions** exports all transaction types matching the report filters.
+**Payments → Payment history** includes rent, bills and deposit activity. Choose **Filters → Transaction type** to narrow the list before exporting it. **Dashboard → Income → Export CSV → Transactions** exports all transaction types matching the report filters.
 
 ### Set up a rental
 
@@ -45,7 +45,7 @@ Open **Schedule** to review charges. Select **Record** on a charge to pay that s
 
 Payments opens on unpaid charges through seven days from today, including overdue charges. **Next 7 days** covers tomorrow through day seven. **Rent due soon** on Dashboard combines today and those seven days. Select a time card to replace the period, use **Filters → Period** for other dates, or **Clear filters** for the full schedule. **Charges** and **Payment history** keep separate due-date and receipt-date ranges while sharing the selected property, room, tenant and agreement.
 
-Use Payment history to inspect allocations, export payments or void a mistake before entering its replacement. Reports includes deposit transactions in its export.
+Use Payment history to inspect allocations, export payments or void a mistake before entering its replacement. Dashboard transaction exports include deposit transactions.
 
 ## Private accounts
 
@@ -62,9 +62,9 @@ Each account owns one JSONB portfolio. Database policies restrict access to the 
 
 **Settings → Currency** stores personal defaults for new properties and reporting. Cloud users save these in their own Auth metadata. Local workspaces use browser storage. A manager's preferences are independent of the owner's. On the property form, selecting a country suggests a currency. The currency remains editable until the first agreement or bill. Existing records without a code retain their USD values and gain explicit codes on the next normal save.
 
-**Reports → Display amounts in → Original currencies (no conversion)** groups totals by currency. Use the Currency selector or a currency code in the comparison table to inspect one group. On phones the table shows the selected currency. Overview links to its payment history. Outstanding lists currencies with unpaid rent or bills and opens the selected tenant's charges in that currency. Today groups prepaid rent, unallocated credit and deposits by currency and keeps occupancy across matching rooms. CSV exports still include all matching currencies. Selecting a reporting currency consolidates totals and charts across properties and updates Dashboard. Filtering to one property, room or agreement uses original amounts. The ledger, reminder emails and payment allocations always use original units.
+**Dashboard → Income → Display amounts in → Original currencies (no conversion)** groups totals by currency. Use the Currency selector or a currency code in the comparison table to inspect one group. On phones the table shows the selected currency. Income links to the matching payment history. Outstanding lists currencies with unpaid rent or bills and opens the selected tenant's charges in that currency. **Overview → Current balances** groups prepaid rent, unallocated credit and deposits by currency and keeps occupancy across matching rooms. CSV exports still include all matching currencies. Selecting a reporting currency consolidates totals and charts across properties and updates Dashboard. Filtering to one property, room or agreement uses original amounts. The ledger, reminder emails and payment allocations always use original units.
 
-- Rent received uses each payment date. Expected and covered rent use the scheduled due date. Outstanding balances and future projections use the report cutoff. Today values prepaid rent, unallocated credit and deposits at today's rate. Prepaid rent is the covered portion of rent due after today, including applied deposits. Unallocated credit is the amount left after payment allocation. Converted receipts and charge coverage can differ because the dates differ.
+- Rent received uses each payment date. Expected and covered rent use the scheduled due date. Outstanding balances and future projections use the report cutoff. Current balances use today's rate for prepaid rent, unallocated credit and deposits. Prepaid rent is the covered portion of rent due after today, including applied deposits. Unallocated credit is the amount left after payment allocation. Converted receipts and charge coverage can differ because the dates differ.
 - For a single receipt, choose **Actual amount** to record a bank conversion or **Manual rate** to enter reporting units per one original unit. Use **Payment history → Details → Edit conversion** to change the override or restore **Automatic**. Each payment can hold one target currency override. Other targets use reference rates. Overrides are shared portfolio records.
 - The rate details show source, dates and direction. Report CSVs retain original amounts and codes. Converted exports include the reporting amount, currency, rate, date and source. On the balances export, the converted amount corresponds to the outstanding column.
 - Automatic conversions use [Frankfurter v2](https://frankfurter.dev/) blended daily reference rates with USD as the pivot. Each line rounds to the reporting currency's smallest unit. Both legs use the same date. The app can use an earlier published daily rate up to seven days back and flags that fallback. If a rate is unavailable, the report shows a warning and falls back to original amounts and exports. Reference conversions are estimates.
@@ -125,8 +125,9 @@ The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means acce
 - Bills filter by due date. Each bill includes its linked payment history across dates. With a tenant, room or agreement selected, status and collection figures describe the matching shares. Overdue takes precedence over partially paid. Void linked payments or deposit applications before editing or cancelling. Cancelled bills retain their reason under the Cancelled filter and no longer generate charges. Duplicate bill copies the bill forward one month for review.
 - Deposit receipts, returns, deductions and applications have their own balance. Applications reduce a selected charge. **Rent received** counts direct rent receipts. **Rent covered** counts amounts applied to scheduled rent, including advance payments and deposit applications.
 - Deposit balances always show current holdings. Date filters apply to Transaction history. After move-out, use Manage deposit to apply funds to charges first. Settle deposit records any deduction and the return of the remaining balance together, dated today. It does not transfer money.
-- In Reports, Period filters transactions by receipt date and charges by due date. Last 12 months includes the current month through today and the preceding 11 calendar months. As of defaults to the earlier of today and the period end. It limits receipts and payments applied to charges, including advances from before the period. Expected rent can include future dues. Outstanding includes only unpaid rent and bills due by the cutoff.
-- Historical reports use current agreement and bill records and treat voids as corrections for all dates. Transaction CSVs include void reasons and transaction types. Exclude voided rows from totals. The outstanding balances CSV lists each unpaid charge. In **Outstanding**, select a tenant to see the breakdown and open their currently unpaid charges for the period through the cutoff. Under **Rent received**, **Payment history** opens the matching receipts. **Today** shows current occupancy, prepaid rent, unallocated credit and deposits independently of date filters.
+- **Dashboard** opens on **Overview**. The property selector applies to all three tabs. **Income** and **Outstanding** share filters and CSV exports. Switching to **Overview** keeps your financial filters for later and shows live activity for the selected property. Expand **Current balances** to filter by room, tenant or agreement.
+- In **Income** and **Outstanding**, Period filters transactions by receipt date and charges by due date. Last 12 months includes the current month through today and the preceding 11 calendar months. As of defaults to the earlier of today and the period end. It limits receipts and payments applied to charges, including advances from before the period. Expected rent can include future dues. Outstanding includes only unpaid rent and bills due by the cutoff.
+- Historical reports use current agreement and bill records and treat voids as corrections for all dates. Transaction CSVs include void reasons and transaction types. Exclude voided rows from totals. The outstanding balances CSV lists each unpaid charge. In **Outstanding**, select a tenant to see the breakdown and open their currently unpaid charges for the period through the cutoff. Under **Rent received**, **Payment history** opens the matching receipts.
 
 ## Verification
 
@@ -181,7 +182,7 @@ node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs 
 node --env-file=.env.local --env-file=.env.release.local tests/live/release.mjs workflow
 ```
 
-The workflow signs in, checks for an empty dashboard, saves a whole property, tenant, agreement and $520 payment, reloads, verifies Reports and payment history, and signs out. It leaves the sample records for inspection. Remove only the disposable user after review. For a local rehearsal, run `npm run build`, `npm start -- -H 127.0.0.1 -p 3219` and in another terminal `node tests/live/release.mjs mock`.
+The workflow signs in, checks for an empty dashboard, saves a whole property, tenant, agreement and $520 payment, reloads, verifies Dashboard income and payment history, and signs out. It leaves the sample records for inspection. Remove only the disposable user after review. For a local rehearsal, run `npm run build`, `npm start -- -H 127.0.0.1 -p 3219` and in another terminal `node tests/live/release.mjs mock`.
 
 ### Backup and restore
 

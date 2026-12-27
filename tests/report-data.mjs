@@ -80,7 +80,7 @@ test("report tabs group amounts separately and skip inactive balances", () => {
     current: [{ currency: "USD", credit: 0, held: 300 }, { currency: "USD", credit: 700, held: 100 }],
   };
   const rows = tab => reportTotals(tab, units, inputs);
-  assert.deepEqual(rows("Overview").map(r => [r.received, r.covered]), [[0, 0], [700, 700], [0, 0], [0, 0]]);
+  assert.deepEqual(rows("Income").map(r => [r.received, r.covered]), [[0, 0], [700, 700], [0, 0], [0, 0]]);
   assert.deepEqual(rows("Outstanding").map(r => [r.currency, r.rent, r.bills]), [["CAD", 100, 0], ["VND", 0, 30000]]);
   assert.deepEqual(rows("Today").map(r => [r.currency, r.credit, r.held]), [["USD", 700, 400]]);
 });

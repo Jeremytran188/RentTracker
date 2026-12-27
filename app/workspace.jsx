@@ -35,7 +35,7 @@ import Tenants from "./tenants";
 import Properties from "./properties";
 import { occupancy, roomStatuses } from "./room-status.mjs";
 import { balanceRows, cutoff, outstanding, periods, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
-import ReportCharts from "./report-charts";
+import ReportCharts, { ReportSummary } from "./report-charts";
 const nav = {
   Dashboard: LayoutDashboard,
   Properties: Building2,
@@ -44,7 +44,6 @@ const nav = {
   Payments: Wallet,
   Bills: ReceiptText,
   Deposits: ShieldCheck,
-  Reports: ChartColumn,
   Settings,
 };
 const actions = {
@@ -100,6 +99,20 @@ function matchesLocation(a, { property, room, currency }, index) {
     (!room || a.room === room);
 }
 
+function changeLocationFilter(filters, key, value, agreements, index) {
+  const next = { ...filters, [key]: value };
+  if (key === "property") delete next.room;
+  if (key === "property" || key === "room") {
+    delete next.currency;
+    if (next.tenant && (next.property || next.room) &&
+        !agreements.some(a => a.tenant === next.tenant && matchesLocation(a, next, index))) {
+      delete next.tenant;
+    }
+  }
+  if (["property", "room", "tenant"].includes(key)) delete next.agreement;
+  return next;
+}
+
 const transactionTypes = {
   Rent: "Rent",
   Bill: "Bill",
@@ -120,10 +133,10 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
   }, [expanded, guidedTenant]);
   const { properties, rooms, tenants, agreements } = db;
   const { property, room, tenant, from, to } = filters;
-  const report = page === "Reports";
-  const showPeriod = report && filters.tab !== "Today";
+  const dashboard = page === "Dashboard";
+  const showPeriod = dashboard && (filters.tab === "Income" || filters.tab === "Outstanding");
   const presets = showPeriod || page === "Payments";
-  const showDates = page !== "Agreements" && filters.tab !== "Today" &&
+  const showDates = page !== "Agreements" && (!dashboard || showPeriod) &&
     (page !== "Deposits" || filters.view === "history");
   const search = page === "Agreements" || page === "Payments";
   const ranges = periods(today);
@@ -142,7 +155,7 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
   const matchingAgreements = agreements.filter((a) => matchesLocation(a, filters, index));
   const tenantIds = new Set(matchingAgreements.map((a) => a.tenant));
   const options = {
-    Property: properties,
+    ...(!dashboard && { Property: properties }),
     Room: matchingRooms,
     Tenant: property || room ? tenants.filter((t) => tenantIds.has(t.id)) : tenants,
     Agreement: matchingAgreements.filter((a) => !tenant || tenant === a.tenant),
@@ -150,7 +163,7 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
   const description = [
     filters.currency,
     names[filters.agreement] ||
-      [names[tenant], names[room || property]].filter(Boolean).join(" · "),
+      [names[tenant], names[room] || (!dashboard && names[property])].filter(Boolean).join(" · "),
     showDates && from && tr("From") + " " + date(from),
     showDates && to && tr("Through") + " " + date(to),
     quickPeriods[filters.window],
@@ -161,22 +174,26 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
     .filter(Boolean)
     .join(" · ");
   function change(key, value) {
-    const next = { ...filters, [key]: value };
+    const next = changeLocationFilter(filters, key, value, agreements, index);
     if (presets && (key === "from" || key === "to")) {
       next.custom = true;
       delete next.asOf;
     }
     if (page === "Payments" && ["from", "to"].includes(key)) delete next.window;
-    if (key === "property") delete next.room;
-    if (key === "property" || key === "room") delete next.currency;
-    if ((key === "property" || key === "room") && tenant &&
-        (next.property || next.room) &&
-        !agreements.some((a) => a.tenant === tenant && matchesLocation(a, next, index))) {
-      delete next.tenant;
-    }
-    if (["property", "room", "tenant"].includes(key)) delete next.agreement;
     update(next);
   }
+  const periodPicker = presets && (
+    <select aria-label={tr("Period")} value={filters.window || preset} onChange={e => {
+      const key = e.target.value;
+      const quick = Object.hasOwn(quickPeriods, key);
+      if (key === "Custom") setExpanded(true);
+      update({ ...filters, ...(quick ? ranges["All dates"] : ranges[key]),
+        custom: key === "Custom", asOf: "", window: quick ? key : "" });
+    }}>
+      {Object.entries(quickPeriods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      {[...Object.keys(ranges), "Custom"].map(key => <option key={key} value={key}>{tr(key)}</option>)}
+    </select>
+  );
   return (
     <div className="filter-bar">
       <div className="filter-toggle">
@@ -189,13 +206,14 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
             </em>
           )}
         </button>
+        {showPeriod && periodPicker}
         {search && <input className="rental-search" type="search" aria-label={tr("Search tenants")}
           placeholder={tr("Search tenants")} value={filters.query || ""}
           onChange={e => change("query", e.target.value)} />}
         <span>{description}</span>
         {(description || filters.query || (presets && filters.custom) || (filters.category && filters.view !== "history")) && (
-          <button onClick={() => update(filters.tab === "Today"
-            ? { tab: filters.tab, from, to, custom: filters.custom, asOf: filters.asOf }
+          <button onClick={() => update(dashboard
+            ? { tab: filters.tab, property }
             : { view: filters.view, tab: filters.tab })}>
             {tr("Clear filters")}
           </button>
@@ -258,19 +276,7 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
               </select>
             </label>
           </>}
-          {presets && (
-            <label>{tr("Period")}
-              <select value={filters.window || preset} onChange={e => {
-                const key = e.target.value;
-                const quick = Object.hasOwn(quickPeriods, key);
-                update({ ...filters, ...(quick ? ranges["All dates"] : ranges[key]),
-                  custom: key === "Custom", asOf: "", window: quick ? key : "" });
-              }}>
-                {Object.entries(quickPeriods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                {[...Object.keys(ranges), "Custom"].map(key => <option key={key} value={key}>{tr(key)}</option>)}
-              </select>
-            </label>
-          )}
+          {!showPeriod && periodPicker && <label>{tr("Period")}{periodPicker}</label>}
           {showDates && (!presets || preset === "Custom") &&
             ["From", "To"].map((label) => {
               const key = label.toLowerCase();
@@ -298,6 +304,45 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
       )}
     </div>
   );
+}
+
+function CurrentBalances({ property, today, db, accounts, inventory, index, names, reportingCurrency, cloud }) {
+  const [filters, update] = useState({ property });
+  const [currency, setCurrency] = useState("");
+  const { tenant, room, agreement } = filters;
+  const selected = db.agreements.filter(a => matchesLocation(a, filters, index) &&
+    (!tenant || a.tenant === tenant) && (!agreement || a.id === agreement));
+  const current = todayBalances(selected, accounts, today);
+  const target = !property && !room && !agreement ? reportingCurrency : "";
+  const conversion = useConversion(target ? reportLines({ current, asOf: today }) : [], target, cloud);
+  const totals = reportTotals("Today", conversion.data ? [target] : codes(selected), {
+    current: conversion.data?.current || current,
+  });
+  const rooms = occupancy(inventory.filter(row =>
+    (!property || row.room.property === property) && (!room || row.room.id === room) &&
+    (!(tenant || agreement) || selected.some(a => a.room === row.room.id))));
+  return <div className="balance-details">
+    <Filters page="Dashboard" {...{ today, db, index, names, filters, update }} />
+    {(tenant || agreement || room) && <p className="hint">
+      {tr("Room occupancy")} · {rooms.occupied} {tr("of")} {rooms.total} {tr("rooms occupied")}
+      {" · "}{rooms.vacant} {tr("vacant")} · {rooms.upcoming} {tr("upcoming")}
+    </p>}
+    <ConversionDetails conversion={conversion} target={target} />
+    {totals.length ? <>
+      <ReportSummary tab="Today" totals={totals} onSelect={setCurrency}
+        currency={totals.find(row => row.currency === currency)?.currency || totals[0].currency} />
+      <p className="hint">{tr("Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.")}</p>
+    </> : <p className="hint">{tr("No prepaid rent, unallocated credit or deposits held.")}</p>}
+  </div>;
+}
+
+function restoreLocation(saved, workspaceId) {
+  if (saved?.owner !== workspaceId) return { page: "Dashboard", filters: {} };
+  if (saved.page !== "Reports") return saved;
+  // Browser history can contain the old standalone Reports page after an update.
+  const { tab, ...filters } = saved.filters;
+  return { page: "Dashboard", filters: { ...filters,
+    tab: tab === "Today" ? "Overview" : tab === "Outstanding" ? tab : "Income" } };
 }
 
 export default function Workspace({ sample, ...props }) {
@@ -374,9 +419,7 @@ function Portfolio({
       const invitation = new URLSearchParams(window.location.search).get("invitation");
       if (!exitDemo && !shared && invitation) return { page: "Settings", filters: {} };
       const saved = window.history.state?.rental;
-      return !exitDemo && saved?.owner === workspaceId
-        ? saved
-        : { page: "Dashboard", filters: {} };
+      return restoreLocation(exitDemo ? null : saved, workspaceId);
     }),
     [action, setAction] = useState(null),
     [createdId, setCreatedId] = useState(null),
@@ -385,7 +428,13 @@ function Portfolio({
     [menu, setMenu] = useState(false),
     [notice, setNotice] = useState(""),
     [error, setError] = useState("");
-  const { page, filters } = location;
+  const { page, filters: savedFilters } = location;
+  const tab = savedFilters.tab || "Overview";
+  const dashboard = page === "Dashboard";
+  const reporting = dashboard && (tab === "Income" || tab === "Outstanding");
+  const showingOverview = dashboard && !reporting;
+  // Remember financial filters across tabs without applying them to live charges or payments.
+  const filters = showingOverview ? { property: savedFilters.property, setup: savedFilters.setup } : savedFilters;
   const phase = tour?.phase;
   const practiceRental = tour?.rental;
   const [sampleAgreements] = useState(() => exitDemo && new Set(db.agreements.map(a => a.id)));
@@ -399,7 +448,6 @@ function Portfolio({
   const exportDialog = useRef(null);
   const [savedReceipt, setSavedReceipt] = useState(null);
   const receiptRow = useRef(null);
-  const tab = filters.tab || "Overview";
   const asOf = cutoff(filters, today);
   const reportScope = {
     property: filters.property, room: filters.room, tenant: filters.tenant,
@@ -424,9 +472,7 @@ function Portfolio({
   useEffect(() => {
     function restore(event) {
       const saved = event.state?.rental;
-      setLocation(
-        saved?.owner === workspaceId ? saved : { page: "Dashboard", filters: {} },
-      );
+      setLocation(restoreLocation(saved, workspaceId));
       setMenu(false);
       setAction(null);
       setCreatedId(null);
@@ -494,13 +540,13 @@ function Portfolio({
     names[a.id] = names[a.tenant] + " · " + names[a.room];
   const horizon = [
     add(today, 365),
-    tab === "Today" ? "" : filters.to || "",
+    filters.to || "",
     ...agreements.map((a) => a.terms.at(-1).start),
   ]
     .sort()
     .at(-1);
   const accounts = ledger(db, horizon);
-  const reportAccounts = page === "Reports" && tab !== "Today" && asOf < today
+  const reportAccounts = reporting && asOf < today
     ? snapshot(db, horizon, asOf) : accounts;
   const { charges } = accounts;
   const availableTenants = tenants.filter(t => !t.archived);
@@ -520,7 +566,7 @@ function Portfolio({
   const selected = agreements.filter(match);
   const scopedCharges = reportAccounts.charges.filter(c => match(index[c.agreement]));
   const filtered = scopedCharges.filter(c => inRange(c.due));
-  const balances = page === "Reports" ? outstanding(filtered, asOf) : [];
+  const balances = reporting ? outstanding(filtered, asOf) : [];
   const transactions = reportAccounts.entries.filter(
     (e) => match(index[e.agreement]) && inRange(e.date),
   );
@@ -543,7 +589,7 @@ function Portfolio({
     sampleAgreements.has(c.agreement) && c.left && c.due < today && c.type === "Rent");
   const recording = practice && page === "Payments" && !showHistory &&
     visibleCharges.includes(practice);
-  const filteringReport = phase === "reports" && page === "Reports";
+  const filteringReport = phase === "reports" && reporting && tab === "Income";
   const receiptTenant = receipt && index[receipt.agreement]?.tenant;
   const reported = filteringReport && filters.tenant === receiptTenant &&
     transactions.some((e) => e.id === receipt.id);
@@ -581,35 +627,30 @@ function Portfolio({
       target?.scrollIntoView({ block: "center" });
     });
   }
-  const dashboard = page === "Dashboard";
-  const reporting = page === "Reports";
   const scope = selected.length ? selected : properties.filter(p => !filters.property || filters.property === p.id);
-  const overview = dashboard && dashboardData(filtered, payments, selected, today);
-  const current = reporting && tab === "Today" ? todayBalances(selected, accounts, today) : [];
-  const target = (reporting || dashboard) && !filters.property && !filters.room && !filters.agreement
+  const overview = showingOverview && dashboardData(filtered, payments, selected, today);
+  const target = dashboard && !filters.property && !filters.room && !filters.agreement
     ? reportingCurrency : "";
-  const financialPeriod = tab !== "Today" && reporting;
   // Without an explicit end date, do not include the ledger's one-year projection.
-  const scheduled = financialPeriod ? filtered.filter(c => c.type === "Rent" &&
+  const scheduled = reporting ? filtered.filter(c => c.type === "Rent" &&
     (c.due <= asOf || filters.to || filters.from > asOf)) : [];
-  const lines = !target ? [] : dashboard ? reportLines({
+  const lines = !target ? [] : showingOverview ? reportLines({
     receipts: overview.collected, asOf: today,
     balances: [...overview.overdueRent, ...overview.rentSoon, ...overview.bills],
-  }) : tab === "Today" ? reportLines({ current, asOf: today }) : reportLines({
+  }) : reportLines({
     charges: scheduled,
     receipts: transactions, balances, asOf,
   });
   const conversion = useConversion(lines, target, cloud);
   const converted = conversion.data;
-  const dashboardValues = dashboard && converted &&
+  const dashboardValues = showingOverview && converted &&
     new Map([...converted.balances, ...converted.receipts].map(r => [r.original, r]));
   const units = converted ? [target] : codes(scope);
   const reportReceipts = converted?.receipts || transactions;
   const reportBalances = converted?.balances || balances;
-  const reportCurrent = converted?.current || current;
   const reportCharges = converted?.charges || scheduled;
   const totals = reporting ? reportTotals(tab, units, {
-    charges: reportCharges, receipts: reportReceipts, balances: reportBalances, current: reportCurrent,
+    charges: reportCharges, receipts: reportReceipts, balances: reportBalances,
   }) : [];
   const chartCurrency = totals.find(row => row.currency === chartCode)?.currency ||
     totals[0]?.currency || units[0] || defaultCurrency;
@@ -940,7 +981,6 @@ function Portfolio({
       "Agreements",
       "Bills",
       "Deposits",
-      "Reports",
     ].includes(page);
   const steps = ["Property", "Room", "Tenant", "Agreement"];
   const emptySections = {
@@ -948,7 +988,6 @@ function Portfolio({
     Payments: "Your first agreement creates a rent schedule. Record payments here as you receive them.",
     Bills: "Choose shared utilities in an agreement to split bills between tenants here.",
     Deposits: "Set a deposit in an agreement to track how much you hold and what to return.",
-    Reports: "Once you have an agreement, you can compare rent due, payments received and unpaid balances here.",
   };
   const available = properties.filter((p) => !p.archived);
   const step = !available.length
@@ -1131,7 +1170,7 @@ function Portfolio({
                 </header>
                 <div>
                   <h2 id="task-title">{tr("Add a property and a tenant")}</h2>
-                  <p>{tr("Set up a rental, record the first payment and check Reports. Then collect overdue rent on a sample rental and learn how to invite a manager.")}</p>
+                  <p>{tr("Set up a rental, record the first payment and check Income. Then collect overdue rent on a sample rental and learn how to invite a manager.")}</p>
                   <p>{tr("Use made-up details. Your changes disappear when you exit or refresh.")}</p>
                 </div>
                 <button className="primary" onClick={startRentalTask}>{tr("Start rental setup")} <ChevronRight size={16} /></button>
@@ -1140,7 +1179,7 @@ function Portfolio({
             {showTask && (
               <DemoTask key={reported ? "totals" : guideTarget || phase} dismiss={endTour}>
                 <header>
-                  <small>{progress} · {tr(receipt ? "Reports" : "Payments")}</small>
+                  <small>{progress} · {tr(receipt ? "Income" : "Payments")}</small>
                   {endButton}
                 </header>
                 {receipt ? reported ? (
@@ -1153,17 +1192,17 @@ function Portfolio({
                   </div>
                 ) : filteringReport ? (
                   <div>
-                    <h2 id="task-title">{tr("Filter Reports by tenant")}</h2>
+                    <h2 id="task-title">{tr("Filter Income by tenant")}</h2>
                     <p>{tr("Open Filters to find payments from {{name}}.", { name: names[receiptTenant] })}</p>
                   </div>
                 ) : (
                   <>
                     <div>
                       <h2 id="task-title">{tr("Payment recorded")}</h2>
-                      <p>{tr("You recorded {{amount}} in rent. Open Reports to find this payment among all your rentals.", { amount: money(receipt.amount, receipt.currency) })}</p>
+                      <p>{tr("You recorded {{amount}} in rent. Open Income to find this payment among all your rentals.", { amount: money(receipt.amount, receipt.currency) })}</p>
                     </div>
-                    <button className="primary" onClick={() => go("Reports")}>
-                      {tr("Open Reports")} <ChevronRight size={16} />
+                    <button className="primary" onClick={() => go("Dashboard", { tab: "Income" })}>
+                      {tr("Open Income")} <ChevronRight size={16} />
                     </button>
                   </>
                 ) : recording ? (
@@ -1175,9 +1214,9 @@ function Portfolio({
                   <>
                     <div>
                       <h2 id="task-title">{tr("Find overdue rent")}</h2>
-                      <p>{tr("Now practice with {{name}}, a sample tenant who has overdue rent.", { name: names[index[practice.agreement].tenant] })} {dashboard ? <>{tr("Select Overdue rent to see which payments are late.")}</> : tr("Open the overdue charges to continue.")}</p>
+                  <p>{tr("Now practice with {{name}}, a sample tenant who has overdue rent.", { name: names[index[practice.agreement].tenant] })} {showingOverview ? <>{tr("Select Overdue rent to see which payments are late.")}</> : tr("Open the overdue charges to continue.")}</p>
                     </div>
-                    {!dashboard && <button className="primary" onClick={() => go("Payments", overdueFilters)}>{tr("View overdue charges")}</button>}
+                    {!showingOverview && <button className="primary" onClick={() => go("Payments", overdueFilters)}>{tr("View overdue charges")}</button>}
                   </>
                 ) : (
                   <h2 id="task-title">{tr("No sample rent is overdue. Continue to manager access.")}</h2>
@@ -1187,7 +1226,7 @@ function Portfolio({
                     {tr("Open payment history")} <ChevronRight size={16} />
                   </button>
                 )}
-                {((practice && (dashboard || recording)) || (filteringReport && !reported)) && (
+                {((practice && (showingOverview || recording)) || (filteringReport && !reported)) && (
                   <button className="primary" onClick={revealTask}>
                     {tr("Show me where")} <ChevronRight size={16} />
                   </button>
@@ -1231,7 +1270,7 @@ function Portfolio({
             <h1 ref={heading} tabIndex={-1}>
               {tr(page)}
             </h1>
-            {dashboard && (
+            {showingOverview && (
               <small>
                 <CalendarDays size={15} />
                 {new Date(today).toLocaleDateString(locale(), {
@@ -1246,13 +1285,13 @@ function Portfolio({
           </div>
           {dashboard && !needsSetup && (
             <select className="dashboard-property" aria-label={tr("Property")} value={filters.property || ""}
-              onChange={e => setFilters({ property: e.target.value })}>
+              onChange={e => setFilters(changeLocationFilter(savedFilters, "property", e.target.value, agreements, index))}>
               <option value="">{tr("All properties")}</option>
               {properties.map(p => <option key={p.id} value={p.id}>{names[p.id]}{p.archived ? " " + tr("(archived)") : ""}</option>)}
             </select>
           )}
-          {!needsSetup && (!dashboard || selected.length > 0) && primary}
-          {!needsSetup && page === "Reports" && tab !== "Today" && (
+          {!needsSetup && (!dashboard || (showingOverview && selected.length > 0)) && primary}
+          {!needsSetup && reporting && (
             <button className="primary" disabled={conversion.loading} onClick={() => exportDialog.current.showModal()}>
               <Download size={16} /> {tr("Export CSV")}
             </button>
@@ -1289,7 +1328,7 @@ function Portfolio({
               <button onClick={startDemo}>
                 <ChartColumn />
                 <strong>{tr("Explore with demo data")}</strong>
-                <span>{tr("Add a property and tenant, record rent and find the payment in Reports using temporary records.")}</span>
+                <span>{tr("Add a property and tenant, record rent and find the payment in Income using temporary records.")}</span>
               </button>
             </div>
           </article>
@@ -1313,11 +1352,21 @@ function Portfolio({
           </article>
         )}
         {dashboard && !needsSetup && (
+          <div className="switcher dashboard-tabs" role="group" aria-label={tr("Dashboard view")}>
+            {["Overview", "Income", "Outstanding"].map(name =>
+              <button key={name} aria-pressed={tab === name}
+                onClick={() => setFilters({ ...savedFilters, tab: name })}>{tr(name)}
+              </button>)}
+          </div>
+        )}
+        {showingOverview && !needsSetup && (
           <>
           {!filters.property &&
             <div className="fx-options"><CurrencySelector preferences={preferences} /></div>}
           <ConversionDetails conversion={conversion} target={target} />
           <Dashboard data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}
+            currentBalances={<CurrentBalances property={filters.property}
+              {...{ today, db, accounts, inventory, index, names, reportingCurrency, cloud }} />}
             {...{ today, inventory, names, pointing, overdueFilters,
               go, jump, panel, blank, person, date, chargeList, history, rentOut }} /></>
         )}
@@ -1331,9 +1380,7 @@ function Portfolio({
           <Tenants {...{ db, accounts, names, today, filters, setFilters, open, go, archive, date, live, assignTenant }} />
         )}
         {!needsSetup &&
-          ["Agreements", "Payments", "Deposits", "Reports", "Bills"].includes(
-            page,
-          ) && (
+          (reporting || ["Agreements", "Payments", "Deposits", "Bills"].includes(page)) && (
             <Filters
               key={page}
               {...{ page, today, db, index, names, filters }}
@@ -1350,7 +1397,7 @@ function Portfolio({
           {...{ selected, accounts, today, person, open, history, dep, blank, panel, filters }} />}
         {page === "Payments" && !needsSetup && <Payments update={setFilters}
           {...{ filters, today, scopedCharges, visibleCharges, selected, accounts, historyRows, history, exportButton, panel, chargeList }} />}
-        {page === "Reports" && !needsSetup && (
+        {reporting && !needsSetup && (
           <>
             <dialog ref={exportDialog} aria-label={tr("Export CSV")}>
               <header>
@@ -1379,25 +1426,17 @@ function Portfolio({
                 </small>}
               </div>}
             <ConversionDetails conversion={conversion} target={target} />
-            <div className="switcher report-tabs" role="group" aria-label={tr("Report view")}>
-              {["Overview", "Outstanding", "Today"].map(name =>
-                <button key={name} aria-pressed={tab === name}
-                  onClick={() => setFilters({ ...filters, tab: name })}>{tr(name)}
-                </button>)}
-            </div>
-            {tab === "Today" ? <p className="hint">
-              {date(today)} {tr("· Only property, room, tenant and agreement filters apply.")}
-            </p> : tab === "Overview" ? <p className="hint">
+            {tab === "Income" ? <p className="hint">
               {tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}
             </p> : <p className="hint">{tr("Unpaid through")} {date(asOf)}</p>}
             <ReportCharts key={JSON.stringify(filters)} currency={chartCurrency}
                 viewUnpaid={tenant => go("Payments", { ...paymentScope, tenant, category: "Outstanding" })}
-                {...{ filters, today, index, inventory, selected, tab, asOf, names, date }}
+                {...{ filters, today, index, tab, asOf, names, date }}
                 totals={totals} onSelect={setChartCode}
-                history={tab === "Overview" && jump("Payments", { ...paymentScope, view: "history", collected: true }, "Payment history")}
+                history={tab === "Income" && jump("Payments", { ...paymentScope, view: "history", collected: true }, "Payment history")}
                 balances={chartRows(reportBalances)}
                 charges={chartRows(reportCharges)} receipts={chartRows(reportReceipts)} />
-            {tab !== "Today" && jump("Payments", reportScope, "View all matching charges")}
+            {jump("Payments", reportScope, "View all matching charges")}
           </>
         )}
         {page === "Settings" &&

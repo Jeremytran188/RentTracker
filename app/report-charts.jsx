@@ -1,9 +1,8 @@
-import { tr, locale, chargeName, percentText } from "./i18n.mjs";
+import { tr, locale, chargeName } from "./i18n.mjs";
 import { useLayoutEffect, useRef, useState } from "react";
 import { scale, groupedMoney } from "./currency.mjs";
 import { money as formatAmount } from "./ledger.mjs";
 import { reportData } from "./report-data.mjs";
-import { occupancy } from "./room-status.mjs";
 import styles from "./report-charts.module.css";
 
 function Trend({ rows, currency, line = false }) {
@@ -74,7 +73,7 @@ function Ranking({ currency, originals, title, hint, rows, empty, onSelect, sele
   </article>;
 }
 
-function ReportSummary({ tab, totals, currency, onSelect, history }) {
+export function ReportSummary({ tab, totals, currency, onSelect, history }) {
   const comparison = useRef(null);
   useLayoutEffect(() => {
     const box = comparison.current;
@@ -97,7 +96,7 @@ function ReportSummary({ tab, totals, currency, onSelect, history }) {
     ["covered", tr("Rent covered")],
   ];
   if (!totals.length) return null;
-  if (totals.length === 1 && tab === "Overview") return (
+  if (totals.length === 1 && tab === "Income") return (
     <div className="summary rent-summary">
       {columns.map(([key, label]) => <span key={key}>{label}
         <strong>{formatAmount(totals[0][key], currency)}</strong>
@@ -165,7 +164,7 @@ function FinancialCharts(props) {
       </article>}
     </section>
   );
-  if (tab === "Overview") return <section className={styles.charts} aria-label={tr("Report charts")}>
+  if (tab === "Income") return <section className={styles.charts} aria-label={tr("Report charts")}>
     <div className={styles.range}>
       <strong>{rows.length ? rows[0].label + (rows.length > 1 ? " – " + rows.at(-1).label : "") : tr("No months in range")}</strong>
       {(earlier || offset > 0) && <>
@@ -183,37 +182,8 @@ function FinancialCharts(props) {
 }
 
 export default function ReportCharts(props) {
-  const { inventory, selected, filters, tab, currency } = props;
-  if (tab !== "Today") return <>
+  return <>
     <ReportSummary {...props} />
-    <FinancialCharts key={currency} {...props} />
+    <FinancialCharts key={props.currency} {...props} />
   </>;
-  const rooms = inventory.filter(({ room: r }) =>
-    (!filters.property || r.property === filters.property) &&
-    (!filters.room || r.id === filters.room) &&
-    (!(filters.tenant || filters.agreement) || selected.some((a) => a.room === r.id)));
-  const { occupied, vacant, upcoming, percent, total } = occupancy(rooms);
-  return <section className={styles.charts}>
-    <div className={styles.breakdown}>
-      <article>
-        {props.totals.length ? <>
-          <ReportSummary {...props} />
-          <p>{tr("Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.")}</p>
-        </> : <p className={styles.empty}>{tr("No prepaid rent, unallocated credit or deposits held.")}</p>}
-      </article>
-      <article>
-        <h2>{tr("Room occupancy")}</h2>
-        <p>{tr("Today, across matching active rooms.")}</p>
-        {total ? <>
-          <div className={styles.ring} style={{ "--share": percent + "%" }}>
-            <strong>{percentText(percent)}</strong>
-          </div>
-          <div className={styles.legend}>
-            <span>{occupied} {tr("occupied")}</span>
-            <span className={styles.secondary}>{vacant} {tr("vacant")}{upcoming ? " · " + upcoming + " " + tr("upcoming") : ""}</span>
-          </div>
-        </> : <p className={styles.empty}>{tr("No active rooms.")}</p>}
-      </article>
-    </div>
-  </section>;
 }

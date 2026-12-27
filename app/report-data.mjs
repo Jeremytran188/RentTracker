@@ -31,7 +31,7 @@ export function reportTotals(tab, units, { charges, receipts, balances, current 
     for (const row of balances) {
       totals.get(row.currency)[row.type === "Rent" ? "rent" : "bills"] += row.left;
     }
-    if (tab === "Overview") {
+    if (tab === "Income") {
       for (const row of receipts) {
         if (collectedRent(row)) totals.get(row.currency).received += row.amount;
       }
@@ -46,7 +46,7 @@ export function reportTotals(tab, units, { charges, receipts, balances, current 
   // A nonzero original balance can round to zero in the reporting currency.
   if (tab === "Today") return current.some(row => row.original)
     ? rows : rows.filter(row => row.prepaid || row.credit || row.held);
-  if (tab === "Overview" || rows.length === 1) return rows;
+  if (tab === "Income" || rows.length === 1) return rows;
   return rows.filter(row => row.rent || row.bills);
 }
 

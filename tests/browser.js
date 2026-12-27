@@ -29,12 +29,13 @@ async function run() {
     await p.locator("h1").waitFor();
     await check();
     const intros = new Set();
-    for (const page of ["Agreements", "Payments", "Bills", "Deposits", "Reports"]) {
+    for (const page of ["Agreements", "Payments", "Bills", "Deposits"]) {
       await button(page);
       intros.add(await p.locator("article.setup p").innerText());
       assert.equal(await p.locator("article.setup button").innerText(), "Add property");
     }
-    assert.equal(intros.size, 5);
+    assert.equal(intros.size, 4);
+    assert.equal(await p.locator("nav").getByText("Reports", { exact: true }).count(), 0);
     await button("Dashboard");
     await button(/^Explore with demo data/);
     const guide = p.locator(".demo-guide");
@@ -74,8 +75,8 @@ async function run() {
       assert.equal(await guide.count(), 0);
     };
     const filterReport = async (expectedBalance, totalIndex, total) => {
-      await button("Open Reports");
-      assert.match(await guide.innerText(), /Step 6 of 10 · Reports/);
+      await button("Open Income");
+      assert.match(await guide.innerText(), /Step 6 of 10 · Income/);
       assert.match(await guide.innerText(), /find payments from Maya Chen/);
       await button("Show me where");
       await checkPointer();
@@ -86,14 +87,14 @@ async function run() {
       await tenant.selectOption({ label: "James Wilson" });
       assert.equal(await guide.count(), 0);
       await tenant.selectOption({ label: "Maya Chen" });
-      assert.match(await guide.innerText(), /Step 6 of 10 · Reports/);
+      assert.match(await guide.innerText(), /Step 6 of 10 · Income/);
       const received = await p.locator(".summary strong").first().innerText();
       assert.ok((await guide.innerText()).includes("Rent received is " + received));
       assert.match(await guide.innerText(), expectedBalance);
       await checkCharts();
       await checkCentered();
       assert.equal(await p.locator(".summary strong").nth(totalIndex).innerText(), total);
-      assert.deepEqual(await p.locator(".report-tabs button").allTextContents(), ["Overview", "Outstanding", "Today"]);
+      assert.deepEqual(await p.locator(".dashboard-tabs button").allTextContents(), ["Overview", "Income", "Outstanding"]);
       await button("Open payment history");
     };
     assert.match(await guide.innerText(), /Add a property and a tenant/);
@@ -123,13 +124,14 @@ async function run() {
     assert.match(await p.locator(".line").filter({ hasText: "Olivia Tran" }).innerText(), olivia);
     await button("Payment history");
     assert.match(await p.locator(".history-row").filter({ hasText: "Olivia Tran" }).innerText(), olivia);
-    await button("Reports");
+    await button("Dashboard");
     await button("Outstanding");
     await button("Maya Chen");
     await button("View unpaid charges for Maya Chen");
     assert.equal(await p.locator(".line").count(), 1);
     assert.match(await p.locator(".line").innerText(), /Maya Chen[\s\S]*520.00/);
-    await button("Reports");
+    await button("Dashboard");
+    await button("Income");
     await button("Filters");
     await p.getByRole("combobox", { name: "Tenant", exact: true }).selectOption("t0");
     await button("Payment history");
@@ -173,6 +175,18 @@ async function run() {
     }
     const dashboardProperty = p.locator(".dashboard-property");
     await dashboardProperty.selectOption("p0");
+    await button("Income");
+    await button("Filters");
+    assert.equal(await p.getByLabel("Property", { exact: true }).count(), 1);
+    await p.getByLabel("Tenant", { exact: true }).selectOption("t0");
+    await p.getByLabel("As of", { exact: true }).fill("2000-01-01");
+    await button("Outstanding");
+    assert.equal(await dashboardProperty.inputValue(), "p0");
+    await p.getByText("No outstanding balances.").waitFor();
+    await button("Overview");
+    assert.equal(await dashboardProperty.inputValue(), "p0");
+    assert.equal(await p.locator(".filter-bar").count(), 0);
+    assert.equal(await p.getByRole("button", { name: "Export CSV" }).count(), 0);
     assert.deepEqual((await p.locator(".metric strong").allTextContents()).slice(0,3),
       ["$520.00", "$550.00", "$180.00"]);
     assert.match(await p.locator(".occupancy").innerText(), /2 of 3/);
@@ -265,16 +279,19 @@ async function run() {
     await field("amount").fill("300");
     await button("Save");
     await p.locator(".value").filter({ hasText: "$220.00" }).first().waitFor();
-    assert.match(await guide.innerText(), /Step 6 of 10 · Reports/);
+    assert.match(await guide.innerText(), /Step 6 of 10 · Income/);
     await filterReport(/\$220.00 still unpaid/, 0, "$1,340.00");
     await checkReceipt("Maya Chen", "$300.00");
     await finishTour();
     await p.goBack();
+    await button("Overview");
+    await button("Current balances");
     await button("Filters");
-    await button("Today");
+    await filter("Tenant").selectOption("t0");
     await p.getByText("No prepaid rent, unallocated credit or deposits held.").waitFor();
-    await p.getByText("1 occupied").waitFor();
+    await p.getByText(/Room occupancy · 1 of 1/).waitFor();
     await button("Outstanding");
+    await button("Filters");
     await button("Clear filters");
     await p.locator("article li button").first().click();
     await p.getByRole("heading", { name: /Unpaid charges/ }).waitFor();
@@ -284,15 +301,14 @@ async function run() {
       await p.locator("dialog[open]").getByRole("button", { name }).click();
       assert.equal((await download).suggestedFilename(), filename);
     }
-    await button("Overview");
+    await button("Income");
     const period = p.getByRole("combobox", { name: "Period", exact: true });
     await period.selectOption({ label: "Last month" });
     assert.equal(await p.getByLabel("To", { exact: true }).count(), 0);
     await button("Filters");
-    assert.equal(await period.count(), 0);
+    assert.equal(await period.inputValue(), "Last month");
     assert.equal(await p.getByLabel("As of", { exact: true }).count(), 0);
     assert.match(await p.locator(".filter-toggle").innerText(), /From .*Through/);
-    await button("Filters");
     await period.selectOption({ label: "Custom" });
     assert.equal(await p.getByLabel("As of", { exact: true }).inputValue(), await p.getByLabel("To", { exact: true }).inputValue());
     await period.selectOption({ label: "All dates" });
@@ -444,7 +460,6 @@ async function run() {
       "Payments",
       "Bills",
       "Deposits",
-      "Reports",
       "Settings",
     ]) {
       await p.setViewportSize({ width: 375, height: 812 });
@@ -604,14 +619,16 @@ async function run() {
     await finishTour();
     await p.goBack();
     await button("Filters");
-    await button("Overview");
+    await button("Income");
     const cutoff = p.getByLabel("As of", { exact: true });
     await cutoff.fill("2000-01-01");
     assert.equal(await p.locator(".summary strong").first().innerText(), "$0.00");
-    await button("Today");
-    await p.getByText("1 occupied").waitFor();
+    await button("Overview");
+    await p.locator(".occupancy").waitFor();
+    await button("Current balances");
     await check();
     await button("Outstanding");
+    await button("Filters");
     assert.equal(await cutoff.inputValue(), "2000-01-01");
     await p.getByText("No outstanding balances.").waitFor();
     await check();
@@ -668,7 +685,7 @@ async function run() {
     await button("Record first payment");
     assert.match(await p.locator("dialog .demo-tip").innerText(), /Step 5 of 10/);
     await button("Save");
-    await button("Open Reports");
+    await button("Open Income");
     assert.match(await guide.innerText(), /find payments from Practice tenant/);
     await button("Show me where");
     await button("Filters");

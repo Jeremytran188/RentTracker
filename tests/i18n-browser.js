@@ -41,7 +41,7 @@ async function run() {
       await select.selectOption(code);
       await wait(code);
       const dict = Object.assign({}, ...Object.values(require("../app/locales/" + code + ".json")));
-      for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Payments","Bills","Deposits","Reports","Settings"].entries()) {
+      for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Payments","Bills","Deposits","Settings"].entries()) {
         await nav.nth(i).click();
         await page.getByRole("heading", { name: dict[name], exact: true, level: 1 }).waitFor();
         if (name === "Settings") assert.equal(await select.count(), 1);
@@ -55,6 +55,20 @@ async function run() {
         }
         for (const width of [360, 768, 1440]) {
           await page.setViewportSize({ width, height: 900 });
+          if (name === "Dashboard") {
+            const tabs = page.locator(".dashboard-tabs button");
+            assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income", "Outstanding"].map(key => dict[key]));
+            assert.equal(await tabs.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size), 1);
+            for (const tab of [1, 2, 0]) {
+              await tabs.nth(tab).click();
+              if (tab === 0) {
+                await page.getByRole("button", { name: dict["Current balances"] }).click();
+                await page.locator(".balance-details .filter-toggle button").first().click();
+              }
+              const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+              if (extra > 0) errors.push([name, tab, code, width, extra]);
+            }
+          }
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           if (overflow > 0) errors.push([name, code, width, overflow]);
         }

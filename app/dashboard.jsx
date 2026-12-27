@@ -1,6 +1,6 @@
 import { tr, percentText } from "./i18n.mjs";
 import { useState } from "react";
-import { ArrowUp, ArrowUpRight, CalendarDays, CircleCheck, ReceiptText, Wallet } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarDays, ChevronDown, CircleCheck, ReceiptText, Wallet } from "lucide-react";
 import { groupedMoney } from "./currency.mjs";
 import { dayGap } from "./dashboard-data.mjs";
 import { occupancy } from "./room-status.mjs";
@@ -9,9 +9,10 @@ const count = (rows, noun) => tr(noun, { count: rows.length });
 
 export default function Dashboard({
   today, property, data, scope, conversion, inventory, names, pointing, overdueFilters,
-  go, jump, panel, blank, person, date, chargeList, history, rentOut,
+  go, jump, panel, blank, person, date, chargeList, history, rentOut, currentBalances,
 }) {
   const [group, setGroup] = useState("All");
+  const [balancesOpen, setBalancesOpen] = useState(false);
   const { through, monthStart, recent, overdueRent, rentSoon, bills, collected, ending, groups } =
     data;
   const rooms = inventory.filter(row => !property || row.room.property === property);
@@ -111,6 +112,12 @@ export default function Dashboard({
             <span>{date(a.end)}<small>{days === 0 ? tr("Ends today") : tr("day left", { count: days })}</small></span>
           </div>;
         }) : blank("No agreements end in the next 30 days."))}
+        <article className="current-balances">
+          <h2><button aria-expanded={balancesOpen} onClick={() => setBalancesOpen(!balancesOpen)}>
+            {tr("Current balances")} <ChevronDown size={18} />
+          </button></h2>
+          {balancesOpen && currentBalances}
+        </article>
       </div>
     </div>
   </>;

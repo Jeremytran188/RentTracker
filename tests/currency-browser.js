@@ -83,7 +83,8 @@ async function run() {
       localStorage.setItem("renttracker-v1", JSON.stringify({ data: db, revision: 5 }));
     }, db);
     await p.reload();
-    await button("Reports");
+    await button("Dashboard");
+    await button("Income");
     assert.equal(await p.locator("main tbody tr").count(), 2);
     const selector = p.getByRole("combobox", { name: "Currency", exact: true });
     const vnd = p.getByRole("button", { name: "VND", exact: true });
@@ -116,7 +117,8 @@ async function run() {
     await field("conversionMode").selectOption("Manual rate");
     await field("rate").fill("0.00004");
     await button("Save");
-    await button("Reports");
+    await button("Dashboard");
+    await button("Income");
     await p.locator(".summary strong").first().getByText("$900.00").waitFor();
     assert.match(await reporting.inputValue(), /^USD/);
     await pick(reporting, "");
@@ -139,8 +141,9 @@ async function run() {
     assert.equal(await p.locator(".line").count(), 1);
     assert.match(await p.locator(".line").innerText(), /Studio/);
     await p.goBack();
-    await button("Today");
-    await p.getByRole("heading", { name: "Room occupancy" }).waitFor();
+    await button("Overview");
+    await button("Current balances");
+    await p.getByRole("heading", { name: "Occupancy" }).waitFor();
     await p.getByText("No prepaid rent, unallocated credit or deposits held.").waitFor();
     await p.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("renttracker-v1"));
@@ -148,9 +151,19 @@ async function run() {
       localStorage.setItem("renttracker-v1", JSON.stringify(state));
     });
     await p.reload();
+    await button("Current balances");
     await p.getByText("Prepaid rent", { exact: true }).waitFor();
     assert.deepEqual(await p.locator("main tbody td").allTextContents(), ["$1,800.00", "$0.00", "$0.00"]);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // Older sessions stored the Income charts as Reports → Overview.
+    await p.evaluate(() => {
+      const { owner } = history.state.rental;
+      history.replaceState({ rental: { owner, page: "Reports", filters: { tab: "Overview", property: "p" } } }, "");
+    });
+    await p.reload();
+    await p.locator(".dashboard-tabs button[aria-pressed=true]").filter({ hasText: "Income" }).waitFor();
+    assert.equal(await p.locator(".dashboard-property").inputValue(), "p");
+    await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
     assert.deepEqual(errors, []);
     console.log("Mixed portfolio, payment overrides, report totals, CSV, dashboard and missing rates passed.");
   } finally { await browser.close(); }
