@@ -111,11 +111,13 @@ async function run() {
     assert.equal(await guide.count(), 0);
     await button("Properties");
     await p.getByLabel("Room status").selectOption("Occupied");
-    assert.equal(await p.getByRole("button", { name: "View agreement" }).count(), 6);
+    assert.equal(await p.getByRole("button", { name: "View agreement" }).count(), 7);
+    const harbour = p.locator("article").filter({ hasText: "Harbour View" });
+    assert.match(await harbour.innerText(), /Room 101[\s\S]*Olivia Tran[\s\S]*AUD\s*800\.00/);
     await button("Agreements");
     await button("Filters");
     await p.getByLabel("Agreement status").selectOption("Active");
-    assert.equal(await p.locator("article").count(), 6);
+    assert.equal(await p.locator("article").count(), 7);
     await button("Reports");
     await button("Outstanding");
     await button("Maya Chen");

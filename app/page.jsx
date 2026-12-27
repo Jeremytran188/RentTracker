@@ -87,6 +87,20 @@ function sample(today) {
     currency: "AUD",
   });
   db.rooms.push({ id: "r8", name: "Room 101", property: "p3" });
+  db.tenants.push({ id: "t8", name: "Olivia Tran" });
+  const start = add(today, -3);
+  db.agreements.push({
+    id: "a8",
+    room: "r8",
+    tenant: "t8",
+    start,
+    end: "",
+    deposit: 160000,
+    depositType: "Security",
+    advance: false,
+    arrangements: Object.fromEntries(types.map((t) => [t, "Shared"])),
+    terms: [{ start, due: add(start, 14), amount: 80000, frequency: "Fortnightly" }],
+  });
   db.bills.push({
     id: "b",
     property: "p0",
