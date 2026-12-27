@@ -20,7 +20,7 @@ function Trend({ rows, currency, line = false }) {
     tr("{{expected}} expected, {{collected}} collected", { expected: money(r.expected), collected: money(r.collected) });
   return (
     <article>
-      <h2>{line ? tr("Monthly rent received") : tr("Rent expected vs. collected")}</h2>
+      <h2>{line ? tr("Monthly rent received") : tr("Rent expected vs. collected")} · {currency}</h2>
       <p>{line ? tr("Direct rent payments by receipt date.") :
         tr("By due month, including advance payments and applied deposits.")}</p>
       {!max ? <p className={styles.empty}>{tr(line ? "No rent received in these months." : "No rent due in these months.")}</p> : <>
@@ -61,7 +61,7 @@ function Trend({ rows, currency, line = false }) {
 
 function Ranking({ currency, originals, title, hint, rows, empty, onSelect, selectedId }) {
   return <article>
-    <h2>{title}</h2>
+    <h2>{title} · {currency}</h2>
     <p>{hint}</p>
     {!rows.length && <p className={styles.empty}>{empty}</p>}
     <ul>

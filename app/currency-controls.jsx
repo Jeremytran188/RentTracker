@@ -37,13 +37,13 @@ export function useCurrencyPreferences(user, cloud, demo) {
 
 const normalize = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
-export function CurrencyPicker({ label, name, value, onSelect, disabled, original, exclude, units }) {
+export function CurrencyPicker({ label, name, value, onSelect, disabled, original, exclude }) {
   const id = useId();
   const [query, setQuery] = useState(null);
   const [active, setActive] = useState(0);
   const open = query !== null;
-  const options = choices().filter(([code]) => code !== exclude && (!units || units.includes(code)));
-  if (original) options.unshift(["", tr("Original currencies")]);
+  const options = choices().filter(([code]) => code !== exclude);
+  if (original) options.unshift(["", tr("Original currencies (no conversion)")]);
   const selected = options.find(([code]) => code === value)?.[1] || value;
   const term = normalize(query || "").trim();
   const matches = options.filter(([, title]) => normalize(title).includes(term));
@@ -99,7 +99,7 @@ export function CurrencyPicker({ label, name, value, onSelect, disabled, origina
 export function CurrencySelector({ preferences, property = false }) {
   const key = property ? "defaultCurrency" : "reportingCurrency";
   return <>
-    <CurrencyPicker label={property ? tr("Default property currency") : tr("Reporting currency")}
+    <CurrencyPicker label={property ? tr("Default property currency") : tr("Display amounts in")}
       disabled={preferences.saving} value={preferences[key]} original={!property}
       onSelect={code => preferences.change({ [key]: code })} />
     {preferences.failed && <small role="alert">{tr("Could not save currency preferences.")}</small>}
@@ -159,7 +159,7 @@ export function ConversionDetails({ conversion, target }) {
   const number = new Intl.NumberFormat(locale(), { maximumSignificantDigits: 10 });
   return <div className="fx-info">
     <details>
-      <summary>{tr("Estimated in {{currency}}", { currency: target })} · {tr("Exchange rates")}</summary>
+      <summary>{tr("Estimated in {{currency}}", { currency: target })} · {tr("View exchange rates")}</summary>
       <p>{tr("Receipts use the payment date. Scheduled rent uses the due date. Balances and projections use the report cutoff.")}</p>
       <div className="fx-history">
         {observations.map((r, i) => <div key={i}>

@@ -18,7 +18,7 @@ async function run() {
     const button = name => p.getByRole("button", { name, exact: true }).click();
     const field = name => p.locator('dialog [name="' + name + '"]');
     const value = async name => field(name).inputValue();
-    const reporting = p.getByRole("combobox", { name: "Reporting currency" });
+    const reporting = p.getByRole("combobox", { name: "Display amounts in" });
     async function pick(input, query) {
       await input.click();
       await input.fill(query || "original");
@@ -63,12 +63,12 @@ async function run() {
     await pick(reporting, "USD");
     await p.locator(".metric strong").getByText("$398.25").waitFor();
     await pick(reporting, "");
-    assert.equal(await reporting.inputValue(), "Original currencies");
+    assert.equal(await reporting.inputValue(), "Original currencies (no conversion)");
     await reporting.click();
     await reporting.fill("unmatched");
     await p.getByText("No matching currencies").waitFor();
     await reporting.press("Escape");
-    assert.equal(await reporting.inputValue(), "Original currencies");
+    assert.equal(await reporting.inputValue(), "Original currencies (no conversion)");
     assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
     await pick(reporting, "USD");
     await p.locator(".metric strong").getByText("$398.25").waitFor();
@@ -85,10 +85,20 @@ async function run() {
     await p.reload();
     await button("Reports");
     assert.equal(await p.locator(".summary").count(), 2);
-    await pick(p.getByRole("combobox", { name: "Chart currency" }), "vnd");
+    const tabs = p.getByRole("group", { name: "Chart currency" });
+    const vnd = tabs.getByRole("button", { name: "VND" });
+    await vnd.click();
+    await p.getByRole("heading", { name: "Monthly rent received · VND" }).waitFor();
+    assert.equal(await p.locator(".summary").count(), 2);
     await pick(reporting, "USD");
     await p.getByText("$898.25", { exact: true }).first().waitFor();
     assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["$898.25", "$600.00", "$0.00", "$1,500.00", "$900.00"]);
+    assert.equal(await tabs.count(), 0);
+    await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
+    await pick(reporting, "");
+    assert.equal(await vnd.getAttribute("aria-pressed"), "true");
+    await pick(reporting, "USD");
+    await p.locator(".summary strong").first().getByText("$898.25").waitFor();
     await button("Export CSV");
     const download = p.waitForEvent("download");
     await button(/^Transactions \(/);
@@ -116,6 +126,7 @@ async function run() {
     await reporting.fill("yen");
     await p.getByRole("option", { name: /JPY/ }).click();
     await p.locator(".fx-warning").waitFor();
+    await vnd.waitFor();
     assert.equal(await p.locator(".summary").count(), 2);
     await p.setViewportSize({ width: 375, height: 800 });
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

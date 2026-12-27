@@ -1301,6 +1301,14 @@ html:not(:lang(en)) .demo-controls.compact > span { white-space: normal; }
 html:not(:lang(en)) .overview-tabs, html:not(:lang(en)) .switcher { flex-wrap: wrap; }
 html:not(:lang(en)) .metric strong { font-size: clamp(15px, 1.55vw, 24px); }
 
+.chart-units {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 20px;
+}
+.chart-units .switcher { flex-wrap: wrap; margin: 0; }
 .fx-options {
   display: flex;
   flex-wrap: wrap;
@@ -1309,7 +1317,7 @@ html:not(:lang(en)) .metric strong { font-size: clamp(15px, 1.55vw, 24px); }
   padding-inline: 2px;
 }
 article .fx-options { padding: 6px 20px; }
-.fx-options .currency-picker { min-width: 0; flex: 0 1 280px; }
+.fx-options .currency-picker { min-width: 0; flex: 0 1 340px; }
 article:has(.fx-options) { overflow: visible; }
 .currency-picker { position: relative; margin: 12px 0; }
 .currency-picker label { margin: 0 0 6px; }

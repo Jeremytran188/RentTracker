@@ -1,5 +1,5 @@
 import { calendarDate as date, tr, locale, chargeName, roomName, transactionName } from "./i18n.mjs";
-import { CurrencyPicker, CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
+import { CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
 import { reportLines, conversionHeaders, conversionCells } from "./exchange.mjs";
 import { codes, decimal, scale, withCurrencies, groupedMoney } from "./currency.mjs";
 import { LanguageSelector } from "./language";
@@ -1367,8 +1367,11 @@ function Portfolio({
             {!filters.property && !filters.room && !filters.agreement &&
               <div className="fx-options">
                 <CurrencySelector preferences={preferences} />
-                {units.length > 1 && tab !== "Today" && <CurrencyPicker label={tr("Chart currency")}
-                  value={chartCurrency} units={units} onSelect={setChartCode} />}
+                {!conversion.loading && <small className="hint" role="status">
+                  {converted
+                    ? tr("Amounts are shown in {{currency}}. Original payments are unchanged.", { currency: target })
+                    : tr("Amounts are grouped by original currency.")}
+                </small>}
               </div>}
             <ConversionDetails conversion={conversion} target={target} />
             <div className="switcher report-tabs" role="group" aria-label={tr("Report view")}>
@@ -1399,6 +1402,14 @@ function Portfolio({
               })}
               {units.length > 1 && jump("Payments", { ...throughReport, view: "history", collected: true }, "Payment history")}
             </>}
+            {financialPeriod && units.length > 1 && !conversion.loading &&
+              <div className="chart-units">
+                <strong>{tr("Chart currency")}</strong>
+                <div className="switcher" role="group" aria-label={tr("Chart currency")}>
+                  {units.map(code => <button key={code} aria-pressed={code === chartCurrency}
+                    onClick={() => setChartCode(code)}>{code}</button>)}
+                </div>
+              </div>}
             <ReportCharts key={JSON.stringify(filters) + chartCurrency} currency={chartCurrency}
                 viewUnpaid={tenant => go("Payments", { ...throughReport, tenant, category: "Outstanding" })}
                 {...{ filters, today, index, inventory, selected, tab, asOf, names, date }}
