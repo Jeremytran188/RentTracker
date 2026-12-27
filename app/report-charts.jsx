@@ -1,5 +1,5 @@
 import { tr, locale, chargeName, percentText } from "./i18n.mjs";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { scale, groupedMoney } from "./currency.mjs";
 import { money as formatAmount } from "./ledger.mjs";
 import { reportData } from "./report-data.mjs";
@@ -74,10 +74,73 @@ function Ranking({ currency, originals, title, hint, rows, empty, onSelect, sele
   </article>;
 }
 
-export default function ReportCharts(props) {
+function ReportSummary({ tab, totals, currency, onSelect, history }) {
+  const comparison = useRef(null);
+  useLayoutEffect(() => {
+    const box = comparison.current;
+    if (!box || box.scrollHeight <= box.clientHeight) return;
+    const selected = box.querySelector('tr[data-selected="true"]');
+    if (!selected) return;
+    const bounds = box.getBoundingClientRect();
+    const row = selected.getBoundingClientRect();
+    const top = bounds.top + box.querySelector("thead").offsetHeight;
+    if (row.top < top) box.scrollTop += row.top - top;
+    else if (row.bottom > bounds.bottom) box.scrollTop += row.bottom - bounds.bottom;
+  }, [currency, totals.length]);
+  const columns = tab === "Today" ? [
+    ["credit", tr("Current advance credit")], ["held", tr("Deposit held")],
+  ] : tab === "Outstanding" ? [
+    ["rent", tr("Unpaid rent")], ["bills", tr("Unpaid bills")],
+  ] : [
+    ["received", tr("Rent received")], ["rent", tr("Rent due & overdue")],
+    ["bills", tr("Bills due & unpaid")], ["expected", tr("Expected rent")],
+    ["covered", tr("Rent covered")],
+  ];
+  if (!totals.length && tab !== "Today") return null;
+  if (totals.length === 1 && tab === "Overview") return (
+    <div className="summary rent-summary">
+      {columns.map(([key, label]) => <span key={key}>{label}
+        <strong>{formatAmount(totals[0][key], currency)}</strong>
+        {key === "received" && history}
+      </span>)}
+    </div>
+  );
+  const multiple = totals.length > 1;
+  return <div className={styles.summary}>
+    <div className={styles.toolbar}>
+      {multiple && <label>{tr("Currency")}
+        <select value={currency} onChange={event => onSelect(event.target.value)}>
+          {totals.map(row => <option key={row.currency}>{row.currency}</option>)}
+        </select>
+      </label>}
+      {history}
+    </div>
+    <div className={styles.comparison} ref={comparison}>
+      <table>
+        <thead><tr><th scope="col">{tr("Currency")}</th>
+          {columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
+        </tr></thead>
+        <tbody>
+          {totals.map(row => <tr key={row.currency} data-selected={row.currency === currency}>
+            <th scope="row">{multiple ? <button aria-pressed={row.currency === currency}
+              onClick={() => onSelect(row.currency)}>{row.currency}</button> : row.currency}</th>
+            {columns.map(([key, label]) => <td key={key} data-label={label}>
+              <strong>{formatAmount(row[key], row.currency)}</strong>
+            </td>)}
+          </tr>)}
+          {!totals.length && <tr data-selected="true"><th scope="row">—</th>
+            {columns.map(([key, label]) => <td key={key} data-label={label}>0</td>)}
+          </tr>}
+        </tbody>
+      </table>
+    </div>
+  </div>;
+}
+
+function FinancialCharts(props) {
   const [offset, setOffset] = useState(0);
   const { rows, earlier, tenants, properties } = reportData(props, offset);
-  const { inventory, selected, filters, tab, balances, index, names, date, asOf, credit, held, currency } = props;
+  const { tab, balances, index, names, date, asOf, currency } = props;
   const originals = new Map();
   for (const e of props.receipts) {
     if (!e.original || e.original.currency === currency || e.voided || e.kind !== "Rent") continue;
@@ -120,6 +183,14 @@ export default function ReportCharts(props) {
     <Ranking currency={currency} originals={originals} title={tr("Rent received by property")} hint={tr("Direct rent receipts for the full selected period.")}
       rows={properties} empty={tr("No rent received.")} />
   </section>;
+}
+
+export default function ReportCharts(props) {
+  const { inventory, selected, filters, tab, currency } = props;
+  if (tab !== "Today") return <>
+    <ReportSummary {...props} />
+    <FinancialCharts key={currency} {...props} />
+  </>;
   const rooms = inventory.filter(({ room: r }) =>
     (!filters.property || r.property === filters.property) &&
     (!filters.room || r.id === filters.room) &&
@@ -128,11 +199,8 @@ export default function ReportCharts(props) {
   return <section className={styles.charts}>
     <div className={styles.breakdown}>
       <article>
-        <h2>{tr("Current advance credit")}</h2>
+        <ReportSummary {...props} />
         <p>{tr("Unallocated rent across matching agreements.")}</p>
-        <strong className={styles.credit}>{credit}</strong>
-        <h3>{tr("Deposit held")}</h3>
-        <strong className={styles.credit}>{held}</strong>
       </article>
       <article>
         <h2>{tr("Room occupancy")}</h2>

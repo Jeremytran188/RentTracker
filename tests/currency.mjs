@@ -163,3 +163,16 @@ test("on-demand history backfills only positive completed observations and reuse
   assert.deepEqual(inserted, [{ date: paid, quote: "VND", rate: 25000 }]);
   assert.deepEqual(await result.json(), { rows: winning, persistent: true });
 });
+
+test("Today only requires rates for nonzero credit and deposits", () => {
+  const current = [
+    { currency: "AUD", credit: 0, held: 0 },
+    { currency: "USD", credit: 100, held: 0 },
+    { currency: "VND", credit: 0, held: 25000 },
+  ];
+  const lines = reportLines({ current, asOf: today });
+  assert.deepEqual(rateQueries(lines, "USD").map(q => new URLSearchParams(q).get("quotes")), ["VND"]);
+  assert.equal(convertReport(lines, "USD", new Map()).data, null);
+  const result = convertReport(lines, "USD", new Map([[today + "VND", 25000]]));
+  assert.deepEqual(result.data.current.map(row => [row.credit, row.held]), [[100, 0], [0, 100]]);
+});

@@ -2,6 +2,37 @@ import { conversionHeaders, conversionCells } from "./exchange.mjs";
 import { decimal } from "./currency.mjs";
 import { tr, locale, chargeName, roomName } from "./i18n.mjs";
 import { add, advance, ledger } from "./ledger.mjs";
+import { collectedRent } from "./dashboard-data.mjs";
+
+export function reportTotals(tab, units, { charges, receipts, balances, current }) {
+  const totals = new Map(units.map(currency => [currency, {
+    currency, received: 0, rent: 0, bills: 0, expected: 0, covered: 0, credit: 0, held: 0,
+  }]));
+  if (tab === "Today") {
+    for (const row of current) {
+      const total = totals.get(row.currency);
+      total.credit += row.credit;
+      total.held += row.held;
+    }
+  } else {
+    for (const row of balances) {
+      totals.get(row.currency)[row.type === "Rent" ? "rent" : "bills"] += row.left;
+    }
+    if (tab === "Overview") {
+      for (const row of receipts) {
+        if (collectedRent(row)) totals.get(row.currency).received += row.amount;
+      }
+      for (const row of charges) {
+        const total = totals.get(row.currency);
+        total.expected += row.amount;
+        total.covered += row.amount - row.left;
+      }
+    }
+  }
+  const rows = [...totals.values()];
+  if (tab === "Overview" || rows.length === 1) return rows;
+  return rows.filter(row => row.credit || row.held || row.rent || row.bills);
+}
 
 export function periods(today) {
   const month = today.slice(0, 7) + "-01";

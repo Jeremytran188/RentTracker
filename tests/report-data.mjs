@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balanceRows, cutoff, outstanding, periods, reportData, snapshot } from "../app/report-data.mjs";
+import { balanceRows, cutoff, outstanding, periods, reportData, reportTotals, snapshot } from "../app/report-data.mjs";
 
 const data = {
   today: "2026-03-20", filters: {},
@@ -69,4 +69,18 @@ test("historical balances count advances, exclude later payments and future bill
     ["Maple", "101", "Ada", "2026-02-01", "Rent", "80.00", "60.00", "20.00", asOf, "USD"],
   ]);
   assert.equal(outstanding(snapshot(db, data.today, "2026-03-02").charges, "2026-03-02").length, 0);
+});
+
+test("report tabs group amounts separately and skip inactive balances", () => {
+  const units = ["AUD", "CAD", "USD", "VND"];
+  const inputs = {
+    receipts: [{ currency: "CAD", kind: "Rent", amount: 700 }, { currency: "USD", kind: "Rent", amount: 300, voided: true }],
+    charges: [{ currency: "CAD", amount: 800, left: 100 }],
+    balances: [{ currency: "CAD", type: "Rent", left: 100 }, { currency: "VND", type: "Bill", left: 30000 }],
+    current: [{ currency: "USD", credit: 0, held: 300 }, { currency: "USD", credit: 700, held: 100 }],
+  };
+  const rows = tab => reportTotals(tab, units, inputs);
+  assert.deepEqual(rows("Overview").map(r => [r.received, r.covered]), [[0, 0], [700, 700], [0, 0], [0, 0]]);
+  assert.deepEqual(rows("Outstanding").map(r => [r.currency, r.rent, r.bills]), [["CAD", 100, 0], ["VND", 0, 30000]]);
+  assert.deepEqual(rows("Today").map(r => [r.currency, r.credit, r.held]), [["USD", 700, 400]]);
 });

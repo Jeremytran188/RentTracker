@@ -1,4 +1,5 @@
 .charts {
+  container-name: report;
   --blue: #86aedc;
   container-type: inline-size;
   margin: 18px 0;
@@ -103,4 +104,55 @@
 }
 .charts .details { margin-top: 16px; overflow-wrap: anywhere; }
 .details small { display: block; }
-.credit { display: block; margin-top: 24px; font-size: 28px; }
+.summary { container-name: report; container-type: inline-size; font-variant-numeric: tabular-nums; }
+.toolbar, .toolbar label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toolbar { justify-content: space-between; }
+.toolbar label { margin: 0 0 10px; color: var(--muted); }
+.toolbar select { width: auto; margin: 0; font-weight: 600; }
+.comparison {
+  max-height: 296px;
+  overflow: auto;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.comparison table { width: 100%; table-layout: fixed; text-align: right; }
+.comparison th, .comparison td { padding: 10px 12px; overflow-wrap: anywhere; }
+.comparison th:first-child { width: 96px; text-align: left; }
+.comparison thead th {
+  position: sticky;
+  top: 0;
+  background: #f0f5f4;
+  font-size: 13px;
+  color: var(--muted);
+}
+.comparison tbody tr { border-top: 1px solid var(--border); }
+.comparison tbody th:has(button) { padding-block: 0; }
+.comparison button { text-decoration: underline; text-underline-offset: 3px; }
+.comparison tr[data-selected=true] { background: #e7f6f1; color: var(--green); }
+.breakdown .summary { container-name: none; }
+.breakdown { align-items: start; }
+.breakdown .comparison { max-height: 230px; }
+.breakdown .summary + p { margin-top: 12px; }
+@container (max-width: 820px) {
+  .comparison:has(th:nth-child(6)) table { table-layout: auto; }
+}
+@container report (max-width: 680px) {
+  .comparison, .breakdown .comparison { max-height: none; }
+  .comparison table, .comparison tbody, .comparison tr { display: block; }
+  .comparison tbody th:has(button) { display: none; }
+  .comparison tr[data-selected=false] { display: none; }
+  .comparison thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .comparison tr[data-selected=true] { background: white; color: var(--ink); border: none; }
+  .comparison tbody th:first-child:not(:has(button)) { display: block; width: 100%; background: #e7f6f1; color: var(--green); }
+  .comparison td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+  }
+  .comparison td::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
+  .comparison strong { margin-left: auto; }
+}

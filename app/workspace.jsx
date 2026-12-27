@@ -27,14 +27,14 @@ import {
 } from "lucide-react";
 import { Agreements, Payments, Bills, Deposits } from "./rental-views";
 import { agreementStatus, matchesWindow, withoutProperty } from "./rental-workflows.mjs";
-import { empty, add, ledger, money, sum, types } from "./ledger.mjs";
+import { empty, add, ledger, money, types } from "./ledger.mjs";
 import Dashboard from "./dashboard";
 import { collectedRent, dashboardData, dayGap } from "./dashboard-data.mjs";
 import Editor from "./editor";
 import Tenants from "./tenants";
 import Properties from "./properties";
 import { occupancy, roomStatuses } from "./room-status.mjs";
-import { balanceRows, cutoff, outstanding, periods, snapshot } from "./report-data.mjs";
+import { balanceRows, cutoff, outstanding, periods, reportTotals, snapshot } from "./report-data.mjs";
 import ReportCharts from "./report-charts";
 const nav = {
   Dashboard: LayoutDashboard,
@@ -95,8 +95,8 @@ function download(rows, filename = "transactions.csv") {
   a.click();
   URL.revokeObjectURL(a.href);
 }
-function matchesLocation(a, { property, room }, index) {
-  return (!property || index[a.room].property === property) &&
+function matchesLocation(a, { property, room, currency }, index) {
+  return (!currency || a.currency === currency) && (!property || index[a.room].property === property) &&
     (!room || a.room === room);
 }
 
@@ -148,6 +148,7 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
     Agreement: matchingAgreements.filter((a) => !tenant || tenant === a.tenant),
   };
   const description = [
+    filters.currency,
     names[filters.agreement] ||
       [names[tenant], names[room || property]].filter(Boolean).join(" · "),
     showDates && from && tr("From") + " " + date(from),
@@ -167,6 +168,7 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
     }
     if (page === "Payments" && ["from", "to"].includes(key)) delete next.window;
     if (key === "property") delete next.room;
+    if (key === "property" || key === "room") delete next.currency;
     if ((key === "property" || key === "room") && tenant &&
         (next.property || next.room) &&
         !agreements.some((a) => a.tenant === tenant && matchesLocation(a, next, index))) {
@@ -604,12 +606,17 @@ function Portfolio({
   const dashboardValues = dashboard && converted &&
     new Map([...converted.balances, ...converted.receipts].map(r => [r.original, r]));
   const units = converted ? [target] : codes(scope);
-  const chartCurrency = units.includes(chartCode) ? chartCode : units[0] || defaultCurrency;
-  const chartRows = rows => rows.filter(r => r.currency === chartCurrency);
   const reportReceipts = converted?.receipts || transactions;
   const reportBalances = converted?.balances || balances;
   const reportCurrent = converted?.current || current;
   const reportCharges = converted?.charges || scheduled;
+  const totals = reporting ? reportTotals(tab, units, {
+    charges: reportCharges, receipts: reportReceipts, balances: reportBalances, current: reportCurrent,
+  }) : [];
+  const chartCurrency = totals.find(row => row.currency === chartCode)?.currency ||
+    totals[0]?.currency || units[0] || defaultCurrency;
+  const chartRows = rows => rows.filter(r => r.currency === chartCurrency);
+  const paymentScope = converted || units.length < 2 ? throughReport : { ...throughReport, currency: chartCurrency };
   const totalsScope = converted ? [{ currency: target }] : scope;
   const exportButton = (rows) =>
     rows.length > 0 && (
@@ -1382,39 +1389,14 @@ function Portfolio({
             </div>
             {tab === "Today" ? <p className="hint">
               {date(today)} {tr("· Only property, room, tenant and agreement filters apply.")}
-            </p> : <>
-              <p className="hint">
-                {tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}
-              </p>
-              {units.map(unit => {
-                const receipts = reportReceipts.filter(e => e.currency === unit && collectedRent(e));
-                const expected = reportCharges.filter(c => c.currency === unit);
-                const due = reportBalances.filter(c => c.currency === unit);
-                return <div className="summary rent-summary" key={unit}>
-                  <span>{tr("Rent received")} <strong>{money(sum(receipts), unit)}</strong>
-                    {units.length === 1 && jump("Payments", { ...throughReport, view: "history", collected: true }, "Payment history")}
-                  </span>
-                  <span>{tr("Rent due & overdue")} <strong>{money(sum(due.filter(c => c.type === "Rent"), "left"), unit)}</strong></span>
-                  <span>{tr("Bills due & unpaid")} <strong>{money(sum(due.filter(c => c.type === "Bill"), "left"), unit)}</strong></span>
-                  <span>{tr("Expected rent")} <strong>{money(sum(expected), unit)}</strong></span>
-                  <span>{tr("Rent covered")} <strong>{money(sum(expected) - sum(expected, "left"), unit)}</strong></span>
-                </div>;
-              })}
-              {units.length > 1 && jump("Payments", { ...throughReport, view: "history", collected: true }, "Payment history")}
-            </>}
-            {financialPeriod && units.length > 1 && !conversion.loading &&
-              <div className="chart-units">
-                <strong>{tr("Chart currency")}</strong>
-                <div className="switcher" role="group" aria-label={tr("Chart currency")}>
-                  {units.map(code => <button key={code} aria-pressed={code === chartCurrency}
-                    onClick={() => setChartCode(code)}>{code}</button>)}
-                </div>
-              </div>}
-            <ReportCharts key={JSON.stringify(filters) + chartCurrency} currency={chartCurrency}
-                viewUnpaid={tenant => go("Payments", { ...throughReport, tenant, category: "Outstanding" })}
+            </p> : tab === "Overview" ? <p className="hint">
+              {tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}
+            </p> : <p className="hint">{tr("Unpaid through")} {date(asOf)}</p>}
+            <ReportCharts key={JSON.stringify(filters)} currency={chartCurrency}
+                viewUnpaid={tenant => go("Payments", { ...paymentScope, tenant, category: "Outstanding" })}
                 {...{ filters, today, index, inventory, selected, tab, asOf, names, date }}
-                credit={groupedMoney(reportCurrent, "credit", totalsScope)}
-                held={groupedMoney(reportCurrent, "held", totalsScope)}
+                totals={totals} onSelect={setChartCode}
+                history={tab === "Overview" && jump("Payments", { ...paymentScope, view: "history", collected: true }, "Payment history")}
                 balances={chartRows(reportBalances)}
                 charges={chartRows(reportCharges)} receipts={chartRows(reportReceipts)} />
             {tab !== "Today" && jump("Payments", reportScope, "View all matching charges")}
