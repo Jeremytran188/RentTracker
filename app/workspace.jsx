@@ -1309,7 +1309,7 @@ function Portfolio({
         )}
         {dashboard && !needsSetup && (
           <>
-          {!filters.property && (codes(scope).length > 1 || target) &&
+          {!filters.property &&
             <div className="fx-options"><CurrencySelector preferences={preferences} /></div>}
           <ConversionDetails conversion={conversion} target={target} />
           <Dashboard data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}

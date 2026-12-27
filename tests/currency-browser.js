@@ -48,6 +48,16 @@ async function run() {
     const db = await state();
     assert.equal(db.entries[0].amount, 10000000);
     assert.equal(db.entries[0].fx.actual, 39825);
+    // Original amounts must leave a way back to conversion even with one currency.
+    await button("Dashboard");
+    await reporting.selectOption("USD");
+    await p.locator(".metric strong").getByText("$398.25").waitFor();
+    await reporting.selectOption("");
+    assert.equal(await reporting.inputValue(), "");
+    assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
+    await reporting.selectOption("USD");
+    await p.locator(".metric strong").getByText("$398.25").waitFor();
+    await reporting.selectOption("");
     // Include a legacy USD agreement for the same tenant.
     await p.evaluate(db => {
       const a = db.agreements[0];
