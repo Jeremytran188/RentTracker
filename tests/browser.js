@@ -118,6 +118,11 @@ async function run() {
     await button("Filters");
     await p.getByLabel("Agreement status").selectOption("Active");
     assert.equal(await p.locator("article").count(), 7);
+    await button("Payments");
+    const olivia = /Olivia Tran[\s\S]*AUD\s*800\.00/;
+    assert.match(await p.locator(".line").filter({ hasText: "Olivia Tran" }).innerText(), olivia);
+    await button("Payment history");
+    assert.match(await p.locator(".history-row").filter({ hasText: "Olivia Tran" }).innerText(), olivia);
     await button("Reports");
     await button("Outstanding");
     await button("Maya Chen");
@@ -133,12 +138,12 @@ async function run() {
     await button("Dashboard");
     await p.locator(".metric").first().click();
     await button(/^Due today/);
-    assert.equal(await p.locator("article h2").innerText(), "$480.00 outstanding");
+    assert.equal(await p.locator("article h2").innerText(), "AUD\u00a00.00 · $480.00 outstanding");
     await button(/^Overdue/);
     await p.locator(".line .icon").first().click();
     await button("Save");
     await button("Payment history");
-    assert.equal(await p.locator(".history-row").count(), 7);
+    assert.equal(await p.locator(".history-row").count(), 8);
     assert.match(await p.locator(".history-row").first().innerText(), /Maya Chen[\s\S]*520.00/);
     await button("View receipt");
     assert.equal(await p.locator(".history-row").count(), 1);
@@ -161,8 +166,8 @@ async function run() {
     await button(/^Explore with demo data/);
     await button("End tour");
     assert.equal(await p.locator(".metric").count(), 4);
-    assert.match(await p.locator(".overview-caption").innerText(), /Showing 6 of 8/);
-    for (const [label, count] of [["Overdue", 2], ["Due today", 1], ["Upcoming", 5], ["All", 6]]) {
+    assert.match(await p.locator(".overview-caption").innerText(), /Showing 6 of 9/);
+    for (const [label, count] of [["Overdue", 2], ["Due today", 1], ["Upcoming", 6], ["All", 6]]) {
       await p.locator(".overview-tabs button").filter({ hasText: label }).click();
       assert.equal(await p.locator(".list .line").count(), count);
     }
@@ -208,7 +213,7 @@ async function run() {
     assert.equal(await p.locator(".line").count(), 2);
     assert.equal(
       await p.locator("article h2").innerText(),
-      "$1,170.00 outstanding",
+      "AUD\u00a00.00 · $1,170.00 outstanding",
     );
     const paymentWindow = p.locator(".filter-toggle span").filter({ hasText: /Unpaid through/ });
     assert.equal(await paymentWindow.count(), 0);
@@ -297,7 +302,7 @@ async function run() {
       .filter({ hasText: "Recent payments" })
       .getByText("View all")
       .click();
-    assert.equal(await p.locator(".history-row").count(), 7);
+    assert.equal(await p.locator(".history-row").count(), 8);
     const csv = p.waitForEvent("download");
     await button("Export CSV");
     assert.equal((await csv).suggestedFilename(), "transactions.csv");

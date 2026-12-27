@@ -88,18 +88,29 @@ function sample(today) {
   });
   db.rooms.push({ id: "r8", name: "Room 101", property: "p3" });
   db.tenants.push({ id: "t8", name: "Olivia Tran" });
-  const start = add(today, -3);
+  const start = add(today, -24);
+  const firstDue = add(start, 14);
+  const rent = 80000;
   db.agreements.push({
     id: "a8",
     room: "r8",
     tenant: "t8",
     start,
     end: "",
-    deposit: 160000,
+    deposit: rent * 2,
     depositType: "Security",
     advance: false,
     arrangements: Object.fromEntries(types.map((t) => [t, "Shared"])),
-    terms: [{ start, due: add(start, 14), amount: 80000, frequency: "Fortnightly" }],
+    terms: [{ start, due: firstDue, amount: rent, frequency: "Fortnightly" }],
+  });
+  db.entries.push({
+    id: "e8",
+    agreement: "a8",
+    kind: "Rent",
+    amount: rent,
+    date: firstDue,
+    method: "Bank transfer",
+    created: 8,
   });
   db.bills.push({
     id: "b",
