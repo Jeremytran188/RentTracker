@@ -1309,8 +1309,31 @@ html:not(:lang(en)) .metric strong { font-size: clamp(15px, 1.55vw, 24px); }
   padding-inline: 2px;
 }
 article .fx-options { padding: 6px 20px; }
-.fx-options label { min-width: 0; flex: 0 1 280px; }
-.fx-options select { margin-top: 6px; }
+.fx-options .currency-picker { min-width: 0; flex: 0 1 280px; }
+article:has(.fx-options) { overflow: visible; }
+.currency-picker { position: relative; margin: 12px 0; }
+.currency-picker label { margin: 0 0 6px; }
+.currency-input { position: relative; }
+.currency-input input { margin: 0; padding-right: 32px; text-overflow: ellipsis; }
+.currency-input svg { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.currency-list {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 12;
+  max-height: min(260px, 36dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 6px 20px #17362720;
+  font-size: 14px;
+}
+dialog .currency-list { position: static; margin-top: 4px; }
+.currency-list > div { padding: 11px 10px; border-radius: 6px; cursor: pointer; }
+.currency-list [aria-selected=true] { color: var(--green); font-weight: 700; }
+.currency-list [data-active=true], .currency-list [role=option]:hover { background: #edf7f4; }
 .fx-warning, .fx-info {
   background: #edf7f4;
   color: var(--green);
@@ -1344,5 +1367,5 @@ article .fx-options { padding: 6px 20px; }
 .rent-summary strong { color: var(--ink); margin-top: 4px; }
 @media (max-width: 600px) {
   .rent-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fx-options label { flex-grow: 1; }
+  .fx-options .currency-picker { flex-grow: 1; }
 }

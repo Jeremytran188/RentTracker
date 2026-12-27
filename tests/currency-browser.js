@@ -18,13 +18,23 @@ async function run() {
     const button = name => p.getByRole("button", { name, exact: true }).click();
     const field = name => p.locator('dialog [name="' + name + '"]');
     const value = async name => field(name).inputValue();
-    const reporting = p.getByLabel("Reporting currency");
+    const reporting = p.getByRole("combobox", { name: "Reporting currency" });
+    async function pick(input, query) {
+      await input.click();
+      await input.fill(query || "original");
+      await input.press("Enter");
+    }
     const state = () => p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data);
     await button(/^Set up my first rental/);
     await button("Add property");
     await field("name").fill("Saigon");
     await field("address").fill("Example Street");
     await field("country").selectOption("VN");
+    assert.equal(await value("currency"), "VND");
+    const currency = p.getByRole("combobox", { name: "Currency", exact: true });
+    await pick(currency, "yen");
+    assert.equal(await value("currency"), "JPY");
+    await pick(currency, "dong");
     assert.equal(await value("currency"), "VND");
     await field("layout").selectOption("whole");
     await button("Save");
@@ -50,14 +60,19 @@ async function run() {
     assert.equal(db.entries[0].fx.actual, 39825);
     // Original amounts must leave a way back to conversion even with one currency.
     await button("Dashboard");
-    await reporting.selectOption("USD");
+    await pick(reporting, "USD");
     await p.locator(".metric strong").getByText("$398.25").waitFor();
-    await reporting.selectOption("");
-    assert.equal(await reporting.inputValue(), "");
+    await pick(reporting, "");
+    assert.equal(await reporting.inputValue(), "Original currencies");
+    await reporting.click();
+    await reporting.fill("unmatched");
+    await p.getByText("No matching currencies").waitFor();
+    await reporting.press("Escape");
+    assert.equal(await reporting.inputValue(), "Original currencies");
     assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
-    await reporting.selectOption("USD");
+    await pick(reporting, "USD");
     await p.locator(".metric strong").getByText("$398.25").waitFor();
-    await reporting.selectOption("");
+    await pick(reporting, "");
     // Include a legacy USD agreement for the same tenant.
     await p.evaluate(db => {
       const a = db.agreements[0];
@@ -70,8 +85,8 @@ async function run() {
     await p.reload();
     await button("Reports");
     assert.equal(await p.locator(".summary").count(), 2);
-    await p.getByLabel("Chart currency").selectOption("VND");
-    await reporting.selectOption("USD");
+    await pick(p.getByRole("combobox", { name: "Chart currency" }), "vnd");
+    await pick(reporting, "USD");
     await p.getByText("$898.25", { exact: true }).first().waitFor();
     assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["$898.25", "$600.00", "$0.00", "$1,500.00", "$900.00"]);
     await button("Export CSV");
@@ -93,10 +108,13 @@ async function run() {
     await button("Save");
     await button("Reports");
     await p.locator(".summary strong").first().getByText("$900.00").waitFor();
-    assert.equal(await reporting.inputValue(), "USD");
-    await reporting.selectOption("");
+    assert.match(await reporting.inputValue(), /^USD/);
+    await pick(reporting, "");
     missing = true;
-    await reporting.selectOption("JPY");
+    await p.setViewportSize({ width: 375, height: 800 });
+    await reporting.click();
+    await reporting.fill("yen");
+    await p.getByRole("option", { name: /JPY/ }).click();
     await p.locator(".fx-warning").waitFor();
     assert.equal(await p.locator(".summary").count(), 2);
     await p.setViewportSize({ width: 375, height: 800 });

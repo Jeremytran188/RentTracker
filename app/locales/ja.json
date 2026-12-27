@@ -1,5 +1,7 @@
 {
   "currency": {
+    "Search currencies": "通貨を検索",
+    "No matching currencies": "該当する通貨がありません",
     "Expected rent": "予定家賃",
     "Currency": "通貨",
     "Country (optional)": "国・地域（任意）",

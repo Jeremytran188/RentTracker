@@ -1,5 +1,7 @@
 {
   "currency": {
+    "Search currencies": "Tìm tiền tệ",
+    "No matching currencies": "Không tìm thấy loại tiền phù hợp",
     "Expected rent": "Tiền thuê dự kiến",
     "Currency": "Tiền tệ",
     "Country (optional)": "Quốc gia (không bắt buộc)",

@@ -1,5 +1,7 @@
 {
   "currency": {
+    "Search currencies": "Search currencies",
+    "No matching currencies": "No matching currencies",
     "Expected rent": "Expected rent",
     "Currency": "Currency",
     "Country (optional)": "Country (optional)",

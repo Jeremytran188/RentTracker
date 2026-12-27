@@ -1,5 +1,5 @@
 import { calendarDate as date, tr, locale, chargeName, roomName, transactionName } from "./i18n.mjs";
-import { CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
+import { CurrencyPicker, CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
 import { reportLines, conversionHeaders, conversionCells } from "./exchange.mjs";
 import { codes, decimal, scale, withCurrencies, groupedMoney } from "./currency.mjs";
 import { LanguageSelector } from "./language";
@@ -1367,11 +1367,8 @@ function Portfolio({
             {!filters.property && !filters.room && !filters.agreement &&
               <div className="fx-options">
                 <CurrencySelector preferences={preferences} />
-                {units.length > 1 && tab !== "Today" && <label>{tr("Chart currency")}
-                  <select value={chartCurrency} onChange={e => setChartCode(e.target.value)}>
-                    {units.map(code => <option key={code}>{code}</option>)}
-                  </select>
-                </label>}
+                {units.length > 1 && tab !== "Today" && <CurrencyPicker label={tr("Chart currency")}
+                  value={chartCurrency} units={units} onSelect={setChartCode} />}
               </div>}
             <ConversionDetails conversion={conversion} target={target} />
             <div className="switcher report-tabs" role="group" aria-label={tr("Report view")}>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { calendarDate, locale, tr } from "./i18n.mjs";
 import { choices, currencies } from "./currency.mjs";
 import { convertReport, rateQueries } from "./exchange.mjs";
@@ -34,16 +35,75 @@ export function useCurrencyPreferences(user, cloud, demo) {
   return { ...prefs, saving, failed, change };
 }
 
+const normalize = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+
+export function CurrencyPicker({ label, name, value, onSelect, disabled, original, exclude, units }) {
+  const id = useId();
+  const [query, setQuery] = useState(null);
+  const [active, setActive] = useState(0);
+  const open = query !== null;
+  const options = choices().filter(([code]) => code !== exclude && (!units || units.includes(code)));
+  if (original) options.unshift(["", tr("Original currencies")]);
+  const selected = options.find(([code]) => code === value)?.[1] || value;
+  const term = normalize(query || "").trim();
+  const matches = options.filter(([, title]) => normalize(title).includes(term));
+  const highlight = matches[active]?.[0];
+  function search(text) {
+    setQuery(text);
+    setActive(0);
+  }
+  function choose(code) {
+    search(null);
+    if (code !== value) onSelect(code);
+  }
+  useEffect(() => {
+    if (open && highlight !== undefined)
+      document.getElementById(id + "-" + highlight)?.scrollIntoView({ block: "nearest" });
+  }, [id, open, highlight]);
+  function keyDown(e) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) search("");
+      else if (matches.length) setActive((active + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+    } else if (open && e.key === "Enter") {
+      e.preventDefault();
+      if (highlight !== undefined) choose(highlight);
+    } else if (open && e.key === "Escape") {
+      e.preventDefault();
+      search(null);
+    }
+  }
+  return <div className="currency-picker">
+    <label htmlFor={id}>{label}</label>
+    {name && <input type="hidden" name={name} value={value} />}
+    <div className="currency-input">
+      <input id={id} role="combobox" aria-expanded={open} aria-autocomplete="list"
+        aria-controls={open ? id + "-list" : undefined}
+        aria-activedescendant={open && highlight !== undefined ? id + "-" + highlight : undefined}
+        autoComplete="off" spellCheck={false} disabled={disabled} value={query ?? selected}
+        placeholder={tr("Search currencies")} onFocus={() => search("")}
+        onClick={() => !open && search("")} onBlur={() => search(null)}
+        onChange={e => search(e.target.value)} onKeyDown={keyDown} />
+      <ChevronDown size={16} aria-hidden="true" />
+    </div>
+    {open && <div className="currency-list" id={id + "-list"} role="listbox" aria-label={label}>
+      {!matches.length && <div role="status">{tr("No matching currencies")}</div>}
+      {matches.map(([code, title], i) => <div key={code} id={id + "-" + code}
+        role="option" aria-selected={value === code} data-active={i === active}
+        onMouseDown={e => e.preventDefault()} onClick={() => choose(code)}>{title}</div>)}
+    </div>}
+  </div>;
+}
+
 export function CurrencySelector({ preferences, property = false }) {
   const key = property ? "defaultCurrency" : "reportingCurrency";
-  return <label>{property ? tr("Default property currency") : tr("Reporting currency")}
-    <select disabled={preferences.saving} value={preferences[key]}
-      onChange={e => preferences.change({ [key]: e.target.value })}>
-      {!property && <option value="">{tr("Original currencies")}</option>}
-      {choices().map(([code, name]) => <option value={code} key={code}>{name}</option>)}
-    </select>
+  return <>
+    <CurrencyPicker label={property ? tr("Default property currency") : tr("Reporting currency")}
+      disabled={preferences.saving} value={preferences[key]} original={!property}
+      onSelect={code => preferences.change({ [key]: code })} />
     {preferences.failed && <small role="alert">{tr("Could not save currency preferences.")}</small>}
-  </label>;
+  </>;
 }
 
 export function useConversion(lines, target, cloud) {

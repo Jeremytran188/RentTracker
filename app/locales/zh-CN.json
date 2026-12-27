@@ -1,5 +1,7 @@
 {
   "currency": {
+    "Search currencies": "搜索货币",
+    "No matching currencies": "没有匹配的货币",
     "Expected rent": "应收租金",
     "Currency": "货币",
     "Country (optional)": "国家或地区（选填）",

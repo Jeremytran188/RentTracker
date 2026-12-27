@@ -1,5 +1,7 @@
 {
   "currency": {
+    "Search currencies": "통화 검색",
+    "No matching currencies": "일치하는 통화가 없습니다",
     "Expected rent": "예정 임대료",
     "Currency": "통화",
     "Country (optional)": "국가 또는 지역(선택)",

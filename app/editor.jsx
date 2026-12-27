@@ -1,5 +1,6 @@
 import { calendarDate as date, tr, chargeName } from "./i18n.mjs";
 import { validationMessage, LanguageSelector } from "./language";
+import { CurrencyPicker } from "./currency-controls";
 import { useState, useRef, useLayoutEffect } from "react";
 import { allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
@@ -94,8 +95,8 @@ export default function Editor({
     const available = roomOptions(db, property, start, end).filter(option => !option[2]);
     return available.length === 1 ? available[0][0] : "";
   }
-  function change(e) {
-    const { name, value, checked, type } = e.target;
+  const change = e => updateField(e.target);
+  function updateField({ name, value, checked, type }) {
     const next = { ...v, [name]: type === "checkbox" ? checked : value };
     if (name === "country" && !locked && currencies.includes(countryCurrencies[value]))
       next.currency = countryCurrencies[value];
@@ -223,7 +224,8 @@ export default function Editor({
   const conversion = (k === "Edit conversion" || (transactionForm && v.agreement)) && <>
     {field("conversionMode", "Exchange rate", ["Automatic", "Actual amount", "Manual rate"], "Automatic")}
     {v.conversionMode && v.conversionMode !== "Automatic" && <>
-      {field("quote", "Reporting currency", currencyChoices().filter(([c]) => c !== currency), quote)}
+      <CurrencyPicker name="quote" label={tr("Reporting currency")} value={quote} exclude={currency}
+        onSelect={value => updateField({ name: "quote", value })} />
       {v.conversionMode === "Actual amount" ?
         <label>{tr("Actual amount")} ({quote})
           <input type="number" name="actual" required step={1 / scale(quote)} min={1 / scale(quote)}
@@ -316,7 +318,8 @@ export default function Editor({
         {k === "Property" && <>
           {field("country", "Country (optional)", currencyChoices("region"), "", true)}
           {locked ? <p className="hint">{tr("Currency")} · {x.currency} · {tr("Locked after the first agreement or bill.")}</p>
-            : field("currency", "Currency", currencyChoices())}
+            : <CurrencyPicker name="currency" label={tr("Currency")} value={v.currency}
+                onSelect={value => updateField({ name: "currency", value })} />}
         </>}
         {!x.id && <>
           {field("layout", "Rental type", [["rooms", tr("Multiple rooms")], ["whole", tr("Entire property")]], "rooms")}
