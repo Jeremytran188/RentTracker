@@ -16,7 +16,7 @@ import {
   schedule,
 } from "./ledger.mjs";
 
-import { currencyLocked, currencies, countryCurrencies, choices as currencyChoices, scale, minorUnits, decimal } from "./currency.mjs";
+import { currencyLabel, currencyLocked, currencies, countryCurrencies, choices as currencyChoices, scale, minorUnits, decimal } from "./currency.mjs";
 
 export default function Editor({
   defaultCurrency,
@@ -150,7 +150,7 @@ export default function Editor({
     }
     return (
       <label key={name}>
-        {tr(label, { currency })}
+        {tr(label, { currency: currencyLabel(currency) })}
         {Array.isArray(type) ? (
           <select {...props}>
             <option value="" disabled={!optional}>
@@ -227,11 +227,11 @@ export default function Editor({
       <CurrencyPicker name="quote" label={tr("Reporting currency")} value={quote} exclude={currency}
         onSelect={value => updateField({ name: "quote", value })} />
       {v.conversionMode === "Actual amount" ?
-        <label>{tr("Actual amount")} ({quote})
+        <label>{tr("Actual amount")} ({currencyLabel(quote)})
           <input type="number" name="actual" required step={1 / scale(quote)} min={1 / scale(quote)}
             max={999999999} value={v.actual ?? ""} onChange={change} />
         </label> :
-        <label>1 {currency} = {tr("Manual rate")} ({quote})
+        <label>1 {currencyLabel(currency)} = {tr("Manual rate")} ({currencyLabel(quote)})
           <input type="number" name="rate" required step="any" min="0.000000000001" max="1000000000"
             value={v.rate ?? ""} onChange={change} />
         </label>}
@@ -317,7 +317,7 @@ export default function Editor({
         {field("address", "Address")}
         {k === "Property" && <>
           {field("country", "Country (optional)", currencyChoices("region"), "", true)}
-          {locked ? <p className="hint">{tr("Currency")} · {x.currency} · {tr("Locked after the first agreement or bill.")}</p>
+          {locked ? <p className="hint">{tr("Currency")} · {currencyLabel(x.currency)} · {tr("Locked after the first agreement or bill.")}</p>
             : <CurrencyPicker name="currency" label={tr("Currency")} value={v.currency}
                 onSelect={value => updateField({ name: "currency", value })} />}
         </>}

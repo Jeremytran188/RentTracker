@@ -2,6 +2,7 @@ import { tr, percentText, roomName } from "./i18n.mjs";
 import { useId, useRef, useState } from "react";
 import { ChevronDown, Ellipsis, Search, Building2 } from "lucide-react";
 import { money } from "./ledger.mjs";
+import { currencyLabel } from "./currency.mjs";
 import { occupancy } from "./room-status.mjs";
 import styles from "./properties.module.css";
 
@@ -92,7 +93,7 @@ function PropertyCard({ property, rows, visible, open, archive, deleteProperty, 
         </button>
         <div className={styles.title}>
           <h2>{property.name}</h2>
-          <span>{property.address} · {property.currency}</span>
+          <span>{property.address} · {currencyLabel(property.currency)}</span>
         </div>
         {property.archived ? <Badge status="Archived" /> :
           <button className={styles.add} data-practice-room={practiceProperty === property.id || undefined} onClick={() => {

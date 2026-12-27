@@ -88,6 +88,9 @@ test("localization preserves amounts, dates, custom labels and variables", async
     assert.ok(tr("Archive {{name}}?", { name: "<山田> {{name}}" }).includes("<山田> {{name}}"));
     assert.deepEqual(rows(), before);
     assert.equal(money(120050).replace(/\D/g, ""), "120050");
+    assert.match(money(120050), /\$/);
+    assert.doesNotMatch(money(120050), /USD|US\$/);
+    assert.match(money(120050, "CAD"), /CAD/);
   }
   activate("en");
   assert.equal(tr("payment", { count: 1 }), "1 payment");

@@ -21,6 +21,7 @@ async function run() {
     await page.reload();
     await wait("ja");
     await page.locator(".welcome-options button").last().click();
+    assert.match(await page.locator(".profile small").innerText(), /· \$$/);
     await page.locator(".demo-guide header button").click();
     const nav = page.locator("nav button");
     await nav.nth(1).click();
@@ -44,7 +45,10 @@ async function run() {
       for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Payments","Bills","Deposits","Settings"].entries()) {
         await nav.nth(i).click();
         await page.getByRole("heading", { name: dict[name], exact: true, level: 1 }).waitFor();
-        if (name === "Settings") assert.equal(await select.count(), 1);
+        if (name === "Settings") {
+          assert.equal(await select.count(), 1);
+          assert.match(await page.getByLabel(dict["Currency for new properties"]).inputValue(), /^\$ — /);
+        }
         if (name === "Properties") {
           await page.getByText(dict["Whole property"], { exact: true }).waitFor();
           await page.getByRole("heading", { name: "Rent {{name}} Nguyễn", exact: true }).waitFor();
@@ -55,6 +59,10 @@ async function run() {
         }
         for (const width of [360, 768, 1440]) {
           await page.setViewportSize({ width, height: 900 });
+          if (name === "Settings") {
+            assert.ok(await page.locator(".fx-options input").evaluateAll(inputs =>
+              inputs.length === 2 && inputs.every(input => input.scrollWidth <= input.clientWidth)));
+          }
           if (name === "Dashboard") {
             const tabs = page.locator(".dashboard-tabs button");
             assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income", "Outstanding"].map(key => dict[key]));

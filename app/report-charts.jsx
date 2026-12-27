@@ -1,6 +1,6 @@
 import { tr, locale, chargeName } from "./i18n.mjs";
 import { useLayoutEffect, useRef, useState } from "react";
-import { scale, groupedMoney } from "./currency.mjs";
+import { currencyLabel, scale, groupedMoney } from "./currency.mjs";
 import { money as formatAmount } from "./ledger.mjs";
 import { reportData } from "./report-data.mjs";
 import styles from "./report-charts.module.css";
@@ -9,6 +9,7 @@ function Trend({ rows, currency, line = false }) {
   const money = n => formatAmount(n, currency);
   const compact = new Intl.NumberFormat(locale(), {
     style: "currency", currency, notation: "compact", maximumSignificantDigits: 3,
+    currencyDisplay: currency === "USD" ? "narrowSymbol" : "symbol",
   });
   const [hover, setHover] = useState(null);
   const value = (r) => line ? r.received : r.expected;
@@ -19,7 +20,7 @@ function Trend({ rows, currency, line = false }) {
     tr("{{expected}} expected, {{collected}} collected", { expected: money(r.expected), collected: money(r.collected) });
   return (
     <article>
-      <h2>{line ? tr("Monthly rent received") : tr("Rent expected vs. collected")} · {currency}</h2>
+      <h2>{line ? tr("Monthly rent received") : tr("Rent expected vs. collected")} · {currencyLabel(currency)}</h2>
       <p>{line ? tr("Direct rent payments by receipt date.") :
         tr("By due month, including advance payments and applied deposits.")}</p>
       {!max ? <p className={styles.empty}>{tr(line ? "No rent received in these months." : "No rent due in these months.")}</p> : <>
@@ -60,7 +61,7 @@ function Trend({ rows, currency, line = false }) {
 
 function Ranking({ currency, originals, title, hint, rows, empty, onSelect, selectedId }) {
   return <article>
-    <h2>{title} · {currency}</h2>
+    <h2>{title} · {currencyLabel(currency)}</h2>
     <p>{hint}</p>
     {!rows.length && <p className={styles.empty}>{empty}</p>}
     <ul>
@@ -109,7 +110,7 @@ export function ReportSummary({ tab, totals, currency, onSelect, history }) {
     <div className={styles.toolbar}>
       {multiple && <label>{tr("Currency")}
         <select value={currency} onChange={event => onSelect(event.target.value)}>
-          {totals.map(row => <option key={row.currency}>{row.currency}</option>)}
+          {totals.map(row => <option key={row.currency} value={row.currency}>{currencyLabel(row.currency)}</option>)}
         </select>
       </label>}
       {history}
@@ -122,7 +123,7 @@ export function ReportSummary({ tab, totals, currency, onSelect, history }) {
         <tbody>
           {totals.map(row => <tr key={row.currency} data-selected={row.currency === currency}>
             <th scope="row">{multiple ? <button aria-pressed={row.currency === currency}
-              onClick={() => onSelect(row.currency)}>{row.currency}</button> : row.currency}</th>
+              onClick={() => onSelect(row.currency)}>{currencyLabel(row.currency)}</button> : currencyLabel(row.currency)}</th>
             {columns.map(([key, label]) => <td key={key} data-label={label}>
               <strong>{formatAmount(row[key], row.currency)}</strong>
             </td>)}

@@ -1,6 +1,7 @@
 import { locale } from "./i18n.mjs";
 
 export const currencies = Intl.supportedValuesOf("currency");
+export const currencyLabel = code => code === "USD" ? "$" : code;
 const precision = new Map();
 export function digits(currency = "USD") {
   if (!precision.has(currency)) precision.set(currency,
@@ -23,7 +24,7 @@ export function money(n, currency = "USD", language = locale()) {
   const key = language + currency;
   if (!formats.has(key)) formats.set(key, new Intl.NumberFormat(language, {
     style: "currency", currency,
-    currencyDisplay: language === "en" && currency === "USD" ? "symbol" : "code",
+    currencyDisplay: currency === "USD" ? "narrowSymbol" : "code",
   }));
   return formats.get(key).format(n / scale(currency));
 }
@@ -81,7 +82,7 @@ export const countryCurrencies = Object.fromEntries((
 
 export function choices(type = "currency") {
   const labels = new Intl.DisplayNames(locale(), { type });
-  if (type === "currency") return currencies.map(c => [c, c + " — " + labels.of(c)]);
+  if (type === "currency") return currencies.map(c => [c, currencyLabel(c) + " — " + labels.of(c)]);
   return Object.keys(countryCurrencies).map(c => [c, labels.of(c)])
     .sort((a, b) => a[1].localeCompare(b[1], locale()));
 }

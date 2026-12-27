@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { calendarDate, locale, tr } from "./i18n.mjs";
-import { choices, currencies } from "./currency.mjs";
+import { choices, currencies, currencyLabel } from "./currency.mjs";
 import { convertReport, rateQueries } from "./exchange.mjs";
 
 export function useCurrencyPreferences(user, cloud, demo) {
@@ -37,16 +37,16 @@ export function useCurrencyPreferences(user, cloud, demo) {
 
 const normalize = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
-export function CurrencyPicker({ label, name, value, onSelect, disabled, original, exclude }) {
+export function CurrencyPicker({ label, hint, name, value, onSelect, disabled, original, exclude }) {
   const id = useId();
   const [query, setQuery] = useState(null);
   const [active, setActive] = useState(0);
   const open = query !== null;
   const options = choices().filter(([code]) => code !== exclude);
-  if (original) options.unshift(["", tr("Original currencies (no conversion)")]);
+  if (original) options.unshift(["", tr("Original currencies")]);
   const selected = options.find(([code]) => code === value)?.[1] || value;
   const term = normalize(query || "").trim();
-  const matches = options.filter(([, title]) => normalize(title).includes(term));
+  const matches = options.filter(([code, title]) => code.toLowerCase().includes(term) || normalize(title).includes(term));
   const highlight = matches[active]?.[0];
   function search(text) {
     setQuery(text);
@@ -79,6 +79,7 @@ export function CurrencyPicker({ label, name, value, onSelect, disabled, origina
     {name && <input type="hidden" name={name} value={value} />}
     <div className="currency-input">
       <input id={id} role="combobox" aria-expanded={open} aria-autocomplete="list"
+        aria-describedby={hint ? id + "-hint" : undefined}
         aria-controls={open ? id + "-list" : undefined}
         aria-activedescendant={open && highlight !== undefined ? id + "-" + highlight : undefined}
         autoComplete="off" spellCheck={false} disabled={disabled} value={query ?? selected}
@@ -93,15 +94,20 @@ export function CurrencyPicker({ label, name, value, onSelect, disabled, origina
         role="option" aria-selected={value === code} data-active={i === active}
         onMouseDown={e => e.preventDefault()} onClick={() => choose(code)}>{title}</div>)}
     </div>}
+    {hint && <small id={id + "-hint"}>{hint}</small>}
   </div>;
 }
 
-export function CurrencySelector({ preferences, property = false }) {
-  const key = property ? "defaultCurrency" : "reportingCurrency";
+export function CurrencySelector({ preferences, settings = false }) {
   return <>
-    <CurrencyPicker label={property ? tr("Default property currency") : tr("Display amounts in")}
-      disabled={preferences.saving} value={preferences[key]} original={!property}
-      onSelect={code => preferences.change({ [key]: code })} />
+    {settings && <CurrencyPicker label={tr("Currency for new properties")}
+      hint={tr("Preselected when you add a property. Existing properties keep their currency.")}
+      disabled={preferences.saving} value={preferences.defaultCurrency}
+      onSelect={defaultCurrency => preferences.change({ defaultCurrency })} />}
+    <CurrencyPicker label={settings ? tr("Dashboard currency") : tr("Display amounts in")}
+      hint={settings && tr("Combine totals across properties without changing saved amounts.")}
+      disabled={preferences.saving} value={preferences.reportingCurrency} original
+      onSelect={reportingCurrency => preferences.change({ reportingCurrency })} />
     {preferences.failed && <small role="alert">{tr("Could not save currency preferences.")}</small>}
   </>;
 }
@@ -159,12 +165,12 @@ export function ConversionDetails({ conversion, target }) {
   const number = new Intl.NumberFormat(locale(), { maximumSignificantDigits: 10 });
   return <div className="fx-info">
     <details>
-      <summary>{tr("Estimated in {{currency}}", { currency: target })} · {tr("View exchange rates")}</summary>
+      <summary>{tr("Estimated in {{currency}}", { currency: currencyLabel(target) })} · {tr("View exchange rates")}</summary>
       <p>{tr("Receipts use the payment date. Scheduled rent uses the due date. Balances and projections use the report cutoff.")}</p>
       <div className="fx-history">
         {observations.map((r, i) => <div key={i}>
           <span>{calendarDate(r.requested)}</span>
-          <strong>1 {r.from} = {number.format(r.rate)} {target}</strong>
+          <strong>1 {currencyLabel(r.from)} = {number.format(r.rate)} {currencyLabel(target)}</strong>
           <span>{tr(r.source)} · {calendarDate(r.date)}</span>
         </div>)}
       </div>

@@ -1,7 +1,7 @@
 import { calendarDate as date, tr, locale, chargeName, roomName, transactionName } from "./i18n.mjs";
 import { CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
 import { reportLines, conversionHeaders, conversionCells } from "./exchange.mjs";
-import { codes, decimal, scale, withCurrencies, groupedMoney } from "./currency.mjs";
+import { codes, currencyLabel, decimal, scale, withCurrencies, groupedMoney } from "./currency.mjs";
 import { LanguageSelector } from "./language";
 import ManagerGuide from "./manager-guide";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -935,7 +935,7 @@ function Portfolio({
                 ))}
                 {e.fx && <p>{tr("Exchange rate")} · {e.fx.actual != null
                   ? tr("Actual amount") + " · " + money(e.fx.actual, e.fx.currency)
-                  : "1 " + e.currency + " = " + e.fx.rate + " " + e.fx.currency}</p>}
+                  : "1 " + currencyLabel(e.currency) + " = " + e.fx.rate + " " + currencyLabel(e.fx.currency)}</p>}
                 {e.credit > 0 && <p>{tr("Credit")} {money(e.credit, e.currency)}</p>}
                 {e.voided ? (
                   <p>
@@ -1100,7 +1100,7 @@ function Portfolio({
           <i>{(user.email || "Demo")[0].toUpperCase()}</i>
           <span>
             {user.email || (exitDemo ? tr("Demo workspace") : tr("Local workspace"))}
-            <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")} · {defaultCurrency}</small>
+            <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")} · {currencyLabel(defaultCurrency)}</small>
           </span>
         </button>
       </aside>
@@ -1421,7 +1421,7 @@ function Portfolio({
                 <CurrencySelector preferences={preferences} />
                 {!conversion.loading && <small className="hint" role="status">
                   {converted
-                    ? tr("Amounts are shown in {{currency}}. Original payments are unchanged.", { currency: target })
+                    ? tr("Amounts are shown in {{currency}}. Original payments are unchanged.", { currency: currencyLabel(target) })
                     : tr("Amounts are grouped by original currency.")}
                 </small>}
               </div>}
@@ -1473,8 +1473,7 @@ function Portfolio({
           </div>,
         )}
         {page === "Settings" && panel("Currency", <div className="fx-options">
-          <CurrencySelector preferences={preferences} property />
-          <CurrencySelector preferences={preferences} />
+          <CurrencySelector preferences={preferences} settings />
         </div>)}
         {page === "Settings" && access}
       </main>
