@@ -79,6 +79,14 @@ function sample(today) {
       created: i,
     });
   }
+  db.properties.push({
+    id: "p3",
+    name: "Harbour View",
+    address: "12 Harbour Street, Sydney NSW 2000",
+    country: "AU",
+    currency: "AUD",
+  });
+  db.rooms.push({ id: "r8", name: "Room 101", property: "p3" });
   db.bills.push({
     id: "b",
     property: "p0",
