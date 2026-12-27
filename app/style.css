@@ -1318,6 +1318,8 @@ html:not(:lang(en)) .metric strong { font-size: clamp(15px, 1.55vw, 24px); }
 }
 article .fx-options { padding: 6px 20px; }
 .fx-options .currency-picker { min-width: 0; flex: 0 1 340px; }
+.fx-options .currency-picker:has(+ .hint) { margin-bottom: 6px; }
+.fx-options > .hint { flex-basis: 100%; }
 article:has(.fx-options) { overflow: visible; }
 .currency-picker { position: relative; margin: 12px 0; }
 .currency-picker label { margin: 0 0 6px; }
