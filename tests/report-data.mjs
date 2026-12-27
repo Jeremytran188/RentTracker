@@ -66,7 +66,7 @@ test("historical balances count advances, exclude later payments and future bill
   const before = snapshot(db, data.today, asOf);
   const rows = outstanding(before.charges, asOf);
   assert.deepEqual(balanceRows(rows, data.index, asOf).slice(1), [
-    ["Maple", "101", "Ada", "2026-02-01", "Rent", "80.00", "60.00", "20.00", asOf],
+    ["Maple", "101", "Ada", "2026-02-01", "Rent", "80.00", "60.00", "20.00", asOf, "USD"],
   ]);
   assert.equal(outstanding(snapshot(db, data.today, "2026-03-02").charges, "2026-03-02").length, 0);
 });

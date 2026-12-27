@@ -32,7 +32,7 @@ test("tenant status uses inclusive dates and follows the current, next or last r
 });
 
 test("balances exclude future charges and distinguish due today from overdue", () => {
-  const [row] = tenantDirectory(db, accounts, today);
+  const [row] = tenantDirectory(db, accounts, today)[0].amounts;
   assert.deepEqual([row.balance, row.overdue, row.held, row.credit], [450, 150, 7500, 100]);
 });
 

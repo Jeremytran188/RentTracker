@@ -1,0 +1,98 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+
+async function run() {
+  const browser = await chromium.launch({ channel: "msedge" });
+  try {
+    const p = await browser.newPage({ locale: "en-US" });
+    p.setDefaultTimeout(7000);
+    const errors = [];
+    p.on("pageerror", e => errors.push(e.message));
+    let missing = false;
+    await p.route("**/api/rates?*", r => {
+      const query = new URL(r.request().url()).searchParams;
+      const date = query.get("to");
+      return r.fulfill({ json: { persistent: true, rows: missing ? [] : [{ date, quote: "VND", rate: 25000 }] } });
+    });
+    await p.goto(process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000");
+    const button = name => p.getByRole("button", { name, exact: true }).click();
+    const field = name => p.locator('dialog [name="' + name + '"]');
+    const value = async name => field(name).inputValue();
+    const reporting = p.getByLabel("Reporting currency");
+    const state = () => p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data);
+    await button(/^Set up my first rental/);
+    await button("Add property");
+    await field("name").fill("Saigon");
+    await field("address").fill("Example Street");
+    await field("country").selectOption("VN");
+    assert.equal(await value("currency"), "VND");
+    await field("layout").selectOption("whole");
+    await button("Save");
+    await button("Add tenant");
+    await field("name").fill("Taylor");
+    await button("Save");
+    await button("Add agreement");
+    assert.equal(await field("amount").getAttribute("step"), "1");
+    await field("amount").fill("15000000");
+    await field("sharing").selectOption("no");
+    await button("Review");
+    assert.match(await p.locator(".preview").innerText(), /VND\s15,000,000/);
+    await button("Confirm");
+    await button("Record first payment");
+    assert.equal(await value("amount"), "15000000");
+    await field("amount").fill("10000000");
+    await field("conversionMode").selectOption("Actual amount");
+    await field("actual").fill("398.25");
+    await button("Save");
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    const db = await state();
+    assert.equal(db.entries[0].amount, 10000000);
+    assert.equal(db.entries[0].fx.actual, 39825);
+    // Include a legacy USD agreement for the same tenant.
+    await p.evaluate(db => {
+      const a = db.agreements[0];
+      db.properties.push({ id: "p", name: "US", address: "Sample" });
+      db.rooms.push({ id: "r", name: "Studio", property: "p" });
+      db.agreements.push({ ...a, currency: undefined, room: "r", id: "a", terms: [{...a.terms[0], amount: 90000}] });
+      db.entries.push({ id: "e", kind: "Rent", agreement: "a", amount: 50000, date: a.start, created: 1 });
+      localStorage.setItem("renttracker-v1", JSON.stringify({ data: db, revision: 5 }));
+    }, db);
+    await p.reload();
+    await button("Reports");
+    assert.equal(await p.locator(".summary").count(), 2);
+    await p.getByLabel("Chart currency").selectOption("VND");
+    await reporting.selectOption("USD");
+    await p.getByText("$898.25", { exact: true }).first().waitFor();
+    assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["$898.25", "$600.00", "$0.00", "$1,500.00", "$900.00"]);
+    await button("Export CSV");
+    const download = p.waitForEvent("download");
+    await button(/^Transactions \(/);
+    const csv = require("node:fs").readFileSync(await (await download).path(), "utf8");
+    assert.match(csv, /"10000000".*"VND","398.25","USD".*"Actual amount"/);
+    await button("Dashboard");
+    await p.locator(".metric strong").getByText("$898.25").waitFor();
+    await p.getByLabel("Property", { exact: true }).selectOption(db.properties[0].id);
+    assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
+    await button("Payments");
+    await button("Payment history");
+    const receipt = p.locator(".history-row").filter({ hasText: "Saigon" });
+    await receipt.locator("summary").click();
+    await button("Edit conversion");
+    await field("conversionMode").selectOption("Manual rate");
+    await field("rate").fill("0.00004");
+    await button("Save");
+    await button("Reports");
+    await p.locator(".summary strong").first().getByText("$900.00").waitFor();
+    assert.equal(await reporting.inputValue(), "USD");
+    await reporting.selectOption("");
+    missing = true;
+    await reporting.selectOption("JPY");
+    await p.locator(".fx-warning").waitFor();
+    assert.equal(await p.locator(".summary").count(), 2);
+    await p.setViewportSize({ width: 375, height: 800 });
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    console.log("Mixed portfolio, payment overrides, report totals, CSV, dashboard and missing rates passed.");
+  } finally { await browser.close(); }
+}
+run();

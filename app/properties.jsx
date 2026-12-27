@@ -60,7 +60,7 @@ function Room({ row, property, names, open, go, archive, rentOut, date }) {
         {status === "Ending soon" && <small>{tr("Ends")} {date(agreement.end)}</small>}
       </div>
       <span className={styles.rent}>
-        {rent ? <>{money(rent.amount)} <small>{tr(rent.frequency)}</small></> : "—"}
+        {rent ? <>{money(rent.amount, property.currency)} <small>{tr(rent.frequency)}</small></> : "—"}
       </span>
       <button className={styles.primary} data-vacant={vacant}
         onClick={agreement ? view : vacant ? () => rentOut(room) : history}>
@@ -92,7 +92,7 @@ function PropertyCard({ property, rows, visible, open, archive, deleteProperty, 
         </button>
         <div className={styles.title}>
           <h2>{property.name}</h2>
-          <span>{property.address}</span>
+          <span>{property.address} · {property.currency}</span>
         </div>
         {property.archived ? <Badge status="Archived" /> :
           <button className={styles.add} data-practice-room={practiceProperty === property.id || undefined} onClick={() => {

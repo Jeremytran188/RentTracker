@@ -235,6 +235,7 @@ export default function Page() {
             </>
           )}
           sample={sample}
+          cloud={cloud}
           db={state.data}
           save={save}
           today={today}

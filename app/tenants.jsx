@@ -1,6 +1,7 @@
 import { tr, transactionName } from "./i18n.mjs";
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import { groupedMoney } from "./currency.mjs";
 import { money } from "./ledger.mjs";
 import { tenantDirectory, matchesTenant } from "./tenant-directory.mjs";
 import { Actions } from "./properties";
@@ -28,7 +29,7 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
     el.showModal();
     return () => el.close();
   }, []);
-  const { tenant, agreements, balance, overdue, held, credit } = row;
+  const { tenant, agreements, amounts } = row;
   const locations = new Map(agreements.map(a => [a.id, names[a.room]]));
   const entries = accounts.entries.filter(e => locations.has(e.agreement) && !e.voided);
   const payments = entries.filter(e => ["Rent", "Bill", "Applied"].includes(e.kind));
@@ -38,7 +39,7 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
     return list.length ? list.slice(0, 3).map(e => (
       <div className={styles.line} key={e.id}>
         <span>{transactionName(e)} · {date(e.date)}<small>{locations.get(e.agreement)}</small></span>
-        <strong>{money(e.amount)}</strong>
+        <strong>{money(e.amount, e.currency)}</strong>
       </div>
     )) : <p>{tr("No transactions yet.")}</p>;
   }
@@ -56,10 +57,10 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
       </div>
       {!agreements.length ? <p>{tr("No agreements yet.")}</p> : <>
         <div className={styles.summary}>
-          <div>{tr("Due through today")}<strong>{money(balance)}</strong></div>
-          <div>{tr("Overdue")}<strong>{money(overdue)}</strong></div>
-          <div>{tr("Advance credit")}<strong>{money(credit)}</strong></div>
-          <div>{tr("Deposit held")}<strong>{money(held)}</strong></div>
+          <div>{tr("Due through today")}<strong>{groupedMoney(amounts, "balance")}</strong></div>
+          <div>{tr("Overdue")}<strong>{groupedMoney(amounts, "overdue")}</strong></div>
+          <div>{tr("Advance credit")}<strong>{groupedMoney(amounts, "credit")}</strong></div>
+          <div>{tr("Deposit held")}<strong>{groupedMoney(amounts, "held")}</strong></div>
         </div>
         <h3>{tr("Agreements")}</h3>
         {agreements.map(a => (
@@ -69,7 +70,7 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
                 {names[a.room]}
               </button>
               <small>{date(a.start)} – {a.end ? date(a.end) : tr("Open-ended")}</small>
-              <small>{tr("Deposit held")} {money(accounts.held[a.id])} {tr("of")} {money(a.deposit)}</small>
+              <small>{tr("Deposit held")} {money(accounts.held[a.id], a.currency)} {tr("of")} {money(a.deposit, a.currency)}</small>
             </div>
             <button onClick={() => { close(); open("Payment", {}, { agreement: a.id }); }}>{tr("Record payment")}</button>
           </div>
@@ -133,7 +134,7 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
             <span>{tr("Tenant")}</span><span>{tr("Property / Room")}</span><span>{tr("Status")}</span><span>{tr("Due through today")}</span><span>{tr("Actions")}</span>
           </div>}
         {visible.map(row => {
-          const { tenant, rooms, balance, overdue, agreements } = row;
+          const { tenant, rooms, amounts, hasOverdue, agreements } = row;
           const view = () => select(tenant.id);
           return (
             <div key={tenant.id} className={styles.person}>
@@ -146,8 +147,8 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
               </div>
               <Status row={row} />
               <div className={styles.amount} data-label={tr("Due through today")}>
-                <strong>{agreements.length ? money(balance) : "—"}</strong>
-                {!!overdue && <small>{tr("Overdue")} {money(overdue)}</small>}
+                <strong>{agreements.length ? groupedMoney(amounts, "balance") : "—"}</strong>
+                {hasOverdue && <small>{tr("Overdue")} {groupedMoney(amounts, "overdue")}</small>}
               </div>
               <div className={styles.buttons}>
                 <button onClick={view} aria-label={tr("View details for") + " " + tenant.name}>{tr("View")}</button>

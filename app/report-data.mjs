@@ -1,3 +1,5 @@
+import { conversionHeaders, conversionCells } from "./exchange.mjs";
+import { decimal } from "./currency.mjs";
 import { tr, locale, chargeName, roomName } from "./i18n.mjs";
 import { add, advance, ledger } from "./ledger.mjs";
 
@@ -26,14 +28,16 @@ export function outstanding(charges, asOf) {
   return charges.filter(c => c.left > 0 && c.due <= asOf);
 }
 
-export function balanceRows(charges, index, asOf) {
+export function balanceRows(charges, index, asOf, converted) {
   return [
-    ["Property", "Room", "Tenant", "Due date", "Type", "Charge", "Paid", "Outstanding", "As of"].map(label => tr(label)),
-    ...charges.map(c => {
+    [...["Property", "Room", "Tenant", "Due date", "Type", "Charge", "Paid", "Outstanding", "As of", "Currency"].map(label => tr(label)),
+      ...(converted ? conversionHeaders() : [])],
+    ...charges.map((c, i) => {
       const a = index[c.agreement];
       const room = index[a.room];
       return [index[room.property].name, roomName(room), index[a.tenant].name, c.due,
-        chargeName(c), ...[c.amount, c.amount - c.left, c.left].map(n => (n / 100).toFixed(2)), asOf];
+        chargeName(c), ...[c.amount, c.amount - c.left, c.left].map(n => decimal(n, c.currency)), asOf, c.currency,
+        ...(converted ? conversionCells(converted[i], "left") : [])];
     }),
   ];
 }

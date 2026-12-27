@@ -1,5 +1,6 @@
 import { roomName, tr } from "./i18n.mjs";
-import { add, advance, cents, money, overlaps, sum } from "./ledger.mjs";
+import { minorUnits, scale } from "./currency.mjs";
+import { add, advance, money, overlaps, sum } from "./ledger.mjs";
 
 export function withoutProperty(db, id) {
   const rooms = new Set(db.rooms.filter(r => r.property === id).map(r => r.id));
@@ -32,7 +33,7 @@ export function depositState(a, held, today, hasActivity = false) {
 
 export function settlement(a, held, today, fields) {
   if (!held || !a.end || a.end >= today) throw Error("Select an ended agreement with a deposit balance.");
-  const deduction = cents(fields.deduction || "0");
+  const deduction = minorUnits(fields.deduction || "0", a.currency);
   if (deduction > held) throw Error("The deduction exceeds the held balance.");
   if (deduction && !fields.reason?.trim()) throw Error("Enter a deduction reason.");
   const refund = held - deduction;
@@ -75,7 +76,7 @@ export function billStatus(shares, today) {
 
 export function billDefaults(bill, duplicate = false) {
   const v = { property: bill.property, kind: bill.kind, label: bill.label,
-    split: bill.split || "Manual", amount: bill.amount / 100 };
+    split: bill.split || "Manual", amount: bill.amount / scale(bill.currency) };
   for (const key of ["start", "end", "due"]) {
     v[key] = duplicate ? advance(bill[key], "Monthly", 1) : bill[key];
   }
@@ -84,7 +85,7 @@ export function billDefaults(bill, duplicate = false) {
   }
   for (const s of bill.shares) {
     v["share" + s.agreement] = true;
-    v["part" + s.agreement] = s.amount / 100;
+    v["part" + s.agreement] = s.amount / scale(bill.currency);
   }
   return v;
 }
@@ -96,7 +97,7 @@ export function checkBillChange(bill, entries) {
   }
 }
 
-// Weight by inclusive occupied days. Assign spare cents to the largest remainders.
+// Weight by inclusive occupied days. Assign spare minor units to the largest remainders.
 export function occupancyShares(total, agreements, start, end) {
   if (!agreements.length) throw Error("Select participants.");
   const rows = agreements.map(a => {
@@ -111,13 +112,13 @@ export function occupancyShares(total, agreements, start, end) {
   for (const row of rows) row.amount = Number(scaled(row) / weight);
   const ranked = [...rows].sort((a,b) => Number(scaled(b) % weight - scaled(a) % weight));
   for (let i = 0, spare = total - sum(rows); i < spare; i++) ranked[i].amount++;
-  if (rows.some(r => !r.amount)) throw Error("Each share must be at least one cent.");
+  if (rows.some(r => !r.amount)) throw Error(agreements[0]?.currency && agreements[0].currency !== "USD" ? "Each share must be positive." : "Each share must be at least one cent.");
   return rows;
 }
 
 export function allocationSummary(entry) {
-  const lines = entry.allocations.map(a => tr("Rent from") + " " + a.period + " · " + money(a.amount));
-  if (entry.credit) lines.push(tr("Advance credit") + " · " + money(entry.credit));
+  const lines = entry.allocations.map(a => tr("Rent from") + " " + a.period + " · " + money(a.amount, entry.currency));
+  if (entry.credit) lines.push(tr("Advance credit") + " · " + money(entry.credit, entry.currency));
   return lines;
 }
 

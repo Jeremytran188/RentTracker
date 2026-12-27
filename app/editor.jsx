@@ -6,17 +6,20 @@ import { X } from "lucide-react";
 import {
   types,
   frequencies,
-  cents,
+  money as formatAmount,
   split,
   overlaps,
   ledger,
-  money,
   sum,
   add,
   schedule,
 } from "./ledger.mjs";
 
+import { currencyLocked, currencies, countryCurrencies, choices as currencyChoices, scale, minorUnits, decimal } from "./currency.mjs";
+
 export default function Editor({
+  defaultCurrency,
+  reportingCurrency,
   action,
   guidedPayment,
   practiceHint,
@@ -31,6 +34,12 @@ export default function Editor({
 }) {
   const { kind: k, item: x = {}, defaults = {} } = action;
   const [v, setValues] = useState(() => {
+      if (k === "Property") return { currency: defaultCurrency, ...x };
+      if (k === "Edit conversion") return {
+        conversionMode: x.fx?.actual != null ? "Actual amount" : x.fx ? "Manual rate" : "Automatic",
+        quote: x.fx?.currency, rate: x.fx?.rate,
+        actual: x.fx?.actual != null ? decimal(x.fx.actual, x.fx.currency) : "",
+      };
       if (k === "Bill" && x.id) return billDefaults(x);
       if (k === "Settle deposit") return { deduction: "0" };
       if (k === "Change rent") {
@@ -75,6 +84,12 @@ export default function Editor({
     if (first?.type === "number") first.select();
   }, [preview]);
   const transactionForm = k === "Payment" || k === "Deposit";
+  const locked = k === "Property" && x.id && currencyLocked(db, x.id);
+  const currency = (transactionForm ? db.agreements.find(a => a.id === v.agreement)?.currency
+    : db.properties.find(p => p.id === v.property)?.currency || x.currency) || defaultCurrency;
+  const money = n => formatAmount(n, currency);
+  const parseAmount = s => minorUnits(s, currency);
+  const unit = scale(currency);
   function onlyRoom(property, start, end) {
     const available = roomOptions(db, property, start, end).filter(option => !option[2]);
     return available.length === 1 ? available[0][0] : "";
@@ -82,6 +97,18 @@ export default function Editor({
   function change(e) {
     const { name, value, checked, type } = e.target;
     const next = { ...v, [name]: type === "checkbox" ? checked : value };
+    if (name === "country" && !locked && currencies.includes(countryCurrencies[value]))
+      next.currency = countryCurrencies[value];
+    if (name === "property" && currency !== db.properties.find(p => p.id === value)?.currency) {
+      delete next.amount;
+      delete next.deposit;
+      for (const a of db.agreements) delete next["part" + a.id];
+    }
+    if (["agreement", "kind", "quote", "target", "amount", "date"].includes(name)) {
+      delete next.rate;
+      delete next.actual;
+      if (name === "agreement") delete next.quote;
+    }
     if (k === "Room" && name === "name") delete next.wholeProperty;
     if (k === "Bill" && ["property", "kind"].includes(name)) {
       for (const a of db.agreements) delete next["share" + a.id];
@@ -97,8 +124,8 @@ export default function Editor({
       next.amount = !charge
         ? ""
         : k === "Deposit"
-          ? Math.min(charge.left, accounts.held[v.agreement]) / 100
-          : charge.left / 100;
+          ? Math.min(charge.left, accounts.held[v.agreement]) / unit
+          : charge.left / unit;
     }
     setError("");
     setValues(next);
@@ -122,7 +149,7 @@ export default function Editor({
     }
     return (
       <label key={name}>
-        {tr(label)}
+        {tr(label, { currency })}
         {Array.isArray(type) ? (
           <select {...props}>
             <option value="" disabled={!optional}>
@@ -144,9 +171,9 @@ export default function Editor({
             autoFocus={k === "Agreement" && name === "name" && !!v.tenant}
             {...(type === "number"
               ? {
-                  step: ".01",
+                  step: 1 / unit,
                   inputMode: "decimal",
-                  min: optional ? "0" : "0.01",
+                  min: optional ? "0" : 1 / unit,
                   max: 999999999,
                 }
               : {})}
@@ -165,7 +192,7 @@ export default function Editor({
       {field("end", "Period ends", "date")}
     </>
   );
-  const amount = field("amount", "Amount ($)", "number");
+  const amount = field("amount", "Amount ({{currency}})", "number");
   const due = field("due", "Due date", "date");
   const note = field("note", "Note (optional)", "text", "", true);
   const terms = (
@@ -191,6 +218,23 @@ export default function Editor({
         db.rooms.some(r => r.id === a.room && r.property === defaults.property))
       .map(a => [a.id, names[a.id] + " · " + tr("From") + " " + date(a.start)]),
   );
+  const quote = v.quote || (reportingCurrency !== currency && reportingCurrency
+    ? reportingCurrency : currency === "USD" ? "EUR" : "USD");
+  const conversion = (k === "Edit conversion" || (transactionForm && v.agreement)) && <>
+    {field("conversionMode", "Exchange rate", ["Automatic", "Actual amount", "Manual rate"], "Automatic")}
+    {v.conversionMode && v.conversionMode !== "Automatic" && <>
+      {field("quote", "Reporting currency", currencyChoices().filter(([c]) => c !== currency), quote)}
+      {v.conversionMode === "Actual amount" ?
+        <label>{tr("Actual amount")} ({quote})
+          <input type="number" name="actual" required step={1 / scale(quote)} min={1 / scale(quote)}
+            max={999999999} value={v.actual ?? ""} onChange={change} />
+        </label> :
+        <label>1 {currency} = {tr("Manual rate")} ({quote})
+          <input type="number" name="rate" required step="any" min="0.000000000001" max="1000000000"
+            value={v.rate ?? ""} onChange={change} />
+        </label>}
+    </>}
+  </>;
   const transaction = (
     <>
       {amount}
@@ -202,6 +246,7 @@ export default function Editor({
           ["Bank transfer", "Cash", "Card", "Check", "Other"],
           "Bank transfer",
         )}
+      {conversion}
     </>
   );
   const targets = accounts.charges
@@ -223,9 +268,9 @@ export default function Editor({
   );
   const override = field(
     "override",
-    "Final rent override ($, optional)",
+    "Final rent override ({{currency}}, optional)",
     "number",
-    x.override == null ? "" : x.override / 100,
+    x.override == null ? "" : x.override / unit,
     true,
   );
   const needsTarget =
@@ -241,9 +286,9 @@ export default function Editor({
   </>;
   const target = compact && accounts.charges.find((c) => c.id === v.target);
   const held = accounts.held[v.agreement] || 0;
-  const after = held + Math.round(Number(v.amount || 0) * 100) *
+  const after = held + Math.round(Number(v.amount || 0) * unit) *
     (["Returned", "Deducted", "Applied"].includes(v.kind) ? -1 : 1);
-  const refund = (accounts.held[x.id] || 0) - Math.round(Number(v.deduction || 0) * 100);
+  const refund = (accounts.held[x.id] || 0) - Math.round(Number(v.deduction || 0) * unit);
   const unsettled = k === "Settle deposit"
     ? sum(accounts.charges.filter(c => c.agreement === x.id), "left") : 0;
   const forms = {
@@ -251,7 +296,7 @@ export default function Editor({
       <p>{tr("Held")} {money(accounts.held[x.id] || 0)} {tr("· Settlement date")} {date(today)}</p>
       {unsettled > 0 && <p className="demo-tip">{tr("Unpaid charges of {{amount}} will remain after settlement. To cover them, close this form and choose Manage deposit → Applied.", { amount: money(unsettled) })}</p>}
       <p className="hint">{tr("Apply any amount toward unpaid charges before settling. Confirm only after returning the remaining funds.")}</p>
-      {field("deduction", "Deduction ($)", "number", "0", true)}
+      {field("deduction", "Deduction ({{currency}})", "number", "0", true)}
       {Number(v.deduction) > 0 && field("reason", "Deduction reason")}
       {refund > 0 && field("method", "Return method", ["Bank transfer", "Cash", "Card", "Check", "Other"], "Bank transfer")}
       {field("reference", "Reference (optional)", "text", "", true)}
@@ -263,10 +308,16 @@ export default function Editor({
       <p>{tr("Cancellation removes the charges from all balances and keeps the bill in the cancelled list.")}</p>
       {field("reason", "Cancellation reason")}
     </>,
+    "Edit conversion": <><p>{names[x.agreement]} · {money(x.amount)} · {date(x.date)}</p>{conversion}</>,
     Property: (
       <>
         {field("name", "Property name")}
         {field("address", "Address")}
+        {k === "Property" && <>
+          {field("country", "Country (optional)", currencyChoices("region"), "", true)}
+          {locked ? <p className="hint">{tr("Currency")} · {x.currency} · {tr("Locked after the first agreement or bill.")}</p>
+            : field("currency", "Currency", currencyChoices())}
+        </>}
         {!x.id && <>
           {field("layout", "Rental type", [["rooms", tr("Multiple rooms")], ["whole", tr("Entire property")]], "rooms")}
           <p className="hint">{v.layout === "whole"
@@ -313,7 +364,7 @@ export default function Editor({
         </div>
         <h3>{tr("Deposit")}</h3>
         <div className="pair">
-          {field("deposit", "Deposit required ($)", "number", 0, true)}
+          {field("deposit", "Deposit required ({{currency}})", "number", 0, true)}
           {field("depositType", "Deposit type", "text", "Security")}
         </div>
         <h3>{tr("Utilities and bills")}</h3>
@@ -372,7 +423,7 @@ export default function Editor({
             </label>
             {v.split === "Manual" &&
               v["share" + a.id] &&
-              field("part" + a.id, "Share ($)", "number")}
+              field("part" + a.id, "Share ({{currency}})", "number")}
           </div>
         ))}
       </>
@@ -482,10 +533,11 @@ export default function Editor({
         "Change rent": "agreements",
         "End agreement": "agreements",
         "Void transaction": "entries",
+        "Edit conversion": "entries",
       }[k];
       if (k === "Settle deposit") {
         const rows = settlement(x, accounts.held[x.id], today, f).map((r, i) => ({
-          ...r, id: crypto.randomUUID(), created: Date.now() + i,
+          ...r, currency, id: crypto.randomUUID(), created: Date.now() + i,
         }));
         const data = { ...db, entries: [...db.entries, ...rows] };
         ledger(data, horizon);
@@ -506,7 +558,7 @@ export default function Editor({
         validateRoom(db.rooms, row);
       }
       if (k === "Property") delete row.layout;
-      if (f.amount) row.amount = cents(f.amount);
+      if (f.amount) row.amount = parseAmount(f.amount);
       if (f.end && f.end < f.start)
         throw Error("End must be on or after start.");
       if (k === "Agreement" || k === "Change rent") {
@@ -525,7 +577,7 @@ export default function Editor({
             end: f.end,
             advance: f.timing === "In advance",
             depositType: v.depositType ?? "Security",
-            deposit: cents(f.deposit || "0"),
+            deposit: parseAmount(f.deposit || "0"),
             arrangements: Object.fromEntries(types.map((t) => [
               t, f.sharing === "no" ? "Not applicable" : f.sharing === "included" ? "Included" : f[t],
             ])),
@@ -549,9 +601,10 @@ export default function Editor({
       if (k === "End agreement") {
         if (f.end < x.terms.at(-1).start)
           throw Error("End cannot precede the latest term.");
-        row.override = f.override === "" ? null : cents(f.override);
+        row.override = f.override === "" ? null : parseAmount(f.override);
       }
       if (table === "agreements") {
+        row.currency = currency;
         if (
           db.agreements.some(
             (a) => a.id !== id && a.room === row.room && overlaps(a, row),
@@ -602,12 +655,13 @@ export default function Editor({
           : split(row.amount, participants.map((a) => ({
               agreement: a.id,
               amount:
-                f.split === "Manual" ? cents(f["part" + a.id]) : undefined,
+                f.split === "Manual" ? parseAmount(f["part" + a.id]) : undefined,
             })),
         );
         row = {
           id,
           property: f.property,
+          currency,
           start: f.start,
           end: f.end,
           due: f.due,
@@ -620,6 +674,16 @@ export default function Editor({
         summary = () => shares.map(
           (s) => names[s.agreement] + (s.days ? " · " + tr("day", { count: s.days }) : "") + " · " + money(s.amount),
         );
+      }
+      if (transactionForm || k === "Edit conversion") {
+        if (!transactionForm) row = { ...db.entries.find(e => e.id === x.id) };
+        row.currency = currency;
+        for (const key of ["conversionMode", "actual", "rate", "quote", "fx"]) delete row[key];
+        if (f.conversionMode === "Actual amount") {
+          row.fx = { currency: quote, actual: minorUnits(f.actual, quote) };
+        } else if (f.conversionMode === "Manual rate") {
+          row.fx = { currency: quote, rate: Number(f.rate) };
+        }
       }
       if (k === "Void transaction")
         row = { ...x, voided: f.reason.trim(), voidDate: today };

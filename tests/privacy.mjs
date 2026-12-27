@@ -19,6 +19,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec("create role service_role bypassrls; alter table auth.users add raw_user_meta_data jsonb");
     await pg.exec(await readFile("supabase/migrations/003_email_reminders.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/004_invitation_mail.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/005_currency.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -144,7 +145,24 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await assert.rejects(accept(), /unavailable/);
     assert.equal((await pg.query("select * from portfolios")).rows.length, 1);
     assert.equal((await pg.query("update portfolios set revision=3 where owner=$1 returning owner", [a])).rows.length, 0);
+    await assert.rejects(pg.exec("insert into exchange_rates(date, quote, rate) values ('2026-01-01','VND',25000)"), /permission denied/);
+    const doc = {
+      ...empty(), properties: [{ id: "p", currency: "VND" }],
+      rooms: [{ id: "room", property: "p" }], tenants: [{ id: "tenant" }],
+      agreements: [{ id: "rent", tenant: "tenant", room: "room", currency: "VND", start: "2026-01-01" }],
+      entries: [{ id: "receipt", agreement: "rent", currency: "VND", fx: { currency: "USD", actual: 300 } }],
+    };
+    const updateDoc = () => pg.query("update portfolios set data=$1 where owner=$2", [JSON.stringify(doc), b]);
+    assert.equal((await updateDoc()).affectedRows, 1);
+    delete doc.entries[0].currency;
+    await assert.rejects(updateDoc(), /Entry currency mismatch/);
+    doc.properties[0].currency = "USD";
+    await assert.rejects(updateDoc(), /Property currency is locked/);
+    await pg.exec("set role service_role");
+    await pg.exec("insert into exchange_rates(date, quote, rate) values ('2026-01-01','VND',25000) on conflict do nothing");
+    await assert.rejects(pg.exec("update exchange_rates set rate=1"), /permission denied/);
     await pg.exec("set role anon");
+    await assert.rejects(pg.exec("select * from exchange_rates"), /permission denied/);
     await assert.rejects(recipients(), /permission denied/);
     await assert.rejects(pg.query("select * from email_reminders"), /permission denied/);
     await assert.rejects(list(), /permission denied/);

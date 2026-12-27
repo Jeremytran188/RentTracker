@@ -1,19 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
 import { deliver, gmailTransport, layout } from "../../mail.mjs";
 import { setTimeout as delay } from "node:timers/promises";
+import { codes, money, withCurrencies } from "../../../currency.mjs";
 import { add, ledger, sum } from "../../../ledger.mjs";
 import { dashboardData } from "../../../dashboard-data.mjs";
 import { preference, translator } from "../../../i18n.mjs";
 import { remindersConfigured } from "../../reminders/config.mjs";
 
 export async function digest(db, today, language, url) {
-  const { charges } = ledger(db, add(today, 365));
+  const { charges } = ledger(db.properties && db.rooms ? withCurrencies(db) : db, add(today, 365));
   const { groups, ending } = dashboardData(charges, [], db.agreements, today);
   if (!groups.All.length && !ending.length) return null;
 
   const code = preference(language);
   const t = await translator(code);
-  const usd = new Intl.NumberFormat(code, { style: "currency", currency: "USD" });
   const sections = [];
   for (const [period, rows] of [
     ["Overdue", groups.Overdue], ["Due today", groups["Due today"]], ["Next 7 days", groups.Upcoming],
@@ -21,11 +21,11 @@ export async function digest(db, today, language, url) {
     if (!rows.length) continue;
     const lines = [];
     for (const type of ["Rent", "Bill"]) {
-      const items = rows.filter(row => row.type === type);
-      if (items.length) {
+      for (const currency of codes(rows.filter(row => row.type === type))) {
+        const items = rows.filter(row => row.type === type && row.currency === currency);
         const amount = sum(items, "left");
         if (!Number.isSafeInteger(amount)) throw Error("Invalid balance");
-        lines.push(`${t(type === "Rent" ? "Rent" : "Bills")} (${items.length}) · ${usd.format(amount / 100)}`);
+        lines.push(`${t(type === "Rent" ? "Rent" : "Bills")} (${items.length}) · ${money(amount, currency, code)}`);
       }
     }
     sections.push([t(period), lines, period === "Overdue" ? "#ac3328" : period === "Due today" ? "#905100" : "#096e5c"]);

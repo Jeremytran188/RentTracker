@@ -51,12 +51,30 @@ Use Payment history to inspect allocations, export payments or void a mistake be
 
 These setup steps are for a separate development checkout. This workspace's existing `.env.local` points to the selected production project. See [Production release](#production-release) before running any write tests.
 
-1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [001_portfolios.sql](supabase/migrations/001_portfolios.sql) and then [002_shared_access.sql](supabase/migrations/002_shared_access.sql) once each. Existing projects with 001 only need 002.
+1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [001_portfolios.sql](supabase/migrations/001_portfolios.sql) and then [002_shared_access.sql](supabase/migrations/002_shared_access.sql) once each. Apply [005_currency.sql](supabase/migrations/005_currency.sql) after the portfolio migrations for currency validation and exchange-rate storage. Migrations 003 and 004 add the optional email features below.
 2. Copy .env.example to .env.local. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to the project URL and public anon or publishable key. Never use a service role key. Restart Next.js.
 3. Enable email and password registration, email confirmations and password recovery. Set the development site URL and allowed redirect URL to http://127.0.0.1:3000. Use separate browser profiles to register two test accounts.
 4. Run the [hosted isolation test](#hosted-isolation-test) before adding records. In the browser, create a property as A and confirm B cannot see it. Test sign-out, reset links and password changes.
 
 Each account owns one JSONB portfolio. Database policies restrict access to the owner and accepted managers. Database checks enforce unique local IDs, record links and non-overlapping room agreements. Charges and allocations are derived from terms, bill shares and dated transactions. Owners and managers making direct database requests can bypass the app's financial validation. This is intended for small portfolios. Cloud writes compare revisions to prevent silently overwriting another session. Reload before retrying conflicts. Demo storage is independent and has no cloud sync.
+
+### Property currencies and financial reports
+
+**Settings → Currency** stores personal defaults for new properties and reporting. Cloud users save these in their own Auth metadata. Local workspaces use browser storage. A manager's preferences are independent of the owner's. On the property form, selecting a country suggests a currency. The currency remains editable until the first agreement or bill. Existing records without a code retain their USD values and gain explicit codes on the next normal save.
+
+**Reports → Original currencies** groups totals by currency. Choose a chart currency to inspect one group. Selecting a reporting currency consolidates totals and charts across properties and updates Dashboard. Filtering to one property, room or agreement uses original amounts. The ledger, reminder emails and payment allocations always use original units.
+
+- Rent received uses each payment date. Expected and covered rent use the scheduled due date. Outstanding balances and future projections use the report cutoff. Today values deposits and credit at today's rate. Converted receipts and charge coverage can differ because the dates differ.
+- For a single receipt, choose **Actual amount** to record a bank conversion or **Manual rate** to enter reporting units per one original unit. Use **Payment history → Details → Edit conversion** to change the override or restore **Automatic**. Each payment can hold one target currency override. Other targets use reference rates. Overrides are shared portfolio records.
+- The rate details show source, dates and direction. Report CSVs retain original amounts and codes. Converted exports include the reporting amount, currency, rate, date and source. On the balances export, the converted amount corresponds to the outstanding column.
+- Automatic conversions use [Frankfurter v2](https://frankfurter.dev/) blended daily reference rates with USD as the pivot. Each line rounds to the reporting currency's smallest unit. Both legs use the same date. The app can use an earlier published daily rate up to seven days back and flags that fallback. If a rate is unavailable, the report shows a warning and falls back to original amounts and exports. Reference conversions are estimates.
+
+#### Exchange-rate setup
+
+1. Apply [005_currency.sql](supabase/migrations/005_currency.sql) once on the intended Supabase project. It adds a server-only rate cache and a validation trigger without rewriting portfolio revisions.
+2. Configure the existing server variables `SUPABASE_SECRET_KEY` and `CRON_SECRET` on Vercel. Keep both private. No Frankfurter key is required. The server sends only dates and currency codes to Frankfurter.
+3. Deploy with [vercel.json](vercel.json). At 00:15 UTC the authenticated `/api/cron/rates` job requests the previous UTC day's rates in one batch. The first stored observation for each date and currency is retained. The app backfills missing historical dates on demand. Current UTC day rates are provisional and share an hourly Next.js cache. Local demos can fetch rates without a database and show when history is unsaved.
+4. Verify a mixed-currency report and inspect the rate dates before relying on the converted values. Keep exported CSVs for fixed copies. A portfolio-only backup does not include the shared exchange-rate cache.
 
 ### Shared access
 
@@ -98,12 +116,12 @@ The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means acce
 
 ## First-release decisions
 
-- Open landlord registration. USD amounts use integer cents. Dates follow the browser's local calendar. Move-in and move-out are inclusive. A room can be rented again the following day.
+- Open landlord registration. Amounts use integer minor units in the property currency. Dates follow the browser's local calendar. Move-in and move-out are inclusive. A room can be rented again the following day.
 - Coverage starts at move-in. The first due date is explicit and takes priority over the advance or arrears label. Weekly and fortnightly periods span 7 and 14 days. Monthly and quarterly coverage and due dates use independent anchors, clamping missing dates to month end and returning to the anchor when possible.
-- Changes start a new schedule on their effective date. The previous period ends the day before. Short periods cost the full rate times occupied days divided by scheduled days, rounded to the nearest cent. End agreement permits a final override. Voiding a targeted payment may be necessary before shortening a paid term.
+- Changes start a new schedule on their effective date. The previous period ends the day before. Short periods cost the full rate times occupied days divided by scheduled days, rounded to the nearest minor unit. End agreement permits a final override. Voiding a targeted payment may be necessary before shortening a paid term.
 - The default schedule looks ahead one year. A later report end extends the projection. Rent payments can target one charge or automatically cover oldest dues including projected charges. Remaining funds appear as credit. Extending the projection can allocate that credit. Voids preserve the original entry and reason. Payment dates cannot be in the future.
 - Agreements ending within 30 days are marked Ending soon and remain in Active and Occupied until move-out. Renew agreement is available for dated agreements and starts a separate agreement the following day by default. Review the copied terms and dates. The original deposit stays on the previous agreement.
-- Shared bills include selected overlapping agreements only. Equal splits assign leftover cents in selection-list order. Occupancy days splits the amount in proportion to each participant’s days in the period, including both endpoints, and allocates leftover cents to the largest fractional shares. Manual shares allow custom amounts. Custom bills use a single shared arrangement category and individual bill names.
+- Shared bills include selected overlapping agreements only. Equal splits assign leftover minor units in selection-list order. Occupancy days splits the amount in proportion to each participant’s days in the period, including both endpoints, and allocates leftover minor units to the largest fractional shares. Manual shares allow custom amounts. Custom bills use a single shared arrangement category and individual bill names.
 - Bills filter by due date. Each bill includes its linked payment history across dates. With a tenant, room or agreement selected, status and collection figures describe the matching shares. Overdue takes precedence over partially paid. Void linked payments or deposit applications before editing or cancelling. Cancelled bills retain their reason under the Cancelled filter and no longer generate charges. Duplicate bill copies the bill forward one month for review.
 - Deposit receipts, returns, deductions and applications have their own balance. Applications reduce a selected charge. **Rent received** counts direct rent receipts. **Rent covered** counts amounts applied to scheduled rent, including advance payments and deposit applications.
 - Deposit balances always show current holdings. Date filters apply to Transaction history. After move-out, use Manage deposit to apply funds to charges first. Settle deposit records any deduction and the return of the remaining balance together, dated today. It does not transfer money.
@@ -116,6 +134,7 @@ The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means acce
 npm test
 npm run build
 npm run test:browser
+npm run test:currency-browser
 ```
 
 The browser test requires Edge and the unconfigured demo server running on port 3000. It uses a fresh browser context. Unit tests include an embedded PostgreSQL instance with stubbed Supabase Auth identities. These checks do not exercise hosted email delivery or production permissions.

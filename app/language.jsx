@@ -79,7 +79,7 @@ export function validationMessage(event) {
     : issue.tooShort ? "Use at least 8 characters."
     : issue.rangeOverflow ? "Maximum allowed: {{limit}}"
     : issue.rangeUnderflow ? "Minimum allowed: {{limit}}"
-    : input.type === "number" ? "Enter a valid amount with up to two decimal places."
+    : input.type === "number" ? "Check the decimal places for this currency."
     : "Check this value.";
   input.setCustomValidity(tr(key, { limit: issue.rangeOverflow ? input.max : input.min }));
   // Clear the temporary error after the browser has displayed the message.

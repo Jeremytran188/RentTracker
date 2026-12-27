@@ -1,4 +1,7 @@
 import { calendarDate as date, tr, locale, chargeName, roomName, transactionName } from "./i18n.mjs";
+import { CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
+import { reportLines, conversionHeaders, conversionCells } from "./exchange.mjs";
+import { codes, decimal, scale, withCurrencies, groupedMoney } from "./currency.mjs";
 import { LanguageSelector } from "./language";
 import ManagerGuide from "./manager-guide";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -26,7 +29,7 @@ import { Agreements, Payments, Bills, Deposits } from "./rental-views";
 import { agreementStatus, matchesWindow, withoutProperty } from "./rental-workflows.mjs";
 import { empty, add, ledger, money, sum, types } from "./ledger.mjs";
 import Dashboard from "./dashboard";
-import { collectedRent, dayGap } from "./dashboard-data.mjs";
+import { collectedRent, dashboardData, dayGap } from "./dashboard-data.mjs";
 import Editor from "./editor";
 import Tenants from "./tenants";
 import Properties from "./properties";
@@ -302,6 +305,7 @@ export default function Workspace({ sample, ...props }) {
       <Portfolio
         key="preview"
         today={props.today}
+        cloud={props.cloud}
         brand={props.brand}
         user={{ id: "preview-" + props.user.id }}
         db={demo}
@@ -347,7 +351,8 @@ function DemoTask({ children, dismiss }) {
 function Portfolio({
   startDemo,
   exitDemo,
-  db,
+  db: raw,
+  cloud,
   save,
   today,
   user,
@@ -358,6 +363,10 @@ function Portfolio({
   access,
   returnHome,
 }) {
+  const db = withCurrencies(raw);
+  const preferences = useCurrencyPreferences(user, cloud, exitDemo);
+  const { defaultCurrency, reportingCurrency } = preferences;
+  const [chartCode, setChartCode] = useState("");
   const workspaceId = shared ? user.id + "/" + shared.owner : user.id;
   const [location, setLocation] = useState(() => {
       const invitation = new URLSearchParams(window.location.search).get("invitation");
@@ -537,8 +546,8 @@ function Portfolio({
   const reported = filteringReport && filters.tenant === receiptTenant &&
     transactions.some((e) => e.id === receipt.id);
   const overdueFilters = { window: "Overdue", category: "Rent" };
-  const rentReceived = sum(payments.filter(e => !e.voided && e.kind === "Rent"));
-  const rentDue = sum(balances.filter(c => c.type === "Rent"), "left");
+  const rentReceived = groupedMoney(payments.filter(collectedRent), "amount", selected);
+  const rentDue = balances.filter(c => c.type === "Rent");
   const foundReceipt = phase === "reports" && page === "Payments" && showHistory &&
     historyRows.some(e => e.id === receipt.id);
   const practiceStep = practiceRental ? Object.keys(practiceRental).length : -1;
@@ -570,6 +579,38 @@ function Portfolio({
       target?.scrollIntoView({ block: "center" });
     });
   }
+  const dashboard = page === "Dashboard";
+  const reporting = page === "Reports";
+  const scope = selected.length ? selected : properties.filter(p => !filters.property || filters.property === p.id);
+  const overview = dashboard && dashboardData(filtered, payments, selected, today);
+  const current = selected.map(a => ({
+    currency: a.currency, credit: credits[a.id], held: accounts.held[a.id],
+  }));
+  const target = (reporting || dashboard) && !filters.property && !filters.room && !filters.agreement
+    ? reportingCurrency : "";
+  const financialPeriod = tab !== "Today" && reporting;
+  // Without an explicit end date, do not include the ledger's one-year projection.
+  const scheduled = financialPeriod ? filtered.filter(c => c.type === "Rent" &&
+    (c.due <= asOf || filters.to || filters.from > asOf)) : [];
+  const lines = !target ? [] : dashboard ? reportLines({
+    receipts: overview.collected, asOf: today,
+    balances: [...overview.overdueRent, ...overview.rentSoon, ...overview.bills],
+  }) : tab === "Today" ? reportLines({ current, asOf: today }) : reportLines({
+    charges: scheduled,
+    receipts: transactions, balances, asOf,
+  });
+  const conversion = useConversion(lines, target, cloud);
+  const converted = conversion.data;
+  const dashboardValues = dashboard && converted &&
+    new Map([...converted.balances, ...converted.receipts].map(r => [r.original, r]));
+  const units = converted ? [target] : codes(scope);
+  const chartCurrency = units.includes(chartCode) ? chartCode : units[0] || defaultCurrency;
+  const chartRows = rows => rows.filter(r => r.currency === chartCurrency);
+  const reportReceipts = converted?.receipts || transactions;
+  const reportBalances = converted?.balances || balances;
+  const reportCurrent = converted?.current || current;
+  const reportCharges = converted?.charges || scheduled;
+  const totalsScope = converted ? [{ currency: target }] : scope;
   const exportButton = (rows) =>
     rows.length > 0 && (
       <button onClick={exportRows}>
@@ -578,7 +619,7 @@ function Portfolio({
     );
   const exportRows = () =>
     download([
-      [
+      [...[
         "Property",
         "Room",
         "Tenant",
@@ -590,8 +631,9 @@ function Portfolio({
         "Voided reason",
         "Held at",
         "Reference",
-      ].map(label => tr(label)),
-      ...(page === "Reports" ? transactions : historyRows).map((e) => {
+        "Currency",
+      ].map(label => tr(label)), ...(converted ? conversionHeaders() : [])],
+      ...(reporting ? transactions : historyRows).map((e, i) => {
         const a = index[e.agreement],
           r = index[a.room];
         return [
@@ -599,13 +641,15 @@ function Portfolio({
           roomName(r),
           names[a.tenant],
           e.date,
-          (e.amount / 100).toFixed(2),
+          decimal(e.amount, e.currency),
           e.kind === "Applied" ? transactionName(e) : tr(e.kind),
           tr(e.method),
           e.note,
           e.voided,
           e.heldAt,
           e.reference,
+          e.currency,
+          ...(converted ? conversionCells(converted.receipts[i], "amount") : []),
         ];
       }),
     ]);
@@ -676,7 +720,7 @@ function Portfolio({
   const remainingDeposit = created && created.deposit - (accounts.held[createdId] || 0);
   const recordFirst = firstRent?.left > 0 && (
     <button className="primary" onClick={() => open("Payment", {}, {
-      agreement: firstAgreement, kind: "Rent", target: firstRent.id, amount: firstRent.left / 100,
+      agreement: firstAgreement, kind: "Rent", target: firstRent.id, amount: firstRent.left / scale(firstRent.currency),
     })}>{tr("Record first payment")}</button>
   );
   const nextActions = created && phase !== "first" && (
@@ -687,7 +731,7 @@ function Portfolio({
       </p>}
       <div>
         {remainingDeposit > 0 && <button onClick={() => open("Deposit", {}, {
-          agreement: createdId, kind: "Received", amount: remainingDeposit / 100,
+          agreement: createdId, kind: "Received", amount: remainingDeposit / scale(created.currency),
         })}>{tr("Record deposit")}</button>}
         {recordFirst}
         {Object.values(created.arrangements).includes("Shared") && (
@@ -751,9 +795,9 @@ function Portfolio({
                 <small>{date(c.due)}</small>
               </span>}
               <span className="value">
-                {money(c.left || c.amount)}
+                {money(c.left || c.amount, c.currency)}
                 {c.left > 0 && c.left < c.amount && (
-                  <small>{dashboard ? tr("of") + " " + money(c.amount) : <>{tr("Remaining")}<br />{tr("Paid")} {money(c.amount - c.left)} {tr("of")} {money(c.amount)}</>}</small>
+                  <small>{dashboard ? tr("of") + " " + money(c.amount, c.currency) : <>{tr("Remaining")}<br />{tr("Paid")} {money(c.amount - c.left, c.currency)} {tr("of")} {money(c.amount, c.currency)}</>}</small>
                 )}
               </span>
               <span>
@@ -779,7 +823,7 @@ function Portfolio({
                         agreement: c.agreement,
                         kind: c.type,
                         target: c.id,
-                        amount: c.left / 100,
+                        amount: c.left / scale(c.currency),
                       },
                     )
                   }
@@ -829,7 +873,7 @@ function Portfolio({
               <small>{date(e.date)}</small>
             </span>
             <strong>
-              {money(e.amount)}
+              {money(e.amount, e.currency)}
               {e.voided && <b>{tr("Voided")}</b>}
             </strong>
             {page !== "Dashboard" && (
@@ -840,18 +884,22 @@ function Portfolio({
                 </p>
                 {e.allocations.map((a) => (
                   <p key={a.charge}>
-                    {tr(a.type)} · {date(a.period)} · {money(a.amount)}
+                    {tr(a.type)} · {date(a.period)} · {money(a.amount, e.currency)}
                   </p>
                 ))}
-                {e.credit > 0 && <p>{tr("Credit")} {money(e.credit)}</p>}
+                {e.fx && <p>{tr("Exchange rate")} · {e.fx.actual != null
+                  ? tr("Actual amount") + " · " + money(e.fx.actual, e.fx.currency)
+                  : "1 " + e.currency + " = " + e.fx.rate + " " + e.fx.currency}</p>}
+                {e.credit > 0 && <p>{tr("Credit")} {money(e.credit, e.currency)}</p>}
                 {e.voided ? (
                   <p>
                     {tr("Voided")} {date(e.voidDate)} · {e.voided}
                   </p>
                 ) : (
-                  <button onClick={() => open("Void transaction", e)}>
-                    {tr("Void transaction")}
-                  </button>
+                  <>
+                    <button onClick={() => open("Edit conversion", e)}>{tr("Edit conversion")}</button>
+                    <button onClick={() => open("Void transaction", e)}>{tr("Void transaction")}</button>
+                  </>
                 )}
               </details>
             )}
@@ -868,7 +916,6 @@ function Portfolio({
         ));
   }
 
-  const dashboard = page === "Dashboard";
   const welcome =
     dashboard && !filters.setup && !properties.length && !tenants.length &&
     !agreements.length;
@@ -1009,7 +1056,7 @@ function Portfolio({
           <i>{(user.email || "Demo")[0].toUpperCase()}</i>
           <span>
             {user.email || (exitDemo ? tr("Demo workspace") : tr("Local workspace"))}
-            <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")} · USD</small>
+            <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")} · {defaultCurrency}</small>
           </span>
         </button>
       </aside>
@@ -1059,7 +1106,7 @@ function Portfolio({
                 {recordFirst ? (
                   <>
                     <p>{tr("Now record the first rent payment of {{amount}} from {{name}}.", {
-                      amount: money(firstRent.left), name: names[index[firstAgreement].tenant],
+                      amount: money(firstRent.left, firstRent.currency), name: names[index[firstAgreement].tenant],
                     })}</p>
                     {recordFirst}
                   </>
@@ -1094,9 +1141,9 @@ function Portfolio({
                 {receipt ? reported ? (
                   <div>
                     <h2 id="task-title">{tr("Read {{name}}’s rent totals", { name: names[receiptTenant] })}</h2>
-                    <p>{tr("Rent received is {{total}}, including the {{amount}} you just recorded.", { total: money(rentReceived), amount: money(receipt.amount) })}</p>
-                    <p>{rentDue
-                      ? <>{tr("Rent due & overdue shows {{amount}} still unpaid.", { amount: money(rentDue) })}</>
+                    <p>{tr("Rent received is {{total}}, including the {{amount}} you just recorded.", { total: rentReceived, amount: money(receipt.amount, receipt.currency) })}</p>
+                    <p>{rentDue.length
+                      ? <>{tr("Rent due & overdue shows {{amount}} still unpaid.", { amount: groupedMoney(rentDue, "left", selected) })}</>
                       : tr("All rent due for this period is paid.")}</p>
                   </div>
                 ) : filteringReport ? (
@@ -1108,7 +1155,7 @@ function Portfolio({
                   <>
                     <div>
                       <h2 id="task-title">{tr("Payment recorded")}</h2>
-                      <p>{tr("You recorded {{amount}} in rent. Open Reports to find this payment among all your rentals.", { amount: money(receipt.amount) })}</p>
+                      <p>{tr("You recorded {{amount}} in rent. Open Reports to find this payment among all your rentals.", { amount: money(receipt.amount, receipt.currency) })}</p>
                     </div>
                     <button className="primary" onClick={() => go("Reports")}>
                       {tr("Open Reports")} <ChevronRight size={16} />
@@ -1117,7 +1164,7 @@ function Portfolio({
                 ) : recording ? (
                   <div>
                     <h2 id="task-title">{tr("Record a rent payment")}</h2>
-                    <p>{tr("Select Record beside {{name}} for the {{amount}} rent due {{date}}.", { name: names[practice.agreement], amount: money(practice.left), date: date(practice.due) })}</p>
+                    <p>{tr("Select Record beside {{name}} for the {{amount}} rent due {{date}}.", { name: names[practice.agreement], amount: money(practice.left, practice.currency), date: date(practice.due) })}</p>
                   </div>
                 ) : practice ? (
                   <>
@@ -1150,7 +1197,7 @@ function Portfolio({
                 <header><small>{progress} · {tr("Payments")}</small>{endButton}</header>
                 <h2 id="task-title">{tr("Payment recorded")}</h2>
                 <p>{tr("You recorded {{amount}} from {{name}}. Next, learn how to invite a manager.", {
-                  amount: money(receipt.amount), name: names[receiptTenant],
+                  amount: money(receipt.amount, receipt.currency), name: names[receiptTenant],
                 })}</p>
                 <button className="primary" onClick={() => changeTour({ phase: "manager" })}>{tr("Continue")}</button>
               </DemoTask>
@@ -1201,7 +1248,7 @@ function Portfolio({
           )}
           {!needsSetup && (!dashboard || selected.length > 0) && primary}
           {!needsSetup && page === "Reports" && tab !== "Today" && (
-            <button className="primary" onClick={() => exportDialog.current.showModal()}>
+            <button className="primary" disabled={conversion.loading} onClick={() => exportDialog.current.showModal()}>
               <Download size={16} /> {tr("Export CSV")}
             </button>
           )}
@@ -1261,9 +1308,13 @@ function Portfolio({
           </article>
         )}
         {dashboard && !needsSetup && (
-          <Dashboard key={filters.property || "all"} property={filters.property}
-            {...{ today, filtered, payments, selected, inventory, names, pointing, overdueFilters,
-              go, jump, panel, blank, person, date, chargeList, history, rentOut }} />
+          <>
+          {!filters.property && (codes(scope).length > 1 || target) &&
+            <div className="fx-options"><CurrencySelector preferences={preferences} /></div>}
+          <ConversionDetails conversion={conversion} target={target} />
+          <Dashboard data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}
+            {...{ today, inventory, names, pointing, overdueFilters,
+              go, jump, panel, blank, person, date, chargeList, history, rentOut }} /></>
         )}
         {page === "Properties" && (
           <Properties practiceProperty={practiceStep === 1 ? practiceRental.property : null}
@@ -1308,11 +1359,21 @@ function Portfolio({
                   exportDialog.current.close();
                 }}>{tr("Transactions (")}{transactions.length})</button>
                 <button disabled={!balances.length} onClick={() => {
-                  download(balanceRows(balances, index, asOf), "outstanding-balances.csv");
+                  download(balanceRows(balances, index, asOf, converted?.balances), "outstanding-balances.csv");
                   exportDialog.current.close();
                 }}>{tr("Outstanding balances (")}{balances.length})</button>
               </div>
             </dialog>
+            {!filters.property && !filters.room && !filters.agreement &&
+              <div className="fx-options">
+                <CurrencySelector preferences={preferences} />
+                {units.length > 1 && tab !== "Today" && <label>{tr("Chart currency")}
+                  <select value={chartCurrency} onChange={e => setChartCode(e.target.value)}>
+                    {units.map(code => <option key={code}>{code}</option>)}
+                  </select>
+                </label>}
+              </div>}
+            <ConversionDetails conversion={conversion} target={target} />
             <div className="switcher report-tabs" role="group" aria-label={tr("Report view")}>
               {["Overview", "Outstanding", "Today"].map(name =>
                 <button key={name} aria-pressed={tab === name}
@@ -1325,19 +1386,29 @@ function Portfolio({
               <p className="hint">
                 {tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}
               </p>
-              <div className="summary">
-                <span>{tr("Rent received")} <strong>{money(rentReceived)}</strong>
-                  {jump("Payments", { ...throughReport, view: "history", collected: true }, "Payment history")}
-                </span>
-                <span>{tr("Rent due & overdue")} <strong>{money(rentDue)}</strong></span>
-                <span>{tr("Bills due & unpaid")} <strong>{money(sum(balances.filter(c => c.type === "Bill"), "left"))}</strong></span>
-              </div>
+              {units.map(unit => {
+                const receipts = reportReceipts.filter(e => e.currency === unit && collectedRent(e));
+                const expected = reportCharges.filter(c => c.currency === unit);
+                const due = reportBalances.filter(c => c.currency === unit);
+                return <div className="summary rent-summary" key={unit}>
+                  <span>{tr("Rent received")} <strong>{money(sum(receipts), unit)}</strong>
+                    {units.length === 1 && jump("Payments", { ...throughReport, view: "history", collected: true }, "Payment history")}
+                  </span>
+                  <span>{tr("Rent due & overdue")} <strong>{money(sum(due.filter(c => c.type === "Rent"), "left"), unit)}</strong></span>
+                  <span>{tr("Bills due & unpaid")} <strong>{money(sum(due.filter(c => c.type === "Bill"), "left"), unit)}</strong></span>
+                  <span>{tr("Expected rent")} <strong>{money(sum(expected), unit)}</strong></span>
+                  <span>{tr("Rent covered")} <strong>{money(sum(expected) - sum(expected, "left"), unit)}</strong></span>
+                </div>;
+              })}
+              {units.length > 1 && jump("Payments", { ...throughReport, view: "history", collected: true }, "Payment history")}
             </>}
-            <ReportCharts key={JSON.stringify(filters)}
+            <ReportCharts key={JSON.stringify(filters) + chartCurrency} currency={chartCurrency}
                 viewUnpaid={tenant => go("Payments", { ...throughReport, tenant, category: "Outstanding" })}
-                {...{ filters, today, index, inventory, selected, tab, balances, asOf, names, date }}
-                credit={selected.reduce((n, a) => n + credits[a.id], 0)}
-                charges={filtered} receipts={transactions} />
+                {...{ filters, today, index, inventory, selected, tab, asOf, names, date }}
+                credit={groupedMoney(reportCurrent, "credit", totalsScope)}
+                held={groupedMoney(reportCurrent, "held", totalsScope)}
+                balances={chartRows(reportBalances)}
+                charges={chartRows(reportCharges)} receipts={chartRows(reportReceipts)} />
             {tab !== "Today" && jump("Payments", reportScope, "View all matching charges")}
           </>
         )}
@@ -1374,12 +1445,16 @@ function Portfolio({
             <LanguageSelector />
           </div>,
         )}
+        {page === "Settings" && panel("Currency", <div className="fx-options">
+          <CurrencySelector preferences={preferences} property />
+          <CurrencySelector preferences={preferences} />
+        </div>)}
         {page === "Settings" && access}
       </main>
       {action && (
         <Editor
           key={action.kind}
-          {...{ action, db, today, names, accounts, horizon, practiceHint, progress }}
+          {...{ action, db, today, names, accounts, horizon, practiceHint, progress, defaultCurrency, reportingCurrency }}
           guidedPayment={action.kind === "Payment" && (collecting || phase === "first")}
           save={async (data) => {
             await save(data);
@@ -1431,6 +1506,7 @@ function Portfolio({
                 Payment: "Payment recorded",
                 Deposit: "Deposit transaction recorded",
                 "Void transaction": "Transaction voided",
+                "Edit conversion": "Exchange rate saved",
                 "Change rent": "Rent updated",
                 "End agreement": "Agreement updated",
               }[action.kind] || action.kind + " saved",

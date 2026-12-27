@@ -1,4 +1,5 @@
-import { tr, locale } from "./i18n.mjs";
+import { money } from "./currency.mjs";
+import { tr } from "./i18n.mjs";
 export const tables = [
   "properties",
   "rooms",
@@ -10,24 +11,7 @@ export const tables = [
 export const empty = () => Object.fromEntries(tables.map((k) => [k, []]));
 export const types = ["Electricity", "Water", "Gas", "Wi-Fi", "Custom"];
 export const frequencies = ["Weekly", "Fortnightly", "Monthly", "Quarterly"];
-const currencies = new Map();
-export function money(n) {
-  const code = locale();
-  if (!currencies.has(code)) {
-    currencies.set(code, new Intl.NumberFormat(code, {
-      style: "currency",
-      currency: "USD",
-      currencyDisplay: code === "en" ? "symbol" : "code",
-    }));
-  }
-  return currencies.get(code).format(n / 100);
-}
-export function cents(s) {
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(s))
-    throw Error("Enter a valid amount with up to two decimal places.");
-  const [a, b = ""] = String(s).split(".");
-  return Number(a) * 100 + Number(b.padEnd(2, "0"));
-}
+export { money, minorUnits as cents } from "./currency.mjs";
 export const iso = (d) => d.toISOString().slice(0, 10);
 export const add = (s, n) => iso(new Date(Date.parse(s) + 86400000 * n));
 export function advance(s, f, n) {
@@ -62,19 +46,20 @@ export function schedule(a, horizon) {
         id: a.id + ":" + start,
         agreement: a.id,
         type: "Rent",
+        currency: a.currency || "USD",
         start,
         end,
         due,
         amount: override ? a.override : prorated,
         calculation:
           used !== days || override
-            ? money(t.amount) +
+            ? money(t.amount, a.currency) +
               " × " +
               used +
               "/" +
               days +
               " = " +
-              money(prorated) +
+              money(prorated, a.currency) +
               (override ? " " + tr("(adjusted)") : "")
             : "",
       });
@@ -102,21 +87,25 @@ export function ledger(db, horizon) {
     const start = e.target.split(":")[1];
     if (start > (through[e.agreement] || horizon)) through[e.agreement] = start;
   }
+  const units = new Map(db.agreements.map(a => [a.id, a.currency || "USD"]));
   const charges = db.agreements.flatMap((a) =>
     schedule(a, through[a.id] || horizon),
   );
   for (const b of db.bills) {
     if (b.cancelled) continue;
-    for (const s of b.shares)
+    for (const s of b.shares) {
+      if (b.currency && b.currency !== units.get(s.agreement)) throw Error("Currency mismatch.");
       charges.push({
         ...b,
         ...s,
+        currency: units.get(s.agreement),
         id: b.id + ":" + s.agreement,
         type: "Bill",
         billId: b.id,
         label: b.label || b.kind,
         customLabel: !!b.label,
       });
+    }
   }
   charges.sort(
     (a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id),
@@ -129,7 +118,9 @@ export function ledger(db, horizon) {
   for (const e of [...db.entries].sort(
     (a, b) => a.date.localeCompare(b.date) || a.created - b.created,
   )) {
-    const row = { ...e, allocations: [] };
+    const currency = units.get(e.agreement);
+    if (e.currency && e.currency !== currency) throw Error("Currency mismatch.");
+    const row = { ...e, currency, allocations: [] };
     entries.push(row);
     if (e.voided) continue;
     const id = e.agreement;

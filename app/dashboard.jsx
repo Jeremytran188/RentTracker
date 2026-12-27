@@ -1,19 +1,19 @@
 import { tr, percentText } from "./i18n.mjs";
 import { useState } from "react";
 import { ArrowUp, ArrowUpRight, CalendarDays, CircleCheck, ReceiptText, Wallet } from "lucide-react";
-import { money, sum } from "./ledger.mjs";
-import { dashboardData, dayGap } from "./dashboard-data.mjs";
+import { groupedMoney } from "./currency.mjs";
+import { dayGap } from "./dashboard-data.mjs";
 import { occupancy } from "./room-status.mjs";
 
 const count = (rows, noun) => tr(noun, { count: rows.length });
 
 export default function Dashboard({
-  today, property, filtered, payments, selected, inventory, names, pointing, overdueFilters,
+  today, property, data, scope, conversion, inventory, names, pointing, overdueFilters,
   go, jump, panel, blank, person, date, chargeList, history, rentOut,
 }) {
   const [group, setGroup] = useState("All");
   const { through, monthStart, recent, overdueRent, rentSoon, bills, collected, ending, groups } =
-    dashboardData(filtered, payments, selected, today);
+    data;
   const rooms = inventory.filter(row => !property || row.room.property === property);
   const summary = occupancy(rooms);
   const vacant = rooms.filter(row => row.status === "Vacant");
@@ -25,12 +25,15 @@ export default function Dashboard({
     Upcoming: "Next 7 days",
   };
 
-  function metric(title, amount, detail, filters, Icon, late = false) {
+  function metric(title, items, detail, filters, Icon, late = false) {
+    const field = items === collected ? "amount" : "left";
+    const rows = conversion ? items.map(row => conversion.get(row)) : items;
+    const amount = groupedMoney(rows, field, scope);
     return (
       <button className="metric" onClick={() => go("Payments", { ...filters, property })}
         data-guided={pointing && late ? "true" : undefined}>
         <span><Icon />{tr(title)}</span>
-        <strong className={late && amount ? "late-amount" : undefined}>{money(amount)}</strong>
+        <strong className={late && items.length ? "late-amount" : undefined}>{amount}</strong>
         <small>{detail}</small>
         <ArrowUpRight size={17} />
         {pointing && late && (
@@ -44,12 +47,12 @@ export default function Dashboard({
 
   return <>
     <div className="metrics">
-      {metric("Overdue rent", sum(overdueRent, "left"), count(overdueRent, "late charge"), overdueFilters, Wallet, true)}
-      {metric("Rent due soon", sum(rentSoon, "left"), date(today) + " – " + date(through),
+      {metric("Overdue rent", overdueRent, count(overdueRent, "late charge"), overdueFilters, Wallet, true)}
+      {metric("Rent due soon", rentSoon, date(today) + " – " + date(through),
         { window: "UpcomingRent", category: "Rent" }, CalendarDays)}
-      {metric("Unpaid bills", sum(bills, "left"), count(bills, "unpaid share"),
+      {metric("Unpaid bills", bills, count(bills, "unpaid share"),
         { category: "Bill" }, ReceiptText)}
-      {metric("Rent received", sum(collected), count(collected, "payment") + " · " + tr("This month"),
+      {metric("Rent received", collected, count(collected, "payment") + " · " + tr("This month"),
         { from: monthStart, to: today, view: "history", collected: true }, CircleCheck)}
     </div>
     <div className="columns">

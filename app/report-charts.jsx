@@ -1,13 +1,15 @@
 import { tr, locale, chargeName, percentText } from "./i18n.mjs";
 import { useState } from "react";
-import { money } from "./ledger.mjs";
+import { scale, groupedMoney } from "./currency.mjs";
+import { money as formatAmount } from "./ledger.mjs";
 import { reportData } from "./report-data.mjs";
 import { occupancy } from "./room-status.mjs";
 import styles from "./report-charts.module.css";
 
-function Trend({ rows, line = false }) {
+function Trend({ rows, currency, line = false }) {
+  const money = n => formatAmount(n, currency);
   const compact = new Intl.NumberFormat(locale(), {
-    style: "currency", currency: "USD", notation: "compact", maximumSignificantDigits: 3,
+    style: "currency", currency, notation: "compact", maximumSignificantDigits: 3,
   });
   const [hover, setHover] = useState(null);
   const value = (r) => line ? r.received : r.expected;
@@ -31,7 +33,7 @@ function Trend({ rows, line = false }) {
         </div>
         <div className={styles.plot} onMouseLeave={() => setHover(null)}>
           <div className={styles.axis}>
-            {[1, 0.5, 0].map((v) => <div key={v}>{compact.format(Math.round(max * v) / 100)}</div>)}
+            {[1, 0.5, 0].map((v) => <div key={v}>{compact.format(Math.round(max * v) / scale(currency))}</div>)}
           </div>
           <div className={styles.columns}>
             {line && <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -57,7 +59,7 @@ function Trend({ rows, line = false }) {
   );
 }
 
-function Ranking({ title, hint, rows, empty, onSelect, selectedId }) {
+function Ranking({ currency, originals, title, hint, rows, empty, onSelect, selectedId }) {
   return <article>
     <h2>{title}</h2>
     <p>{hint}</p>
@@ -65,8 +67,8 @@ function Ranking({ title, hint, rows, empty, onSelect, selectedId }) {
     <ul>
       {rows.map(({ id, name, amount }) => <li key={id}>
         <div>{onSelect ? <button className={styles.tenant} aria-expanded={selectedId === id}
-          onClick={() => onSelect(id)}>{name}</button> : name}<strong>{money(amount)}</strong></div>
-        <div className={styles.track}><div style={{ width: amount / rows[0].amount * 100 + "%" }} /></div>
+          onClick={() => onSelect(id)}>{name}</button> : name}<strong>{originals?.has(id) && <small>{originals.get(id)} · </small>}{formatAmount(amount, currency)}</strong></div>
+        <div className={styles.track}><div style={{ width: amount / (rows[0].amount || 1) * 100 + "%" }} /></div>
       </li>)}
     </ul>
   </article>;
@@ -75,11 +77,19 @@ function Ranking({ title, hint, rows, empty, onSelect, selectedId }) {
 export default function ReportCharts(props) {
   const [offset, setOffset] = useState(0);
   const { rows, earlier, tenants, properties } = reportData(props, offset);
-  const { inventory, selected, filters, tab, balances, index, names, date, asOf, credit } = props;
+  const { inventory, selected, filters, tab, balances, index, names, date, asOf, credit, held, currency } = props;
+  const originals = new Map();
+  for (const e of props.receipts) {
+    if (!e.original || e.original.currency === currency || e.voided || e.kind !== "Rent") continue;
+    const id = index[index[e.agreement].room].property;
+    if (!originals.has(id)) originals.set(id, []);
+    originals.get(id).push(e.original);
+  }
+  for (const [id, items] of originals) originals.set(id, groupedMoney(items));
   const [tenant, setTenant] = useState("");
   if (tab === "Outstanding") return (
     <section className={styles.charts}>
-      <Ranking title={tr("Outstanding by tenant")} hint={tr("Unpaid rent and bills due in the selected period through {{date}}. Select a tenant to see charges.", { date: date(asOf) })}
+      <Ranking currency={currency} title={tr("Outstanding by tenant")} hint={tr("Unpaid rent and bills due in the selected period through {{date}}. Select a tenant to see charges.", { date: date(asOf) })}
         rows={tenants} empty={tr("No outstanding balances.")} selectedId={tenant}
         onSelect={id => setTenant(tenant === id ? "" : id)} />
       {tenant && <article className={styles.details}>
@@ -87,7 +97,7 @@ export default function ReportCharts(props) {
         {balances.filter(c => index[c.agreement].tenant === tenant).map(c =>
           <div className="row" key={c.id}>
             <span>{chargeName(c)} · {names[index[c.agreement].room]}<small>{tr("Due")} {date(c.due)}</small></span>
-            <strong>{money(c.left)}</strong>
+            <strong>{c.original && c.original.currency !== currency && formatAmount(c.original.left, c.original.currency) + " · "}{formatAmount(c.left, currency)}</strong>
           </div>)}
         <button className="link" onClick={() => props.viewUnpaid(tenant)}>
           {tr("View unpaid charges for {{name}}", { name: names[tenant] })}
@@ -104,10 +114,10 @@ export default function ReportCharts(props) {
       </>}
     </div>
     {!!rows.length && <div className={styles.trends}>
-      <Trend rows={rows} />
-      <Trend rows={rows} line />
+      <Trend currency={currency} rows={rows} />
+      <Trend currency={currency} rows={rows} line />
     </div>}
-    <Ranking title={tr("Rent received by property")} hint={tr("Direct rent receipts for the full selected period.")}
+    <Ranking currency={currency} originals={originals} title={tr("Rent received by property")} hint={tr("Direct rent receipts for the full selected period.")}
       rows={properties} empty={tr("No rent received.")} />
   </section>;
   const rooms = inventory.filter(({ room: r }) =>
@@ -120,7 +130,9 @@ export default function ReportCharts(props) {
       <article>
         <h2>{tr("Current advance credit")}</h2>
         <p>{tr("Unallocated rent across matching agreements.")}</p>
-        <strong className={styles.credit}>{money(credit)}</strong>
+        <strong className={styles.credit}>{credit}</strong>
+        <h3>{tr("Deposit held")}</h3>
+        <strong className={styles.credit}>{held}</strong>
       </article>
       <article>
         <h2>{tr("Room occupancy")}</h2>

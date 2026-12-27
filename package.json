@@ -6,6 +6,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "node --test tests/*.mjs",
+    "test:currency-browser": "node tests/currency-browser.js",
     "test:browser": "node tests/browser.js",
     "test:i18n": "node --test tests/i18n.mjs",
     "test:i18n-browser": "node tests/i18n-browser.js",

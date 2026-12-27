@@ -1,4 +1,5 @@
 import { calendarDate, tr } from "./i18n.mjs";
+import { scale, groupedMoney } from "./currency.mjs";
 import { add, money, sum } from "./ledger.mjs";
 import { Actions } from "./properties";
 import { agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
@@ -26,8 +27,8 @@ export function Agreements({ selected, accounts, today, names, index, date, open
     const last = a.terms.at(-1);
     const renew = () => open("Agreement", {}, {
       renewal: true, tenant: a.tenant, property: index[a.room].property, room: a.room,
-      start: add(a.end, 1), amount: last.amount / 100, frequency: last.frequency,
-      timing: a.advance ? "In advance" : "In arrears", deposit: a.deposit / 100,
+      start: add(a.end, 1), amount: last.amount / scale(a.currency), frequency: last.frequency,
+      timing: a.advance ? "In advance" : "In arrears", deposit: a.deposit / scale(a.currency),
       depositType: a.depositType, ...a.arrangements,
     });
     return <article className={styles.card} key={a.id}>
@@ -43,9 +44,9 @@ export function Agreements({ selected, accounts, today, names, index, date, open
       {a.id === createdId && nextActions}
       <div className={styles.facts}>
         <span>{status === "Ended" ? tr("Final rent") : status === "Upcoming" ? tr("Starting rent") : tr("Current rent")}
-          <strong>{money(term.amount)} · {tr(term.frequency)}</strong></span>
+          <strong>{money(term.amount, a.currency)} · {tr(term.frequency)}</strong></span>
         <span>{tr("Next rent due")}<strong>{next ? date(next.due) : tr("None scheduled")}</strong></span>
-        <span>{tr("Outstanding through today")}<strong>{money(balance)}</strong></span>
+        <span>{tr("Outstanding through today")}<strong>{money(balance, a.currency)}</strong></span>
       </div>
       <div className={styles.links}>
         <span>{date(a.start)} – {a.end ? date(a.end) : tr("Ongoing")}</span>
@@ -55,7 +56,7 @@ export function Agreements({ selected, accounts, today, names, index, date, open
       <details className={styles.details}>
         <summary>{tr("Rent terms and bill arrangements")}</summary>
         <p>{a.advance ? tr("In advance") : tr("In arrears")} · {describeBills(a.arrangements)}</p>
-        {a.terms.map(t => <p key={t.start}>{tr("From")} {date(t.start)} · {money(t.amount)} {tr(t.frequency)} {tr("· First due")} {date(t.due)}</p>)}
+        {a.terms.map(t => <p key={t.start}>{tr("From")} {date(t.start)} · {money(t.amount, a.currency)} {tr(t.frequency)} {tr("· First due")} {date(t.due)}</p>)}
       </details>
     </article>;
   });
@@ -92,14 +93,14 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
       </header>
       <div className={styles.links}>
         <span>{date(b.start)} – {date(b.end)} · {tr("Due")} {date(b.due)}</span>
-        {(scoped || b.cancelled) && <strong>{tr("Full bill")} {money(b.amount)}</strong>}
+        {(scoped || b.cancelled) && <strong>{tr("Full bill")} {money(b.amount, b.currency)}</strong>}
       </div>
       {b.cancelled ? <p className={styles.note}>{tr("Cancelled")} {date(b.cancelled)} · {b.cancelReason}</p> : <>
         {scoped && <p className={styles.note}>{tr("Status, collections and remaining balance apply to the selected shares.")}</p>}
         <div className={styles.facts}>
-          <span>{scoped ? tr("Selected shares") : tr("Full bill")} <strong>{money(total)}</strong></span>
-          <span>{tr("Collected")}<strong>{money(paid)}</strong></span>
-          <span>{tr("Remaining")}<strong>{money(remaining)}</strong></span>
+          <span>{scoped ? tr("Selected shares") : tr("Full bill")} <strong>{money(total, b.currency)}</strong></span>
+          <span>{tr("Collected")}<strong>{money(paid, b.currency)}</strong></span>
+          <span>{tr("Remaining")}<strong>{money(remaining, b.currency)}</strong></span>
         </div>
         <progress className={styles.progress} aria-label={tr("Share collection")} max={total} value={paid} />
         <details open className={styles.details}>
@@ -120,15 +121,15 @@ export function Deposits({ selected, accounts, today, person, open, history, dep
   const activity = new Set(accounts.entries.filter(e => !["Rent", "Bill"].includes(e.kind)).map(e => e.agreement));
   const rows = selected.map(a => {
     const held = accounts.held[a.id];
-    return { a, held, ...depositState(a, held, today, activity.has(a.id)) };
+    return { a, currency: a.currency, held, ...depositState(a, held, today, activity.has(a.id)) };
   }).sort((a,b) => Number(b.status === "Return pending") - Number(a.status === "Return pending"));
   return <>
     <Tabs {...{ filters, update }} labels={["Balances", "Transaction history"]} />
     {filters.view === "history" ? panel("Deposit history", history(dep)) : <>
       <div className="summary">
-        <span>{tr("Currently held")}<strong>{money(sum(rows, "held"))}</strong></span>
-        <span>{tr("Still required")}<strong>{money(sum(rows, "missing"))}</strong></span>
-        <span>{tr("Return pending")}<strong>{money(sum(rows.filter(r => r.status === "Return pending"), "held"))}</strong></span>
+        <span>{tr("Currently held")}<strong>{groupedMoney(rows, "held")}</strong></span>
+        <span>{tr("Still required")}<strong>{groupedMoney(rows, "missing")}</strong></span>
+        <span>{tr("Return pending")}<strong>{groupedMoney(rows.filter(r => r.status === "Return pending"), "held", rows)}</strong></span>
       </div>
       {panel("Deposit balances", !rows.length ? blank("No agreements match these filters.") :
         rows.map(({ a, held, status, missing }) => {
@@ -136,16 +137,16 @@ export function Deposits({ selected, accounts, today, person, open, history, dep
           const exempt = status === "No deposit required";
           const record = () => open("Deposit", {}, {
             agreement: a.id, kind: missing ? "Received" : "Returned",
-            amount: missing ? missing / 100 : "",
+            amount: missing ? missing / scale(a.currency) : "",
           });
           return <div key={a.id} className={styles.deposit}>
             {person(a.id)}
             <div>
               <Status value={status} />
-              {!exempt && <small>{a.depositType === "Security" ? tr("Security") : a.depositType} {tr("· Required")} {money(a.deposit)}</small>}
+              {!exempt && <small>{a.depositType === "Security" ? tr("Security") : a.depositType} {tr("· Required")} {money(a.deposit, a.currency)}</small>}
               <small>{calendarDate(a.start)} – {calendarDate(a.end) || tr("Ongoing")}</small>
             </div>
-            {!exempt && <div><strong>{tr("Held")} {money(held)}</strong>{!!missing && <small>{tr("Remaining")} {money(missing)}</small>}</div>}
+            {!exempt && <div><strong>{tr("Held")} {money(held, a.currency)}</strong>{!!missing && <small>{tr("Remaining")} {money(missing, a.currency)}</small>}</div>}
             {!exempt && <div className={styles.buttons}>
               {pending && <button onClick={() => open("Settle deposit", a)}>{tr("Settle deposit")}</button>}
               {status === "Settled" ? <button onClick={() => update({ ...filters, agreement: a.id, view: "history", from: "", to: "" })}>{tr("View history")}</button>
@@ -159,14 +160,14 @@ export function Deposits({ selected, accounts, today, person, open, history, dep
 
 export function Payments({ filters, update, today, scopedCharges, visibleCharges, selected, accounts, historyRows, history, exportButton, panel, chargeList }) {
   const showHistory = filters.view === "history";
-  const credit = selected.reduce((n,a) => n + accounts.credits[a.id], 0);
+  const credit = selected.map(a => ({ currency: a.currency, amount: accounts.credits[a.id] }));
   const windows = ["Overdue", "Due today", "Next 7 days"];
   // Quick dates replace the active period, so their totals must do the same.
   const types = scopedCharges.filter(c => !filters.category || filters.category === "Outstanding" || c.type === filters.category);
   const sort = filters.sort || "Due date";
   const displayed = [...visibleCharges];
-  if (sort === "Highest amount") displayed.sort((a,b) => (b.left || b.amount) - (a.left || a.amount));
-  if (sort === "Lowest amount") displayed.sort((a,b) => (a.left || a.amount) - (b.left || b.amount));
+  if (sort === "Highest amount") displayed.sort((a,b) => a.currency.localeCompare(b.currency) || (b.left || b.amount) - (a.left || a.amount));
+  if (sort === "Lowest amount") displayed.sort((a,b) => a.currency.localeCompare(b.currency) || (a.left || a.amount) - (b.left || b.amount));
   if (sort === "Latest due") displayed.reverse();
   return <>
     <Tabs {...{ filters, update }} switchTab={switchPaymentTab} labels={["Charges", "Payment history"]} />
@@ -175,9 +176,9 @@ export function Payments({ filters, update, today, scopedCharges, visibleCharges
       <div className={styles.windows}>
         {windows.map(label => <button key={label} aria-pressed={filters.window === label}
           onClick={() => update({ ...filters, from: "", to: "", custom: false, window: filters.window === label ? "" : label })}>
-          {tr(label)}<strong>{money(sum(types.filter(c => paymentWindow(c, today) === label), "left"))}</strong>
+          {tr(label)}<strong>{groupedMoney(types.filter(c => paymentWindow(c, today) === label), "left", selected)}</strong>
         </button>)}
-        <div>{tr("Advance credit")}<strong>{money(credit)}</strong></div>
+        <div>{tr("Advance credit")}<strong>{groupedMoney(credit)}</strong></div>
       </div>
       <div className={styles.tools}>
         <select aria-label={tr("Charges")} value={filters.category || (filters.window ? "Outstanding" : "")}
@@ -189,7 +190,7 @@ export function Payments({ filters, update, today, scopedCharges, visibleCharges
           {["Due date", "Latest due", "Highest amount", "Lowest amount"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
         </select>
       </div>
-      {panel(filters.window || filters.category ? tr("{{amount}} outstanding", { amount: money(sum(displayed, "left")) }) : "All charges", chargeList(displayed))}
+      {panel(filters.window || filters.category ? tr("{{amount}} outstanding", { amount: groupedMoney(displayed, "left", selected) }) : "All charges", chargeList(displayed))}
     </>}
   </>;
 }
