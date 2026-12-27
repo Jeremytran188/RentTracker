@@ -88,7 +88,7 @@ function ReportSummary({ tab, totals, currency, onSelect, history }) {
     else if (row.bottom > bounds.bottom) box.scrollTop += row.bottom - bounds.bottom;
   }, [currency, totals.length]);
   const columns = tab === "Today" ? [
-    ["credit", tr("Current advance credit")], ["held", tr("Deposit held")],
+    ["prepaid", tr("Prepaid rent")], ["credit", tr("Unallocated credit")], ["held", tr("Deposit held")],
   ] : tab === "Outstanding" ? [
     ["rent", tr("Unpaid rent")], ["bills", tr("Unpaid bills")],
   ] : [
@@ -96,7 +96,7 @@ function ReportSummary({ tab, totals, currency, onSelect, history }) {
     ["bills", tr("Bills due & unpaid")], ["expected", tr("Expected rent")],
     ["covered", tr("Rent covered")],
   ];
-  if (!totals.length && tab !== "Today") return null;
+  if (!totals.length) return null;
   if (totals.length === 1 && tab === "Overview") return (
     <div className="summary rent-summary">
       {columns.map(([key, label]) => <span key={key}>{label}
@@ -128,9 +128,6 @@ function ReportSummary({ tab, totals, currency, onSelect, history }) {
               <strong>{formatAmount(row[key], row.currency)}</strong>
             </td>)}
           </tr>)}
-          {!totals.length && <tr data-selected="true"><th scope="row">—</th>
-            {columns.map(([key, label]) => <td key={key} data-label={label}>0</td>)}
-          </tr>}
         </tbody>
       </table>
     </div>
@@ -199,8 +196,10 @@ export default function ReportCharts(props) {
   return <section className={styles.charts}>
     <div className={styles.breakdown}>
       <article>
-        <ReportSummary {...props} />
-        <p>{tr("Unallocated rent across matching agreements.")}</p>
+        {props.totals.length ? <>
+          <ReportSummary {...props} />
+          <p>{tr("Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.")}</p>
+        </> : <p className={styles.empty}>{tr("No prepaid rent, unallocated credit or deposits held.")}</p>}
       </article>
       <article>
         <h2>{tr("Room occupancy")}</h2>

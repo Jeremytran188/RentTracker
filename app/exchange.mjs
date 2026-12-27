@@ -72,8 +72,8 @@ export function reportLines({ charges = [], balances = [], receipts = [], curren
     })),
     ...balances.map(row => ({ row, date: asOf, group: "balances", values: { left: row.left } })),
     ...receipts.map(row => ({ row, date: row.date, group: "receipts", values: { amount: row.amount } })),
-    ...current.filter(row => row.credit || row.held).map(row => ({
-      row, date: asOf, group: "current", values: { credit: row.credit, held: row.held },
+    ...current.filter(row => row.prepaid || row.credit || row.held).map(row => ({
+      row, date: asOf, group: "current", values: { prepaid: row.prepaid ?? 0, credit: row.credit, held: row.held },
     })),
   ];
 }

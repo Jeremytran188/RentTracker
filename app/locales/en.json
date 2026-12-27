@@ -338,8 +338,10 @@
     "Rent received by property": "Rent received by property",
     "Direct rent receipts for the full selected period.": "Direct rent receipts for the full selected period.",
     "No rent received.": "No rent received.",
-    "Current advance credit": "Current advance credit",
-    "Unallocated rent across matching agreements.": "Unallocated rent across matching agreements.",
+    "Prepaid rent": "Prepaid rent",
+    "Unallocated credit": "Unallocated credit",
+    "Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.": "Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.",
+    "No prepaid rent, unallocated credit or deposits held.": "No prepaid rent, unallocated credit or deposits held.",
     "Room occupancy": "Room occupancy",
     "Today, across matching active rooms.": "Today, across matching active rooms.",
     "No active rooms.": "No active rooms."

@@ -338,8 +338,10 @@
     "Rent received by property": "Tiền thuê đã thu theo nhà",
     "Direct rent receipts for the full selected period.": "Tiền thuê nhận trực tiếp trong toàn kỳ đã chọn.",
     "No rent received.": "Chưa thu tiền thuê.",
-    "Current advance credit": "Tiền trả trước còn dư hiện tại",
-    "Unallocated rent across matching agreements.": "Tiền thuê chưa phân bổ của các hợp đồng phù hợp.",
+    "Prepaid rent": "Tiền thuê trả trước",
+    "Unallocated credit": "Tiền chưa phân bổ",
+    "Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.": "Tiền thuê trả trước đã được phân bổ cho các khoản thuê đến hạn sau hôm nay. Tiền chưa phân bổ chưa được dùng để thanh toán khoản nào.",
+    "No prepaid rent, unallocated credit or deposits held.": "Không có tiền thuê trả trước, tiền chưa phân bổ hoặc tiền cọc đang giữ.",
     "Room occupancy": "Tỷ lệ lấp đầy",
     "Today, across matching active rooms.": "Hôm nay, tính trên các phòng đang hoạt động phù hợp.",
     "No active rooms.": "Không có phòng hoạt động."

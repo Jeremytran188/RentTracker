@@ -34,7 +34,7 @@ import Editor from "./editor";
 import Tenants from "./tenants";
 import Properties from "./properties";
 import { occupancy, roomStatuses } from "./room-status.mjs";
-import { balanceRows, cutoff, outstanding, periods, reportTotals, snapshot } from "./report-data.mjs";
+import { balanceRows, cutoff, outstanding, periods, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
 import ReportCharts from "./report-charts";
 const nav = {
   Dashboard: LayoutDashboard,
@@ -502,7 +502,7 @@ function Portfolio({
   const accounts = ledger(db, horizon);
   const reportAccounts = page === "Reports" && tab !== "Today" && asOf < today
     ? snapshot(db, horizon, asOf) : accounts;
-  const { charges, credits } = accounts;
+  const { charges } = accounts;
   const availableTenants = tenants.filter(t => !t.archived);
   const inventory = roomStatuses(db, today);
   const live = inventory.filter(row => row.status !== "Archived").map(row => row.room);
@@ -585,9 +585,7 @@ function Portfolio({
   const reporting = page === "Reports";
   const scope = selected.length ? selected : properties.filter(p => !filters.property || filters.property === p.id);
   const overview = dashboard && dashboardData(filtered, payments, selected, today);
-  const current = selected.map(a => ({
-    currency: a.currency, credit: credits[a.id], held: accounts.held[a.id],
-  }));
+  const current = reporting && tab === "Today" ? todayBalances(selected, accounts, today) : [];
   const target = (reporting || dashboard) && !filters.property && !filters.room && !filters.agreement
     ? reportingCurrency : "";
   const financialPeriod = tab !== "Today" && reporting;

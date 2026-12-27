@@ -338,8 +338,10 @@
     "Rent received by property": "物件別の家賃入金額",
     "Direct rent receipts for the full selected period.": "選択期間全体の直接入金額。",
     "No rent received.": "家賃の入金はありません。",
-    "Current advance credit": "現在の前受金残高",
-    "Unallocated rent across matching agreements.": "該当契約の未割り当て家賃。",
+    "Prepaid rent": "前払い家賃",
+    "Unallocated credit": "未充当残高",
+    "Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.": "前払い家賃は明日以降に支払期限を迎える家賃に充当済みです。未充当残高はどの請求にも充当されていません。",
+    "No prepaid rent, unallocated credit or deposits held.": "前払い家賃、未充当残高、預かり中の保証金はありません。",
     "Room occupancy": "入居率",
     "Today, across matching active rooms.": "本日時点の該当する有効な部屋。",
     "No active rooms.": "有効な部屋がありません。"

@@ -141,7 +141,16 @@ async function run() {
     await p.goBack();
     await button("Today");
     await p.getByRole("heading", { name: "Room occupancy" }).waitFor();
-    assert.equal(await p.locator("main tbody tr").count(), 1);
+    await p.getByText("No prepaid rent, unallocated credit or deposits held.").waitFor();
+    await p.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("renttracker-v1"));
+      state.data.entries.find(e => e.id === "e").amount = 270000;
+      localStorage.setItem("renttracker-v1", JSON.stringify(state));
+    });
+    await p.reload();
+    await p.getByText("Prepaid rent", { exact: true }).waitFor();
+    assert.deepEqual(await p.locator("main tbody td").allTextContents(), ["$1,800.00", "$0.00", "$0.00"]);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log("Mixed portfolio, payment overrides, report totals, CSV, dashboard and missing rates passed.");
   } finally { await browser.close(); }

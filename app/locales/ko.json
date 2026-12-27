@@ -338,8 +338,10 @@
     "Rent received by property": "부동산별 임대료 수납액",
     "Direct rent receipts for the full selected period.": "선택한 전체 기간에 직접 받은 임대료입니다.",
     "No rent received.": "수납한 임대료가 없습니다.",
-    "Current advance credit": "현재 선납 잔액",
-    "Unallocated rent across matching agreements.": "해당 계약의 미배정 임대료입니다.",
+    "Prepaid rent": "선납 임대료",
+    "Unallocated credit": "미배정 잔액",
+    "Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.": "선납 임대료는 납부 기한이 내일 이후인 임대료에 배정된 금액입니다. 미배정 잔액은 아직 어떤 청구에도 적용되지 않은 금액입니다.",
+    "No prepaid rent, unallocated credit or deposits held.": "선납 임대료, 미배정 잔액 또는 보관 중인 보증금이 없습니다.",
     "Room occupancy": "입주율",
     "Today, across matching active rooms.": "오늘 기준 조건에 맞는 활성 호실입니다.",
     "No active rooms.": "활성 호실이 없습니다."

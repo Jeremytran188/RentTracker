@@ -4,13 +4,26 @@ import { tr, locale, chargeName, roomName } from "./i18n.mjs";
 import { add, advance, ledger } from "./ledger.mjs";
 import { collectedRent } from "./dashboard-data.mjs";
 
+export function todayBalances(agreements, { charges, credits, held }, today) {
+  const rows = new Map(agreements.map(({ id, currency }) => [id, {
+    currency, prepaid: 0, credit: credits[id], held: held[id],
+  }]));
+  for (const charge of charges) {
+    if (charge.type !== "Rent" || charge.due <= today) continue;
+    const row = rows.get(charge.agreement);
+    if (row) row.prepaid += charge.amount - charge.left;
+  }
+  return [...rows.values()];
+}
+
 export function reportTotals(tab, units, { charges, receipts, balances, current }) {
   const totals = new Map(units.map(currency => [currency, {
-    currency, received: 0, rent: 0, bills: 0, expected: 0, covered: 0, credit: 0, held: 0,
+    currency, received: 0, rent: 0, bills: 0, expected: 0, covered: 0, prepaid: 0, credit: 0, held: 0,
   }]));
   if (tab === "Today") {
     for (const row of current) {
       const total = totals.get(row.currency);
+      total.prepaid += row.prepaid ?? 0;
       total.credit += row.credit;
       total.held += row.held;
     }
@@ -30,8 +43,11 @@ export function reportTotals(tab, units, { charges, receipts, balances, current 
     }
   }
   const rows = [...totals.values()];
+  // A nonzero original balance can round to zero in the reporting currency.
+  if (tab === "Today") return current.some(row => row.original)
+    ? rows : rows.filter(row => row.prepaid || row.credit || row.held);
   if (tab === "Overview" || rows.length === 1) return rows;
-  return rows.filter(row => row.credit || row.held || row.rent || row.bills);
+  return rows.filter(row => row.rent || row.bills);
 }
 
 export function periods(today) {

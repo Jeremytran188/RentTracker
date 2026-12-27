@@ -338,8 +338,10 @@
     "Rent received by property": "各房产实收租金",
     "Direct rent receipts for the full selected period.": "所选期间直接收到的租金。",
     "No rent received.": "尚未收到租金。",
-    "Current advance credit": "当前预付余额",
-    "Unallocated rent across matching agreements.": "符合条件的租约中未分配的租金。",
+    "Prepaid rent": "预付租金",
+    "Unallocated credit": "未分配余额",
+    "Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.": "预付租金已用于支付今天之后到期的租金。未分配余额尚未用于支付任何账单。",
+    "No prepaid rent, unallocated credit or deposits held.": "暂无预付租金、未分配余额或在手押金。",
     "Room occupancy": "房间出租率",
     "Today, across matching active rooms.": "今天符合条件的在用房间。",
     "No active rooms.": "无在用房间。"

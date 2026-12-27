@@ -265,7 +265,7 @@ async function run() {
     await p.goBack();
     await button("Filters");
     await button("Today");
-    await p.getByText("Current advance credit").waitFor();
+    await p.getByText("No prepaid rent, unallocated credit or deposits held.").waitFor();
     await p.getByText("1 occupied").waitFor();
     await button("Outstanding");
     await button("Clear filters");
