@@ -43,6 +43,9 @@
     "Check the decimal places for this currency.": "Kiểm tra số chữ số thập phân của loại tiền này."
   },
   "push": {
+    "Allow notifications for Rent Tracker when your browser asks, then try again.": "Khi trình duyệt hỏi, hãy cho phép Rent Tracker gửi thông báo rồi thử lại.",
+    "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave không thể đăng ký thiết bị này. Kiểm tra mục “Sử dụng các dịch vụ của Google để nhắn tin đẩy” tại brave://settings/privacy. Nếu bật tùy chọn này, hãy khởi động lại Brave rồi thử lại.",
+    "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "Trình duyệt không thể đăng ký thiết bị này. Kiểm tra quyền gửi thông báo và kết nối mạng rồi thử lại.",
     "Notifications": "Thông báo",
     "Stay on top of rent": "Theo dõi hạn thu tiền thuê",
     "Rent due in 3 days": "Tiền thuê đến hạn sau 3 ngày",

@@ -118,19 +118,25 @@ test("verified account owns subscription, endpoint checks, fixed test message an
     "https://localhost/path", "https://fcm.googleapis.com:8000/"]) {
     assert.equal(subscriptionFor({ ...sub, endpoint }), null);
   }
-  let row, verified = false;
+  const devices = new Map();
+  let verified = false;
   const http = async (url, init) => {
     const u = new URL(url);
     if (u.pathname === "/auth/v1/user") return Response.json({ id: "owner", email_confirmed_at: verified ? start : null });
     assert.equal(u.pathname, "/rest/v1/push_devices");
     if (init.method === "POST") {
-      row = JSON.parse(init.body);
+      const row = JSON.parse(init.body);
+      assert.equal(row.owner, "owner");
+      assert.ok(!devices.has(row.id));
+      devices.set(row.id, row);
       return new Response(null, { status: 201 });
     }
     assert.equal(u.searchParams.get("owner"), "eq.owner");
-    if (init.method === "HEAD") return new Response(null, { headers: { "content-range": "*/0" } });
+    if (init.method === "HEAD") return new Response(null, { headers: { "content-range": "*/" + devices.size } });
+    const id = u.searchParams.get("id").slice(3);
+    const row = devices.get(id);
     if (init.method === "DELETE") {
-      row = null;
+      devices.delete(id);
       return new Response(null, { status: 204 });
     }
     return Response.json(row ? [row] : []);
@@ -151,12 +157,17 @@ test("verified account owns subscription, endpoint checks, fixed test message an
   verified = true;
   assert.equal((await call("save", { hour: 24 })).status, 400);
   assert.equal((await call("save")).status, 204);
-  assert.equal(row.owner, "owner");
+  const pc = { subscription: { ...sub, endpoint: "https://fcm.googleapis.com/fcm/send/desktop" }, hour: 14 };
+  assert.equal((await call("save", pc)).status, 204);
+  assert.equal(devices.size, 2);
+  assert.equal((await (await call("read", pc)).json()).hour, 14);
+  assert.equal((await call("remove", pc)).status, 204);
+  assert.equal(devices.size, 1);
   assert.equal((await (await call("read")).json()).hour, 9);
   assert.equal((await call("test")).status, 204);
   assert.equal(count, 1);
   assert.equal((await call("remove")).status, 204);
-  assert.equal(row, null);
+  assert.equal(devices.size, 0);
 });
 
 test("cron requires auth, claims once, releases failed claims and deletes expired subscriptions", async () => {

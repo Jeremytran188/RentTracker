@@ -23,12 +23,22 @@ const explanations = {
 };
 const description = "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.";
 
+function registrationHelp(error) {
+  if (Notification.permission === "denied") return explanations.blocked;
+  if (error.name === "NotAllowedError" && Notification.permission === "default")
+    return "Allow notifications for Rent Tracker when your browser asks, then try again.";
+  if (navigator.brave?.isBrave && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent))
+    return "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.";
+  return "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.";
+}
+
 export default function NotificationSettings({ cloud, user, badge, settings, suggest }) {
   const [state, setState] = useState("loading");
   const [device, setDevice] = useState(null);
   const [prefs, setPrefs] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [help, setHelp] = useState("");
   const [dismissed, setDismissed] = useState(false);
   const [retry, setRetry] = useState(0);
   const hideKey = "renttracker-push-dismissed:" + user.id;
@@ -90,6 +100,7 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
     if (busy) return;
     setBusy(true);
     setMessage("");
+    setHelp("");
     try {
       if (action === "remove") {
         await pushRequest(cloud, action, device.sub);
@@ -101,10 +112,18 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
         await pushRequest(cloud, action, device.sub);
         setMessage("Test notification sent.");
       } else {
-        // This call must start in the tap handler on iOS.
-        const sub = device.sub || await device.registration.pushManager.subscribe({
-          userVisibleOnly: true, applicationServerKey: device.key,
-        });
+        let sub = device.sub;
+        if (!sub) {
+          // Start in the tap handler on iOS. Browser registration can fail before any API request.
+          try {
+            sub = await device.registration.pushManager.subscribe({
+              userVisibleOnly: true, applicationServerKey: device.key,
+            });
+          } catch (error) {
+            setHelp(registrationHelp(error));
+            return;
+          }
+        }
         const updated = { ...next, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
         try { await pushRequest(cloud, "save", sub, updated); }
         catch (error) {
@@ -171,6 +190,7 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
         </>)}
         {!settings && <button disabled={busy} onClick={dismiss}>{tr("Maybe later")}</button>}
       </div>
+      {help && <p role="alert">{tr(help)}</p>}
       {message && <p role="status">{tr(message)}</p>}
     </div>
   </article>;

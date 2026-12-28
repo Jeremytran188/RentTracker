@@ -43,6 +43,9 @@
     "Check the decimal places for this currency.": "この通貨の小数点以下の桁数を確認してください。"
   },
   "push": {
+    "Allow notifications for Rent Tracker when your browser asks, then try again.": "ブラウザの確認画面で Rent Tracker の通知を許可してから、もう一度お試しください。",
+    "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave でこの端末を登録できませんでした。brave://settings/privacy で「プッシュメッセージに Google サービスを使用する」を確認してください。有効にした場合は Brave を再起動してから再度お試しください。",
+    "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "ブラウザでこの端末を登録できませんでした。通知の許可とネットワーク接続を確認してから再度お試しください。",
     "Notifications": "通知",
     "Stay on top of rent": "家賃の確認を忘れずに",
     "Rent due in 3 days": "3日後が期日の家賃",

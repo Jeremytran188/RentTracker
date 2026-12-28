@@ -7,6 +7,7 @@
 }
 .content { padding: 16px 20px; display: grid; gap: 14px; }
 .content svg { flex-shrink: 0; }
+.content [role="alert"] { position: static; overflow-wrap: anywhere; background: transparent; }
 .content small { display: block; color: var(--muted); font-weight: 400; }
 .install { display: grid; gap: 6px; }
 .actions { flex-wrap: wrap; }

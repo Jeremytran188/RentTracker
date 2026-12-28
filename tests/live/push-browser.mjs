@@ -5,7 +5,8 @@ import { empty, add } from "../../app/ledger.mjs";
 
 // Local Supabase-configured build. No real push subscriptions, auth or writes.
 const url = process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000";
-const browser = await chromium.launch({ channel: "msedge" });
+const browser = await chromium.launch(process.env.BRAVE_PATH
+  ? { executablePath: process.env.BRAVE_PATH } : { channel: "msedge" });
 const { publicKey } = generateVAPIDKeys();
 const user = { id: "personal", email: "owner@example.org", email_confirmed_at: "2026-01-01" };
 const date = add(new Date().toLocaleDateString("sv-SE"), -1);
@@ -87,11 +88,30 @@ try {
   await click("Turn off reminders");
   await page.waitForFunction(() => window.badge === 0);
   assert.equal(prefs, null);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => {
+    if (!navigator.brave) Object.defineProperty(navigator, "brave", { value: { isBrave: async () => true } });
+    const subscribe = PushManager.prototype.subscribe;
+    PushManager.prototype.subscribe = async () => {
+      PushManager.prototype.subscribe = subscribe;
+      throw new DOMException("Registration failed - push service error", "AbortError");
+    };
+  });
+  await click("Turn on reminders");
+  const help = page.getByRole("alert").filter({ hasText: "brave://settings/privacy" });
+  await help.waitFor();
+  assert.equal(prefs, null);
+  await click("Turn on reminders");
+  await page.getByText("Reminders saved.").waitFor();
+  await help.waitFor({ state: "detached" });
+  await click("Turn off reminders");
+  await page.getByRole("button", { name: "Turn on reminders" }).waitFor();
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "iPhone" }));
   await page.reload();
   await page.getByText(/In Safari, tap Share/).waitFor();
   assert.deepEqual(errors, []);
-  console.log("Mobile reminder onboarding, settings, badge, links and iPhone guidance passed.");
+  console.log("Mobile reminders, settings, badge, links, Brave recovery and iPhone guidance passed.");
 } finally {
   await browser.close();
 }

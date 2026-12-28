@@ -43,6 +43,9 @@
     "Check the decimal places for this currency.": "이 통화의 소수 자릿수를 확인하세요."
   },
   "push": {
+    "Allow notifications for Rent Tracker when your browser asks, then try again.": "브라우저에서 권한을 요청하면 Rent Tracker 알림을 허용한 후 다시 시도하세요.",
+    "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave에서 이 기기를 등록하지 못했습니다. brave://settings/privacy 에서 ‘푸시 메시지에 Google 서비스 사용’을 확인하세요. 이 설정을 켰다면 Brave를 다시 시작한 후 재시도하세요.",
+    "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "브라우저에서 이 기기를 등록하지 못했습니다. 알림 권한과 인터넷 연결을 확인한 후 다시 시도하세요.",
     "Notifications": "알림",
     "Stay on top of rent": "임대료 일정 확인",
     "Rent due in 3 days": "3일 후 납부 기한인 임대료",

@@ -43,6 +43,9 @@
     "Check the decimal places for this currency.": "请检查此货币的小数位数。"
   },
   "push": {
+    "Allow notifications for Rent Tracker when your browser asks, then try again.": "在浏览器提示时允许 Rent Tracker 发送通知，然后重试。",
+    "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave 无法注册此设备。请在 brave://settings/privacy 中检查“使用 Google 服务推送消息”。如果启用此选项，请重启 Brave 后重试。",
+    "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "浏览器无法注册此设备。请检查通知权限和网络连接，然后重试。",
     "Notifications": "通知",
     "Stay on top of rent": "及时跟进租金",
     "Rent due in 3 days": "3 天后到期的租金",

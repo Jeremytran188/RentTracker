@@ -43,6 +43,9 @@
     "Check the decimal places for this currency.": "Check the decimal places for this currency."
   },
   "push": {
+    "Allow notifications for Rent Tracker when your browser asks, then try again.": "Allow notifications for Rent Tracker when your browser asks, then try again.",
+    "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.",
+    "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.",
     "Notifications": "Notifications",
     "Stay on top of rent": "Stay on top of rent",
     "Rent due in 3 days": "Rent due in 3 days",
