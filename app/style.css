@@ -1211,6 +1211,25 @@ header select {
 .auth h1 {
   margin-top: 24px;
 }
+.recovery > svg {
+  width: 32px;
+  height: 32px;
+  margin-top: 24px;
+  color: var(--green);
+}
+.recovery > svg + h1 { margin-top: 10px; }
+.recovery p { margin-top: 10px; overflow-wrap: anywhere; }
+.recovery [role="alert"] { color: #a33b21; }
+.password-field label { margin-bottom: 4px; }
+.password-field > div { position: relative; }
+.password-field input { padding-right: 48px; }
+.password-field button {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  padding-inline: 12px;
+}
 details {
   max-width: 100%;
 }

@@ -8,9 +8,16 @@ import { languages } from "../app/i18n.mjs";
 const production = "scripts/production/supabase/";
 const config = readFileSync(production + "config.toml", "utf8");
 
+function assertLogo(html) {
+  assert.doesNotMatch(html, /<img\b|url\(/i);
+  assert.match(html, /aria-hidden="true"[\s\S]*?border-bottom:12px solid #52d6bb[\s\S]*?>Rent Tracker<\/td>/);
+}
+
 test("account mail templates match the shared layout and Supabase configuration", () => {
   assert.match(config, /double_confirm_changes = true/);
-  assert.ok(existsSync("public/rent-tracker-house.png"));
+  const site = config.match(/^site_url = "([^"]+)"/m)[1];
+  const redirects = JSON.parse(config.match(/^additional_redirect_urls = (.+)/m)[1]);
+  assert.ok(redirects.includes(site + "/reset-password"));
   for (const [name, copy] of Object.entries(emails)) {
     const file = "templates/" + name + ".html";
     const notification = name.endsWith("_notification");
@@ -21,7 +28,7 @@ test("account mail templates match the shared layout and Supabase configuration"
     const html = readFileSync(production + file, "utf8").replaceAll("\r\n", "\n");
     assert.equal(html, authTemplate(copy), "Run node scripts/auth-emails.mjs to refresh " + name);
     assert.deepEqual(Object.keys(copy).sort(), Object.keys(languages).sort());
-    assert.ok(html.includes('{{ .SiteURL }}/rent-tracker-house.png'));
+    assertLogo(html);
     assert.ok(html.includes(".Data.language"));
     assert.equal(html.includes("{{ .NewEmail }}"), name === "email_change");
     if (notification) assert.doesNotMatch(html, /href=|ConfirmationURL/);
@@ -33,7 +40,7 @@ test("invitations use the app logo and escape sender and link in each language",
   for (const code of Object.keys(languages)) {
     const { html } = await invitation("<fake> & owner", code, "https://rent.example.org/?a=1&b=2");
     assert.ok(html.includes('lang="' + code + '"'));
-    assert.ok(html.includes('src="https://rent.example.org/rent-tracker-house.png"'));
+    assertLogo(html);
     assert.ok(html.includes("&lt;fake&gt; &amp; owner"));
     assert.ok(html.includes('href="https://rent.example.org/?a=1&amp;b=2"'));
   }

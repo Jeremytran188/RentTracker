@@ -12,11 +12,11 @@ export const emails = {
     ko: ["이메일 인증", "이메일 주소를 인증하면 Rent Tracker 계정 등록이 완료됩니다.", "이메일 인증하기", "Rent Tracker에 가입하지 않으셨다면 이 메일을 무시하세요."],
   },
   recovery: {
-    en: ["Reset your password", "Use the button below to choose a new password for your Rent Tracker account.", "Reset password", "If you didn’t request a reset, ignore this email. Your password will stay the same."],
-    vi: ["Đặt lại mật khẩu", "Nhấn nút bên dưới để chọn mật khẩu mới cho tài khoản Rent Tracker.", "Đặt lại mật khẩu", "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi."],
-    "zh-CN": ["重置密码", "点击下方按钮，为你的 Rent Tracker 账号设置新密码。", "重置密码", "如果你没有申请重置密码，请忽略此邮件。你的密码不会改变。"],
-    ja: ["パスワードの再設定", "下のボタンから Rent Tracker アカウントの新しいパスワードを設定してください。", "パスワードを再設定", "心当たりがない場合は、このメールを破棄してください。パスワードは変更されません。"],
-    ko: ["비밀번호 재설정", "아래 버튼을 눌러 Rent Tracker 계정의 새 비밀번호를 설정하세요.", "비밀번호 재설정", "재설정을 요청하지 않으셨다면 이 메일을 무시하세요. 비밀번호는 변경되지 않습니다."],
+    en: ["Reset your password", "Choose a new password for your Rent Tracker account, then sign in with it. If this link expires, request a new one from the sign-in page.", "Reset password", "If you didn’t request a reset, ignore this email. Your password will stay the same."],
+    vi: ["Đặt lại mật khẩu", "Chọn mật khẩu mới cho tài khoản Rent Tracker, sau đó dùng mật khẩu mới để đăng nhập. Nếu liên kết hết hạn, hãy yêu cầu liên kết mới trên trang đăng nhập.", "Đặt lại mật khẩu", "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi."],
+    "zh-CN": ["重置密码", "请为 Rent Tracker 账号设置新密码，然后使用新密码登录。如果链接已过期，请在登录页面获取新链接。", "重置密码", "如果你没有申请重置密码，请忽略此邮件。你的密码不会改变。"],
+    ja: ["パスワードの再設定", "Rent Tracker の新しいパスワードを設定し、そのパスワードでログインしてください。リンクの期限が切れた場合は、ログイン画面から新しいリンクをリクエストしてください。", "パスワードを再設定", "心当たりがない場合は、このメールを破棄してください。パスワードは変更されません。"],
+    ko: ["비밀번호 재설정", "Rent Tracker 계정의 새 비밀번호를 설정한 다음 새 비밀번호로 로그인하세요. 링크가 만료되면 로그인 화면에서 새 링크를 요청하세요.", "비밀번호 재설정", "재설정을 요청하지 않으셨다면 이 메일을 무시하세요. 비밀번호는 변경되지 않습니다."],
   },
   email_change: {
     en: ["Confirm your email change", "To use {{ .NewEmail }} for Rent Tracker, confirm the change in both your current and new inboxes.", "Confirm email change", "If you didn’t request this change, don’t confirm it. Open Rent Tracker and change your password."],
@@ -51,7 +51,7 @@ function localized({ en, ...translations }) {
 export function authTemplate(copy) {
   const field = index => localized(Object.fromEntries(Object.entries(copy).map(([code, row]) => [code, row[index]])));
   const lang = localized(Object.fromEntries(Object.keys(copy).map(code => [code, code])));
-  const html = layout(lang, field(0), field(1), [], copy.en[2] && field(2), "{{ .ConfirmationURL }}", field(3), "{{ .SiteURL }}");
+  const html = layout(lang, field(0), field(1), [], copy.en[2] && field(2), "{{ .ConfirmationURL }}", field(3));
   return "{{ $lang := print .Data.language }}\n" + html + "\n";
 }
 

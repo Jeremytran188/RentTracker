@@ -3,22 +3,18 @@ import { languages, tr, serviceError, signInError } from "./i18n.mjs";
 import { validationMessage, LanguageSelector, LanguageContext, useLanguage } from "./language";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { House } from "lucide-react";
+import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
 import { empty, add, types } from "./ledger.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const cloud = url && key ? createClient(url, key) : null;
+// Older emails (or a Supabase site URL fallback) may still target "/".
+// Keep their credentials out of the persistent workspace client from the start.
+const recovering = typeof window !== "undefined" && recoveryRedirect();
+const cloud = url && key && !recovering ? createClient(url, key) : null;
 const local = !url && !key && process.env.NODE_ENV === "development";
-export function Brand() {
-  return (
-    <strong className="brand">
-      <House size={30} /> Rent Tracker
-    </strong>
-  );
-}
 function sample(today) {
   const db = empty();
   for (const [i, name] of [
@@ -129,6 +125,7 @@ function sample(today) {
 export default function Page() {
   const [user, setUser] = useState(),
     [mode, setMode] = useState("Sign in"),
+    [resetEmail, setResetEmail] = useState(""),
     [busy, setBusy] = useState(false),
     [msg, setMessage] = useState(""),
     [state, setState] = useState(),
@@ -138,19 +135,25 @@ export default function Page() {
   const active = shared && shared.viewer === user?.id ? shared : null;
   const owner = active?.owner ?? user?.id;
   useEffect(() => {
+    function redirectRecovery() {
+      if (recoveryRedirect()) location.replace("/reset-password" + location.search + location.hash);
+    }
+    if (recovering) return redirectRecovery();
+    window.addEventListener("hashchange", redirectRecovery);
     const tick = () => setToday(new Date().toLocaleDateString("sv-SE"));
     tick();
     const timer = setInterval(tick, 60000);
     if (!cloud) setUser(local ? { id: "demo" } : null);
     const sub = cloud?.auth.onAuthStateChange((event, s) => {
-      if (event === "PASSWORD_RECOVERY") setMode("New password");
       if (!s) {
+        if (event === "SIGNED_OUT") setMode("Sign in");
         setShared(null);
         setState(null);
       }
       setUser(s?.user || null);
     });
     return () => {
+      window.removeEventListener("hashchange", redirectRecovery);
       clearInterval(timer);
       sub?.data.subscription.unsubscribe();
     };
@@ -224,18 +227,24 @@ export default function Page() {
     setBusy(true);
     setMessage("");
     try {
-      const { error } = await (mode === "Sign in"
+      const { data, error } = await (mode === "Sign in"
         ? auth.signInWithPassword({ email, password })
         : mode === "Register"
           ? auth.signUp({ email, password, options: { data: { language: language.code, languagePending: true },
               emailRedirectTo: new URLSearchParams(location.search).has("invitation") ? location.origin + location.pathname + "?invitation=" + encodeURIComponent(new URLSearchParams(location.search).get("invitation")) : undefined } })
-          : mode === "Reset password"
-            ? auth.resetPasswordForEmail(email, { redirectTo: location.origin })
-            : auth.updateUser({ password }));
+          : auth.updateUser({ password }));
+      // Supabase can mask a duplicate signup as a user with no identities.
+      if (mode === "Register" && (
+        error?.code === "user_already_exists" || error?.code === "email_exists" ||
+        (!error && !data?.session && data?.user?.identities?.length === 0)
+      )) {
+        setMessage("User already registered");
+        return;
+      }
       setMessage(
         error
           ? (mode === "Sign in" ? signInError(error) : serviceError(error))
-          : ["Register", "Reset password"].includes(mode)
+          : mode === "Register"
             ? "Check your email for a link."
             : "",
       );
@@ -320,6 +329,8 @@ export default function Page() {
             <button onClick={() => window.location.reload()}>{tr("Try again")}</button>
           )}
         </div>
+      ) : mode === "Reset password" ? (
+        <ResetRequest auth={cloud.auth} initialEmail={resetEmail} onSignIn={() => setMode("Sign in")} />
       ) : (
         <form onInvalid={validationMessage} onSubmit={authenticate}>
           <h1>{tr(mode)}</h1>
@@ -329,21 +340,19 @@ export default function Page() {
               <input required name="email" type="email" autoComplete="email" />
             </label>
           )}
-          {mode !== "Reset password" && (
-            <label>
-              {tr("Password")}
-              <input
-                required
-                name="password"
-                minLength={8}
-                type="password"
-                autoComplete={
-                  mode === "Sign in" ? "current-password" : "new-password"
-                }
-              />
-              {mode !== "Sign in" && <small>{tr("Use at least 8 characters.")}</small>}
-            </label>
-          )}
+          <label>
+            {tr("Password")}
+            <input
+              required
+              name="password"
+              minLength={8}
+              type="password"
+              autoComplete={
+                mode === "Sign in" ? "current-password" : "new-password"
+              }
+            />
+            {mode !== "Sign in" && <small>{tr("Use at least 8 characters.")}</small>}
+          </label>
           <button disabled={busy} className="primary">
             {busy ? tr("Please wait…") : tr(mode)}
           </button>
@@ -367,7 +376,8 @@ export default function Page() {
                   type="button"
                   disabled={busy}
                   key={x}
-                  onClick={() => {
+                  onClick={event => {
+                    if (x === "Reset password") setResetEmail(event.currentTarget.form.elements.email.value);
                     setMode(x);
                     setMessage("");
                   }}

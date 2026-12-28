@@ -1,5 +1,4 @@
 import { validationMessage } from "./language";
-import ManagerGuide from "./manager-guide";
 import { tr, serviceError } from "./i18n.mjs";
 ﻿import { useEffect, useState } from "react";
 
@@ -106,10 +105,6 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
       ))}
       <div className="access-section">
         <h3>{tr("Managers of my portfolio")}</h3>
-        <details className="my-2">
-          <summary className="cursor-pointer font-semibold">{tr("How to add a manager")}</summary>
-          <ManagerGuide />
-        </details>
         <form onInvalid={validationMessage} onSubmit={invite}>
           <p>{tr("Managers can view, export and edit all current and future properties, tenant details and financial records. Only you can share access.")}</p>
           <label>{tr("Manager email")}

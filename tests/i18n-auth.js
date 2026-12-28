@@ -20,7 +20,8 @@ async function run() {
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
       if (pathname === "/auth/v1/signup") {
         const { email, data } = request.postDataJSON();
-        profiles.set(email, { email, id: "new-user", user_metadata: data });
+        if (profiles.has(email)) return reply({ email, id: "masked", identities: [] });
+        profiles.set(email, { email, id: "new-user", user_metadata: data, identities: [{ provider: "email" }] });
         return reply(profiles.get(email));
       }
       if (pathname === "/auth/v1/token") {
@@ -72,6 +73,10 @@ async function run() {
     await login(fresh, "alice", "ko");
     const signup = await device();
     await signup.getByRole("button", { name: "Register" }).click();
+    await signup.locator('[name="email"]').fill("alice@example.com");
+    await signup.locator('[name="password"]').fill("demo-password");
+    await signup.locator("form .primary").click();
+    await signup.getByText("User already registered").waitFor();
     await signup.locator(".auth select").selectOption("zh-CN");
     await signup.locator('html[lang="zh-CN"] form').waitFor();
     await signup.locator('[name="email"]').fill("new@example.com");
@@ -127,7 +132,7 @@ async function run() {
     await remove(false);
     assert.equal(writes.length, 0);
     await remove(true);
-    await owner.locator("[role=alert]").waitFor();
+    await owner.locator("[role=alert]").filter({ hasText: "Records changed or access ended" }).waitFor();
     await remove(true);
     await owner.getByText("Add your first property", { exact: true }).first().waitFor();
     assert.deepEqual(writes, Array(2).fill({ revision: 4, data: {
