@@ -4,6 +4,8 @@ import { reportLines, conversionHeaders, conversionCells } from "./exchange.mjs"
 import { codes, decimal, digits, scale, withCurrencies } from "./currency.mjs";
 import { LanguageSelector } from "./language";
 import Account from "./account";
+import NotificationSettings from "./notification-settings";
+import { reminderLocation } from "./notifications.mjs";
 import { TourBar, PracticeInvitation } from "./tour";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -416,6 +418,11 @@ function Portfolio({
   const [location, setLocation] = useState(() => {
       const invitation = new URLSearchParams(window.location.search).get("invitation");
       if (!exitDemo && !shared && invitation) return { page: "Settings", filters: {} };
+      if (!exitDemo && !shared && cloud) {
+        const target = new URLSearchParams(window.location.search).get("reminder");
+        const destination = reminderLocation(target, today);
+        if (destination) return destination;
+      }
       const saved = window.history.state?.rental;
       return restoreLocation(exitDemo ? null : saved, workspaceId);
     }),
@@ -428,6 +435,13 @@ function Portfolio({
     [notice, setNotice] = useState(""),
     [error, setError] = useState("");
   const { page, filters: savedFilters } = location;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!exitDemo && !shared && cloud && url.searchParams.has("reminder")) {
+      url.searchParams.delete("reminder");
+      window.history.replaceState({ ...window.history.state, rental: { ...location, owner: workspaceId } }, "", url);
+    }
+  }, [cloud, exitDemo, shared, location, workspaceId]);
   const tab = savedFilters.tab || "Overview";
   const dashboard = page === "Dashboard";
   const reporting = dashboard && (tab === "Income" || tab === "Outstanding");
@@ -1317,6 +1331,11 @@ function Portfolio({
           )}
         </header>
         {error && <p role="alert">{tr(error)}</p>}
+        {cloud && !exitDemo && !shared && <NotificationSettings
+          cloud={cloud} user={user} settings={page === "Settings"}
+          suggest={agreements.length > 0 && (showingOverview || !!featuredAgreement)}
+          badge={charges.filter(c => c.left > 0 && c.due < today).length}
+        />}
         {notice && (
           <div role="status" className="toast">
             <Check size={18} />

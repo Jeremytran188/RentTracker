@@ -20,6 +20,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/003_email_reminders.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/004_invitation_mail.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/005_currency.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/006_web_push.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -104,6 +105,33 @@ test("Postgres policies isolate two owners and validate links", async () => {
     assert.equal((await pg.query("select * from portfolios")).rows.length, 1);
     await accept();
     assert.equal((await list())[0].accepted, true);
+    const due = async (hour, manager = null) => (await pg.query(
+      "select * from push_recipients('', $1, $2)", [manager, "2026-05-01T" + hour + ":00:00Z"],
+    )).rows;
+    await assert.rejects(due("02"), /permission denied/);
+    await assert.rejects(pg.query("select * from push_devices"), /permission denied/);
+    await pg.exec("begin; set role service_role");
+    await pg.query(`insert into push_devices(id, owner, subscription, options, time_zone, send_hour, language)
+      values ('test', $1, '{}', '{"manager":true}', 'Asia/Ho_Chi_Minh', 9, 'vi')`, [a]);
+    assert.deepEqual(await due("01"), []);
+    const device = (await due("02"))[0];
+    assert.ok(device.scheduled);
+    await pg.exec("update push_devices set last_sent = '2026-05-01'; set role authenticated");
+    // Actor is the accepted manager. A manager edit may queue a payment but never read a device.
+    await pg.query("update portfolios set data=$1 where owner=$2", [JSON.stringify({
+      ...empty(), properties: [{ id: "p" }], rooms: [{ id: "r", property: "p" }],
+      tenants: [{ id: "t" }], agreements: [{ id: "lease", start: "2026-01-01", room: "r", tenant: "t" }],
+      entries: [{ id: "rent", agreement: "lease", kind: "Rent" }],
+    }), a]);
+    await pg.exec("set role service_role");
+    assert.deepEqual(await due("02", a), []);
+    const activity = (await due("02", b))[0];
+    assert.deepEqual(activity.pending, ["rent"]);
+    assert.equal(activity.scheduled, false);
+    assert.notEqual(activity.version, device.version);
+    await pg.exec("update push_devices set pending = '{}'");
+    assert.deepEqual(await due("02"), []);
+    await pg.exec("rollback");
     assert.equal((await pg.query("select * from portfolios")).rows.length, 2);
     assert.deepEqual((await pg.query("select owner from email_reminders")).rows, [{ owner: b }]);
     assert.equal((await pg.query("update email_reminders set enabled=false where owner=$1", [a])).affectedRows, 0);

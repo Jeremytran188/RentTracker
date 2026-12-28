@@ -98,13 +98,28 @@ Run `node tests/live/sharing-browser.mjs` against a Supabase-configured local se
 
 Run `npm run test:recovery` in Edge against a local Supabase-configured build at `http://localhost:3000` or set `RENTTRACKER_TEST_URL`. The test intercepts Supabase requests and sends no email.
 
-Rent Tracker has no daily email schedule, reminder endpoints or reminder controls. Existing reminder preferences remain in the database and do not trigger delivery. The exchange-rate job still uses `CRON_SECRET`.
+Rent Tracker has no daily email schedule. Legacy email preferences remain inactive and never opt anyone into Web Push.
 
 Supabase Auth handles registration, password resets, email change confirmations and notices after password or email changes. **Settings → Account → Change email** requests confirmation in both inboxes. The final notice goes to the previous address. The [Auth configuration](scripts/production/supabase/config.toml) enables both security notifications and double confirmation. The shared header draws the house with inline CSS borders so it can render when remote images are disabled. Review and apply the Supabase configuration as described in the release steps. Check [Supabase email template requirements](https://supabase.com/docs/guides/auth/auth-email-templates) and configure custom SMTP if required by your project.
 
 Edit [account email copy](scripts/auth-emails.mjs) or the [shared email layout](app/api/mail.mjs), run `node scripts/auth-emails.mjs`, and commit the updated templates. Email bodies use the account language with English as the fallback. Supabase subjects are in English. Test with two controlled inboxes in an isolated project before release.
 
 Run `node scripts/preview-emails.mjs` and open `scripts/email-preview.html` to review all six messages in each language without sending mail.
+
+### Home Screen app and push notifications
+
+For a verified account, open your own portfolio and choose **Settings → Notifications → Turn on reminders**. On iPhone or iPad, use Safari → Share → Add to Home Screen, enable Open as Web App if available, then launch the icon and sign in. On Android, use the browser's install or Add to Home screen action. Grant permission from the app and use **Send test notification**. Adding the icon alone does not grant permission. Demos and shared portfolio views cannot subscribe.
+
+Each device starts at 9 AM in its local time zone. Changing the hour or a switch saves immediately. One daily notification groups rent due in three days, today or 1, 3, 7 and every further 7 days late, bill shares due today or 3 days late, agreements ending in 30 or 7 days, tomorrow's moves, missing deposits on move-in day and the previous month's income on the first. Monday summaries and immediate manager payment alerts are optional. Quiet days are skipped. Names and amounts are hidden by default. Enabled amounts stay in the original currencies. On supported platforms, the badge counts overdue charges and updates on a visible push or when the open portfolio changes. Changes on another device may require reopening the portfolio. Sign-out removes this device's subscription.
+
+#### Enable delivery on a deployment
+
+1. Apply [006_web_push.sql](supabase/migrations/006_web_push.sql) after migrations 001–005. Push endpoints and preferences are server-only, outside portfolios and the existing logical portfolio backups. After a restore without device records, users should enable reminders again.
+2. Run `npx web-push generate-vapid-keys` once in a private terminal. Store the pair as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the deployment environment. Set `VAPID_SUBJECT` to a valid contact such as `mailto:admin@example.org`. Keep the pair stable across releases. Only the public key reaches the browser. The server also needs `SUPABASE_SECRET_KEY` and `CRON_SECRET`. Deploy over HTTPS.
+3. Enable Supabase Cron and pg_net. In Vault create `renttracker_push_url` containing the full HTTPS URL ending in `/api/cron/push` and `renttracker_cron_secret` containing the same value as `CRON_SECRET`. Run [schedule-push.sql](scripts/schedule-push.sql) once. Alternatively have a scheduler GET that endpoint with `Authorization: Bearer <CRON_SECRET>` every 15 minutes. Only use one scheduler. The Vercel exchange-rate schedule stays unchanged.
+4. Test with a controlled account on a development deployment. Confirm a test notification appears while the app is closed. Set the hour to the next local hour with a charge due today. Check delivery and the tap destination, then record the balance and check the badge. Check cron HTTP responses for failures. The dispatcher retries transient failures within the selected hour, skips claimed deliveries and removes subscriptions on 404 or 410. The app requests immediate manager alerts after a successful payment save, with queued alerts retried by cron.
+
+Run `npm test` for local scheduling, database and delivery tests. Run `node tests/live/push-browser.mjs` against a local Supabase-configured build in Edge. The browser test simulates push and cloud responses. It sends no real notifications.
 
 #### Manager invitation delivery
 

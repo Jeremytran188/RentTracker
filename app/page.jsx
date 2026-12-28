@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
+import { clearDevice, pushRequest } from "./notification-client.mjs";
 import { empty, add, types } from "./ledger.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -146,7 +147,10 @@ export default function Page() {
     if (!cloud) setUser(local ? { id: "demo" } : null);
     const sub = cloud?.auth.onAuthStateChange((event, s) => {
       if (!s) {
-        if (event === "SIGNED_OUT") setMode("Sign in");
+        if (event === "SIGNED_OUT") {
+          setMode("Sign in");
+          void clearDevice();
+        }
         setShared(null);
         setState(null);
       }
@@ -214,6 +218,10 @@ export default function Page() {
         throw Error(
           error ? serviceError(error) : "Records changed or access ended. Reload before saving.",
         );
+      if (active && data.entries.length > state.data.entries.length) {
+        // The database trigger records the payment. Cron retries if the immediate request fails.
+        void pushRequest(cloud, "activity").catch(() => {});
+      }
     }
     setState((previous) =>
       previous === state ? { ...state, data, revision } : previous,
@@ -307,6 +315,7 @@ export default function Page() {
             setMessage("");
           }}
           logout={async () => {
+            await clearDevice(cloud);
             await cloud.auth.signOut();
             setState(null);
             setMessage("");
