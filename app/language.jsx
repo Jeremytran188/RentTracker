@@ -59,7 +59,7 @@ export function useLanguage(user, cloud) {
       }
       setState({ id, code, busy: !!(user && cloud) });
       if (user && cloud) {
-        const { error } = await cloud.auth.updateUser({ data: { language: code } });
+        const { error } = await cloud.auth.updateUser({ data: { language: code, languagePending: false } });
         if (error) throw error;
       }
       if (request === sequence.current) setState({ id, code });
@@ -74,6 +74,7 @@ export function useLanguage(user, cloud) {
 export function validationMessage(event) {
   const input = event.target;
   const issue = input.validity;
+  if (issue.customError) return;
   const key = issue.valueMissing ? "This field is required."
     : issue.typeMismatch && input.type === "email" ? "Enter a valid email address."
     : issue.tooShort ? "Use at least 8 characters."

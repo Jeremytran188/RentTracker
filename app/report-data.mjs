@@ -1,8 +1,8 @@
 import { conversionHeaders, conversionCells } from "./exchange.mjs";
 import { decimal } from "./currency.mjs";
-import { tr, locale, chargeName, roomName } from "./i18n.mjs";
+import { tr, locale, calendarDate, chargeName, roomName } from "./i18n.mjs";
 import { add, advance, ledger } from "./ledger.mjs";
-import { collectedRent } from "./dashboard-data.mjs";
+import { collectedRent, dayGap } from "./dashboard-data.mjs";
 
 export function todayBalances(agreements, { charges, credits, held }, today) {
   const rows = new Map(agreements.map(({ id, currency }) => [id, {
@@ -16,9 +16,10 @@ export function todayBalances(agreements, { charges, credits, held }, today) {
   return [...rows.values()];
 }
 
-export function reportTotals(tab, units, { charges, receipts, balances, current }) {
+export function reportTotals(tab, units, { charges, receipts, balances, current, previous = [], asOf }) {
   const totals = new Map(units.map(currency => [currency, {
-    currency, received: 0, rent: 0, bills: 0, expected: 0, covered: 0, prepaid: 0, credit: 0, held: 0,
+    currency, received: 0, previous: 0, expected: 0, covered: 0, prepaid: 0, credit: 0, held: 0,
+    overdue: 0, due: 0, bills: 0, outstanding: 0,
   }]));
   if (tab === "Today") {
     for (const row of current) {
@@ -27,19 +28,28 @@ export function reportTotals(tab, units, { charges, receipts, balances, current 
       total.credit += row.credit;
       total.held += row.held;
     }
+  } else if (tab === "Income") {
+    for (const row of receipts) {
+      if (collectedRent(row)) totals.get(row.currency).received += row.amount;
+    }
+    for (const row of previous) {
+      if (collectedRent(row)) totals.get(row.currency).previous += row.amount;
+    }
+    for (const row of charges) {
+      const total = totals.get(row.currency);
+      total.expected += row.amount;
+      total.covered += row.amount - row.left;
+    }
+    for (const row of totals.values()) {
+      row.rate = row.expected ? row.covered / row.expected : null;
+      row.change = row.previous ? (row.received - row.previous) / row.previous : null;
+    }
   } else {
     for (const row of balances) {
-      totals.get(row.currency)[row.type === "Rent" ? "rent" : "bills"] += row.left;
-    }
-    if (tab === "Income") {
-      for (const row of receipts) {
-        if (collectedRent(row)) totals.get(row.currency).received += row.amount;
-      }
-      for (const row of charges) {
-        const total = totals.get(row.currency);
-        total.expected += row.amount;
-        total.covered += row.amount - row.left;
-      }
+      const total = totals.get(row.currency);
+      const key = row.type === "Bill" ? "bills" : row.due === asOf ? "due" : "overdue";
+      total[key] += row.left;
+      total.outstanding += row.left;
     }
   }
   const rows = [...totals.values()];
@@ -47,7 +57,27 @@ export function reportTotals(tab, units, { charges, receipts, balances, current 
   if (tab === "Today") return current.some(row => row.original)
     ? rows : rows.filter(row => row.prepaid || row.credit || row.held);
   if (tab === "Income" || rows.length === 1) return rows;
-  return rows.filter(row => row.rent || row.bills);
+  return rows.filter(row => row.outstanding);
+}
+
+export function agingTotals(balances, asOf) {
+  const buckets = [0, 0, 0];
+  for (const row of balances) {
+    const days = dayGap(row.due, asOf);
+    if (days > 0) buckets[days <= 7 ? 0 : days <= 30 ? 1 : 2] += row.left;
+  }
+  return buckets;
+}
+
+export function previousPeriod({ from, to }, asOf) {
+  if (!from || !to || from > to || from > asOf) return null;
+  const end = add(from, -1);
+  // Compare whole calendar months even when the months have different lengths.
+  if (from.endsWith("-01") && add(to, 1).endsWith("-01")) {
+    const months = monthNumber(to) - monthNumber(from) + 1;
+    return { from: advance(from, "Monthly", -months), to: end, monthly: months === 1 };
+  }
+  return { from: add(end, -dayGap(from, to)), to: end, monthly: false };
 }
 
 export function periods(today) {
@@ -91,6 +121,20 @@ export function balanceRows(charges, index, asOf, converted) {
 
 function monthNumber(date) {
   return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+}
+
+// A monthly line has only one point when the user selects a single month.
+function dailyReceipts(receipts, from, through) {
+  const payments = new Map();
+  for (const row of receipts) {
+    if (collectedRent(row)) payments.set(row.date, (payments.get(row.date) || 0) + row.amount);
+  }
+  let received = 0;
+  return Array.from({ length: dayGap(from, through) + 1 }, (_, i) => {
+    const id = add(from, i);
+    received += payments.get(id) || 0;
+    return { id, label: calendarDate(id), shortLabel: Number(id.slice(-2)), received };
+  });
 }
 
 export function reportData({ charges, receipts, index, today, filters, balances = outstanding(charges, today) }, offset = 0) {
@@ -142,5 +186,8 @@ export function reportData({ charges, receipts, index, today, filters, balances 
       expected: 0, collected: 0, received: 0, ...months.get(id),
     });
   }
-  return { rows, earlier: first > start, tenants: ranked(tenants), properties: ranked(properties) };
+  const { from, to } = filters;
+  const daily = from && to && from <= through && from <= to && start === end
+    ? dailyReceipts(receipts, from, to < through ? to : through) : null;
+  return { rows, daily, earlier: first > start, tenants: ranked(tenants), properties: ranked(properties) };
 }

@@ -7,4 +7,5 @@ node_modules/
 *.dump
 *.age
 **/supabase/.temp/
+scripts/email-preview.html
 *.dpapi

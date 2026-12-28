@@ -9,14 +9,15 @@ try {
   page.setDefaultTimeout(6000);
   const url = process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000";
   const user = { id: "personal", email: "manager@example.org", email_confirmed_at: "2026-01-01" };
-  let reminders = null;
+  const accountUpdates = [];
   const shared = { id: "invite", owner: "shared", owner_email: "owner@example.org", accepted: false };
   let sent = [];
   let personal;
   await page.route("**/*", async (route) => {
     const request = route.request();
     const target = new URL(request.url());
-    if (target.pathname === "/api/reminders") return route.fulfill({ json: { available: true } });
+    if (target.pathname === "/api/invitations") return route.fulfill({ status: 204 });
+    if (target.pathname.includes("reminders")) assert.fail("Unexpected reminder request");
     if (target.origin === new URL(url).origin) return route.continue();
     const reply = (json) => route.fulfill({ json });
     if (target.pathname === "/auth/v1/token")
@@ -45,10 +46,9 @@ try {
       if (request.method() === "DELETE") sent = [];
       return reply(sent);
     }
-    if (target.pathname === "/rest/v1/email_reminders") {
-      if (request.method() === "GET") return reply(reminders ? [reminders] : []);
-      reminders = { ...reminders, ...request.postDataJSON() };
-      return reply(reminders);
+    if (target.pathname === "/auth/v1/user") {
+      if (request.method() === "PUT") accountUpdates.push(request.postDataJSON());
+      return reply(user);
     }
     if (target.pathname.endsWith("/rpc/shared_portfolios")) return reply(personal ? [shared] : []);
     if (target.pathname.endsWith("/rpc/accept_portfolio")) {
@@ -66,16 +66,18 @@ try {
   await click("Settings");
   await page.getByText("You have no invitations to manage other portfolios.").waitFor();
   assert.equal(personal, undefined);
-  await click("Turn on reminders");
-  await page.getByRole("button", { name: "Turn off reminders" }).waitFor();
-  assert.deepEqual(reminders, { owner: user.id, enabled: true, language: "en",
-    time_zone: await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone) });
-  await click("Dashboard");
-  await click("Settings");
+  assert.equal(await page.getByRole("heading", { name: "Email reminders" }).count(), 0);
   await page.setViewportSize({ width: 375, height: 812 });
-  await click("Turn off reminders");
-  await page.getByRole("button", { name: "Turn on reminders" }).waitFor();
-  assert.equal(reminders.enabled, false);
+  await click("Change email");
+  await page.getByLabel("New email address").fill(user.email.toUpperCase());
+  await click("Send confirmation");
+  await page.getByText("Enter a different email address.").waitFor();
+  assert.equal(accountUpdates.length, 0);
+  await page.getByLabel("New email address").fill("new@example.org");
+  await click("Send confirmation");
+  await page.getByText("Check both your current and new inboxes to confirm the change.").waitFor();
+  assert.deepEqual(accountUpdates.map(update => update.email), ["new@example.org"]);
+  await page.getByText(user.email, { exact: true }).last().waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByLabel("Manager email").fill("Other@example.org");

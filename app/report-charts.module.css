@@ -89,8 +89,10 @@
   text-underline-offset: 4px;
   text-align: left;
 }
-.charts .details { margin-top: 16px; overflow-wrap: anywhere; }
-.details small { display: block; }
+.details header { flex-wrap: wrap; }
+.details header button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.explanation { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.explanation p { margin-top: 6px; }
 .summary { container-name: report; container-type: inline-size; font-variant-numeric: tabular-nums; }
 .toolbar, .toolbar label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .toolbar { justify-content: space-between; }

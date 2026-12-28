@@ -1,7 +1,7 @@
 import { tr, percentText } from "./i18n.mjs";
 import { useState } from "react";
 import { ArrowUp, ArrowUpRight, CalendarDays, ChevronDown, CircleCheck, ReceiptText, Wallet } from "lucide-react";
-import { groupedMoney } from "./currency.mjs";
+import { codes, currencyTotals, money } from "./currency.mjs";
 import { dayGap } from "./dashboard-data.mjs";
 import { occupancy } from "./room-status.mjs";
 
@@ -26,15 +26,30 @@ export default function Dashboard({
     Upcoming: "Next 7 days",
   };
 
+  const currencies = codes(scope);
+  const propertyNames = new Map(currencies.map(code => [code,
+    scope.filter(p => p.currency === code && p.id).map(p => names[p.id]).join(", ")]));
+
   function metric(title, items, detail, filters, Icon, late = false) {
     const field = items === collected ? "amount" : "left";
     const rows = conversion ? items.map(row => conversion.get(row)) : items;
-    const amount = groupedMoney(rows, field, scope);
+    const totals = currencyTotals(rows, field, scope);
     return (
       <button className="metric" onClick={() => go("Payments", { ...filters, property })}
         data-guided={pointing && late ? "true" : undefined}>
         <span><Icon />{tr(title)}</span>
-        <strong className={late && items.length ? "late-amount" : undefined}>{amount}</strong>
+        <strong className={late && items.length ? "late-amount" : undefined}>
+          {!totals.length && "—"}
+          {totals.map(({ currency, amount }) => {
+            const formatted = money(amount, currency);
+            return <bdi key={currency} className={amount === 0 ? "metric-zero" : undefined}>
+              {totals.length === 1 ? formatted :
+                <bdi className="metric-row" title={propertyNames.get(currency)}>
+                  <b>{currency}</b>{" "}{formatted.replace(currency, "").trim()}
+                </bdi>}
+            </bdi>;
+          })}
+        </strong>
         <small>{detail}</small>
         <ArrowUpRight size={17} />
         {pointing && late && (
@@ -47,6 +62,12 @@ export default function Dashboard({
   }
 
   return <>
+    {currencies.length > 1 && <details className="portfolio-currencies">
+      <summary>{tr("{{properties}} properties · {{currencies}} currencies", {
+        properties: scope.length, currencies: currencies.length,
+      })}</summary>
+      {currencies.map(code => <div key={code}><b>{code}</b> {propertyNames.get(code)}</div>)}
+    </details>}
     <div className="metrics">
       {metric("Overdue rent", overdueRent, count(overdueRent, "late charge"), overdueFilters, Wallet, true)}
       {metric("Rent due soon", rentSoon, date(today) + " – " + date(through),

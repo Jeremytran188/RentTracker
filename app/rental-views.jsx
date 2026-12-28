@@ -1,8 +1,10 @@
+import { useState } from "react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { calendarDate, tr } from "./i18n.mjs";
 import { scale, groupedMoney } from "./currency.mjs";
 import { add, money, sum } from "./ledger.mjs";
 import { Actions } from "./properties";
-import { agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
+import { moveInBalance, agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
 import styles from "./rental-views.module.css";
 
 function Status({ value }) {
@@ -16,10 +18,99 @@ function Tabs({ filters, update, labels, switchTab = (f, view) => ({ ...f, view 
   </div>;
 }
 
-export function Agreements({ selected, accounts, today, names, index, date, open, jump, describeBills, blank, createdId, nextActions }) {
+function MoveInPayments({ agreement, balance, view, guide, today, open, format, setMoveInView }) {
+  const { id, currency, deposit, depositType } = agreement;
+  const { deposit: depositLeft, rent, total } = balance;
+  const [collapsed, setCollapsed] = useState(false);
+  if (!view && !total) return null;
+  const expanded = total ? !!view || !collapsed : !!view.review;
+
+  function toggle() {
+    if (!total) {
+      setMoveInView({ id, review: !expanded });
+      return;
+    }
+    setCollapsed(expanded);
+    if (expanded && view) setMoveInView(null);
+    if (!expanded) setMoveInView({ id });
+  }
+
+  function record(kind, defaults) {
+    // Keep the result visible after the last outstanding item is recorded.
+    if (!view || view.review) setMoveInView({ id });
+    open(kind, defaults ? {} : agreement, defaults);
+  }
+
+  function row(label, amount, left, due, button) {
+    if (!amount || (!view && !left)) return null;
+    const status = !left ? "Received" : left < amount ? "Partially paid"
+      : due > today ? "Upcoming" : due < today ? "Overdue" : "Pending";
+    return (
+      <div className="move-in-row">
+        <span>{label}{due && <small>{tr("Due")} {calendarDate(due)}</small>}</span>
+        <span className="move-in-amount">{format(amount)}
+          {left > 0 && left < amount && <small>{tr("Remaining")} · {format(left)}</small>}
+        </span>
+        <span className="move-in-status" data-status={status}>
+          {!left && <Check size={15} />}{tr(status)}
+        </span>
+        {left > 0 && button}
+      </div>
+    );
+  }
+
+  return (
+    <div className={view ? "move-in rental-next" : "move-in move-in-pending"}>
+      {total > 0 && (view?.saved || guide) && <div className="move-in-progress">
+        {view?.saved && <><Check size={16} /> {tr("Agreement saved")}</>}
+        {view?.saved && guide && " · "}{guide && guide.progress}
+      </div>}
+      <h3>
+        <button className="move-in-toggle" aria-expanded={expanded} onClick={toggle}>
+          {total ? <>
+            <span>{tr("Move-in payments")}</span>
+            <span className="move-in-total" role="status">{tr("{{amount}} remaining", { amount: format(total) })}</span>
+          </> : <span className="move-in-complete" role="status"><Check size={18} />{tr("All move-in payments recorded.")}</span>}
+          {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+        </button>
+      </h3>
+      {expanded && <>
+        {guide ? <p id="first-payment-hint">{guide.hint}</p>
+          : total > 0 && <p>{tr("Record only payments you’ve received.")}</p>}
+        <div className="move-in-items">
+          {row(
+            depositType === "Security" ? tr("Security deposit") : depositType || tr("Deposit"),
+            deposit, depositLeft, null,
+            <button onClick={() => record("Deposit", {
+              agreement: id, kind: "Received", amount: depositLeft / scale(currency),
+            })}>{tr("Record deposit")}</button>
+          )}
+          {rent && row(
+            agreement.terms[0].frequency === "Monthly" ? tr("First month’s rent") : tr("First rent payment"),
+            rent.amount, rent.left, rent.due,
+            <button ref={guide ? guide.button : undefined}
+              data-practice={guide ? "true" : undefined}
+              aria-describedby={guide ? "first-payment-hint" : undefined}
+              onClick={() => record("Payment", {
+                agreement: id, kind: "Rent", target: rent.id, amount: rent.left / scale(currency),
+              })}>{tr("Record rent")}</button>
+          )}
+        </div>
+        {depositLeft > 0 && rent?.left > 0 &&
+          <button className="primary" onClick={() => record("Record both payments")}>{tr("Record both payments")}</button>}
+      </>}
+    </div>
+  );
+}
+
+const rentLabels = { Weekly: "Weekly rent", Fortnightly: "Fortnightly rent", Monthly: "Monthly rent", Quarterly: "Quarterly rent" };
+
+export function Agreements({ selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide }) {
   if (!selected.length) return blank("No agreements match these filters.");
   return selected.map(a => {
     const status = agreementStatus(a, today);
+    const view = moveInView?.id === a.id ? moveInView : null;
+    const format = amount => money(amount, a.currency, undefined, usdOnly ? "symbol" : "code");
     const term = a.terms.findLast(t => t.start <= today) || a.terms[0];
     const unpaid = accounts.charges.filter(c => c.agreement === a.id && c.left);
     const next = unpaid.find(c => c.type === "Rent" && c.due >= today);
@@ -31,32 +122,43 @@ export function Agreements({ selected, accounts, today, names, index, date, open
       timing: a.advance ? "In advance" : "In arrears", deposit: a.deposit / scale(a.currency),
       depositType: a.depositType, ...a.arrangements,
     });
-    return <article className={styles.card} key={a.id}>
+    const rentLabel = status === "Ended" ? tr("Final rent") : status === "Upcoming" ? tr("Starting rent") : tr(rentLabels[term.frequency]);
+    return <article className={styles.card + " " + styles.agreement} key={a.id}>
       <header>
-        <h2>{names[a.id]}</h2>
+        <div className={styles.tenant}><h2>{names[a.tenant]}</h2><small>{names[a.room]}</small></div>
         <Status value={status} />
         <Actions name={names[a.id]}>
+          {!view && status !== "Ended" &&
+            <button onClick={() => setMoveInView({ id: a.id, review: true })}>{tr("Move-in payments")}</button>}
           {status !== "Ended" && <button onClick={() => open("Change rent", a)}>{tr("Change rent")}</button>}
           <button onClick={() => open("End agreement", a)}>{a.end ? tr("Edit end date") : tr("End agreement")}</button>
           {a.end && <button onClick={renew}>{tr("Renew agreement")}</button>}
         </Actions>
       </header>
-      {a.id === createdId && nextActions}
+      {(view || status !== "Ended") && (
+        <MoveInPayments agreement={a} balance={moveInBalance(a, accounts)}
+          guide={view && firstRentGuide}
+          {...{ view, today, open, format, setMoveInView }} />
+      )}
       <div className={styles.facts}>
-        <span>{status === "Ended" ? tr("Final rent") : status === "Upcoming" ? tr("Starting rent") : tr("Current rent")}
-          <strong>{money(term.amount, a.currency)} · {tr(term.frequency)}</strong></span>
+        <span>{rentLabel}
+          <strong>{format(term.amount)}{(status === "Ended" || status === "Upcoming") && " · " + tr(term.frequency)}</strong></span>
         <span>{tr("Next rent due")}<strong>{next ? date(next.due) : tr("None scheduled")}</strong></span>
-        <span>{tr("Outstanding through today")}<strong>{money(balance, a.currency)}</strong></span>
+        <span>{tr("Unpaid rent and bills through today")}<strong>{format(balance)}</strong>
+          {a.deposit > 0 && <small>{tr("Excludes deposit")}</small>}</span>
       </div>
       <div className={styles.links}>
         <span>{date(a.start)} – {a.end ? date(a.end) : tr("Ongoing")}</span>
+        {status !== "Ended" && Object.values(a.arrangements).includes("Shared") &&
+          <button className="link" onClick={() => open("Bill", {}, { property: index[a.room].property })}>{tr("Add bill")}</button>}
         {jump("Payments", { agreement: a.id }, "Schedule")}
         {jump("Deposits", { agreement: a.id }, "Deposit")}
       </div>
       <details className={styles.details}>
-        <summary>{tr("Rent terms and bill arrangements")}</summary>
-        <p>{a.advance ? tr("In advance") : tr("In arrears")} · {describeBills(a.arrangements)}</p>
-        {a.terms.map(t => <p key={t.start}>{tr("From")} {date(t.start)} · {money(t.amount, a.currency)} {tr(t.frequency)} {tr("· First due")} {date(t.due)}</p>)}
+        <summary><ChevronRight size={16} />{tr("Rent terms and bill arrangements")}</summary>
+        <p>{a.advance ? tr("Rent paid in advance") : tr("Rent paid in arrears")} · {describeBills(a.arrangements)}</p>
+        {a.terms.length > 1 ? a.terms.map(t => <p key={t.start}>{tr("From")} {date(t.start)} · {format(t.amount)} {tr(t.frequency)} {tr("· First due")} {date(t.due)}</p>)
+          : <p>{tr("First due date")} · {date(term.due)}</p>}
       </details>
     </article>;
   });
@@ -181,14 +283,21 @@ export function Payments({ filters, update, today, scopedCharges, visibleCharges
         <div>{tr("Advance credit")}<strong>{groupedMoney(credit)}</strong></div>
       </div>
       <div className={styles.tools}>
-        <select aria-label={tr("Charges")} value={filters.category || (filters.window ? "Outstanding" : "")}
-          onChange={e => update({ ...filters, category: e.target.value, window: e.target.value ? filters.window : "" })}>
-          <option value="">{tr("All charges")}</option><option value="Outstanding">{tr("Unpaid")}</option>
-          <option value="Rent">{tr("Unpaid rent")}</option><option value="Bill">{tr("Unpaid bills")}</option>
-        </select>
-        <select aria-label={tr("Sort charges")} value={sort} onChange={e => update({ ...filters, sort: e.target.value })}>
-          {["Due date", "Latest due", "Highest amount", "Lowest amount"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
-        </select>
+        <label>{tr("Filter by")}
+          <select value={filters.category || (filters.window ? "Outstanding" : "")}
+            onChange={e => update({ ...filters, category: e.target.value, window: e.target.value ? filters.window : "" })}>
+            <option value="">{tr("All charges")}</option><option value="Outstanding">{tr("Unpaid")}</option>
+            <option value="Rent">{tr("Unpaid rent")}</option><option value="Bill">{tr("Unpaid bills")}</option>
+          </select>
+        </label>
+        <label>{tr("Sort by")}
+          <select value={sort} onChange={e => update({ ...filters, sort: e.target.value })}>
+            <option value="Due date">{tr("Due date (Earliest first)")}</option>
+            <option value="Latest due">{tr("Due date (Latest first)")}</option>
+            <option value="Highest amount">{tr("Amount (High to low)")}</option>
+            <option value="Lowest amount">{tr("Amount (Low to high)")}</option>
+          </select>
+        </label>
       </div>
       {panel(filters.window || filters.category ? tr("{{amount}} outstanding", { amount: groupedMoney(displayed, "left", selected) }) : "All charges", chargeList(displayed))}
     </>}

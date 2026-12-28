@@ -1,7 +1,6 @@
 import { locale } from "./i18n.mjs";
 
 export const currencies = Intl.supportedValuesOf("currency");
-export const currencyLabel = code => code === "USD" ? "$" : code;
 const precision = new Map();
 export function digits(currency = "USD") {
   if (!precision.has(currency)) precision.set(currency,
@@ -20,11 +19,10 @@ export function minorUnits(value, currency = "USD") {
 }
 
 const formats = new Map();
-export function money(n, currency = "USD", language = locale()) {
-  const key = language + currency;
+export function money(n, currency = "USD", language = locale(), currencyDisplay = "code") {
+  const key = language + currency + currencyDisplay;
   if (!formats.has(key)) formats.set(key, new Intl.NumberFormat(language, {
-    style: "currency", currency,
-    currencyDisplay: currency === "USD" ? "narrowSymbol" : "code",
+    style: "currency", currency, currencyDisplay,
   }));
   return formats.get(key).format(n / scale(currency));
 }
@@ -33,15 +31,17 @@ export function codes(rows) {
   return [...new Set(rows.map(r => r.currency || "USD"))].sort();
 }
 
-export function groupedMoney(rows, field = "amount", scope = rows) {
+export function currencyTotals(rows, field, scope) {
   const totals = new Map();
   for (const row of rows) {
     const code = row.currency || "USD";
     totals.set(code, (totals.get(code) || 0) + row[field]);
   }
-  const units = codes(scope);
-  if (!units.length) return "—";
-  return units.map(unit => money(totals.get(unit) || 0, unit)).join(" · ");
+  return codes(scope).map(currency => ({ currency, amount: totals.get(currency) || 0 }));
+}
+
+export function groupedMoney(rows, field = "amount", scope = rows) {
+  return currencyTotals(rows, field, scope).map(r => money(r.amount, r.currency)).join(" · ") || "—";
 }
 
 // Old portfolios were recorded exclusively in USD. Materialize the code on
@@ -82,7 +82,7 @@ export const countryCurrencies = Object.fromEntries((
 
 export function choices(type = "currency") {
   const labels = new Intl.DisplayNames(locale(), { type });
-  if (type === "currency") return currencies.map(c => [c, currencyLabel(c) + " — " + labels.of(c)]);
+  if (type === "currency") return currencies.map(c => [c, c + " — " + labels.of(c)]);
   return Object.keys(countryCurrencies).map(c => [c, labels.of(c)])
     .sort((a, b) => a[1].localeCompare(b[1], locale()));
 }

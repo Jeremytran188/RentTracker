@@ -1,0 +1,31 @@
+{{ $lang := print .Data.language }}
+<!doctype html>
+<html lang="{{ if eq $lang `vi` }}vi{{ else if eq $lang `zh-CN` }}zh-CN{{ else if eq $lang `ja` }}ja{{ else if eq $lang `ko` }}ko{{ else }}en{{ end }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ if eq $lang `vi` }}Đặt lại mật khẩu{{ else if eq $lang `zh-CN` }}重置密码{{ else if eq $lang `ja` }}パスワードの再設定{{ else if eq $lang `ko` }}비밀번호 재설정{{ else }}Reset your password{{ end }} · Rent Tracker</title>
+</head>
+<body style="margin:0;background:#f5f7f7">
+<table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#f5f7f7">
+<tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#ffffff" style="max-width:540px;border:1px solid #e1e7e6;border-radius:16px;text-align:left;table-layout:fixed">
+    <tr><td bgcolor="#102f32" style="padding:20px 24px;border-radius:15px 15px 0 0;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">
+      <img alt="" src="{{ .SiteURL }}/rent-tracker-house.png" width="30" height="30" style="vertical-align:middle;margin-right:8px">Rent Tracker
+    </td></tr>
+    <tr><td style="padding:28px 24px;overflow-wrap:anywhere;word-break:break-word;font:16px/25px Arial,sans-serif;color:#40575d">
+      <h1 style="margin:0 0 12px;color:#182e32;font:bold 25px/32px Arial,sans-serif;letter-spacing:-0.5px">{{ if eq $lang `vi` }}Đặt lại mật khẩu{{ else if eq $lang `zh-CN` }}重置密码{{ else if eq $lang `ja` }}パスワードの再設定{{ else if eq $lang `ko` }}비밀번호 재설정{{ else }}Reset your password{{ end }}</h1>
+      <p style="margin:0">{{ if eq $lang `vi` }}Nhấn nút bên dưới để chọn mật khẩu mới cho tài khoản Rent Tracker.{{ else if eq $lang `zh-CN` }}点击下方按钮，为你的 Rent Tracker 账号设置新密码。{{ else if eq $lang `ja` }}下のボタンから Rent Tracker アカウントの新しいパスワードを設定してください。{{ else if eq $lang `ko` }}아래 버튼을 눌러 Rent Tracker 계정의 새 비밀번호를 설정하세요.{{ else }}Use the button below to choose a new password for your Rent Tracker account.{{ end }}</p>
+      
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px">
+      <tr><td bgcolor="#096e5c" style="border-radius:9px">
+        <a style="display:block;padding:13px 20px;color:#ffffff;font:bold 16px/22px Arial,sans-serif;text-decoration:none" href="{{ .ConfirmationURL }}">{{ if eq $lang `vi` }}Đặt lại mật khẩu{{ else if eq $lang `zh-CN` }}重置密码{{ else if eq $lang `ja` }}パスワードを再設定{{ else if eq $lang `ko` }}비밀번호 재설정{{ else }}Reset password{{ end }}</a>
+      </td></tr>
+    </table>
+    </td></tr>
+    <tr><td style="border-top:1px solid #e1e7e6;padding:18px 24px;font:14px/21px Arial,sans-serif;color:#506368">{{ if eq $lang `vi` }}Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.{{ else if eq $lang `zh-CN` }}如果你没有申请重置密码，请忽略此邮件。你的密码不会改变。{{ else if eq $lang `ja` }}心当たりがない場合は、このメールを破棄してください。パスワードは変更されません。{{ else if eq $lang `ko` }}재설정을 요청하지 않으셨다면 이 메일을 무시하세요. 비밀번호는 변경되지 않습니다.{{ else }}If you didn’t request a reset, ignore this email. Your password will stay the same.{{ end }}</td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

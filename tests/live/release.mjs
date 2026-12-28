@@ -96,14 +96,15 @@ try {
     await field("sharing").selectOption("included");
     await click("Review");
     await click("Confirm");
-    await click("Record first payment");
+    await click("Record rent");
     await click("Save");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.reload();
     await click("Dashboard");
     await click("Income");
-    await page.locator(".summary strong").first().waitFor();
-    assert.equal(await page.locator(".summary strong").first().innerText(), "$520.00");
+    const received = page.locator(".summary > span").filter({ hasText: "Rent received" }).locator("strong");
+    await received.waitFor();
+    assert.equal(await received.innerText(), "USD\u00a0520.00");
     await click("Payment history");
     await page.getByText(/Release renter/).filter({ visible: true }).first().waitFor();
     await click("Settings");

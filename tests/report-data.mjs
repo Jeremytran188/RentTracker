@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balanceRows, cutoff, outstanding, periods, reportData, reportTotals, snapshot } from "../app/report-data.mjs";
+import { agingTotals, balanceRows, cutoff, outstanding, periods, previousPeriod, reportData, reportTotals, snapshot } from "../app/report-data.mjs";
+import { add } from "../app/ledger.mjs";
 
 const data = {
   today: "2026-03-20", filters: {},
@@ -44,6 +45,16 @@ test("empty results have no balances or receipts", () => {
   assert.equal(rows[0].received, 0);
 });
 
+test("a single month shows cumulative receipts through the cutoff without voids or deposits", () => {
+  const today = "2026-01-21";
+  const { daily } = reportData({ ...data, today, filters: periods(today)["This month"],
+    receipts: [...data.receipts, { ...data.receipts[0], amount: 200 }, { ...data.receipts[2], date: today }] });
+  assert.equal(daily.length, 21);
+  assert.deepEqual(daily.slice(-3).map(row => row.received), [0, 6200, 6200]);
+  assert.equal(daily.at(-1).id, today);
+  assert.equal(reportData(data).daily, null);
+});
+
 test("periods cross year boundaries and clamp the default cutoff to today", () => {
   const ranges = periods("2024-01-10");
   assert.deepEqual(ranges["Last month"], { from: "2023-12-01", to: "2023-12-31" });
@@ -76,11 +87,47 @@ test("report tabs group amounts separately and skip inactive balances", () => {
   const inputs = {
     receipts: [{ currency: "CAD", kind: "Rent", amount: 700 }, { currency: "USD", kind: "Rent", amount: 300, voided: true }],
     charges: [{ currency: "CAD", amount: 800, left: 100 }],
-    balances: [{ currency: "CAD", type: "Rent", left: 100 }, { currency: "VND", type: "Bill", left: 30000 }],
+    asOf: data.today,
+    balances: [{ currency: "CAD", type: "Rent", due: "2026-03-19", left: 100 }, { currency: "VND", type: "Bill", due: data.today, left: 30000 }],
     current: [{ currency: "USD", credit: 0, held: 300 }, { currency: "USD", credit: 700, held: 100 }],
   };
   const rows = tab => reportTotals(tab, units, inputs);
   assert.deepEqual(rows("Income").map(r => [r.received, r.covered]), [[0, 0], [700, 700], [0, 0], [0, 0]]);
-  assert.deepEqual(rows("Outstanding").map(r => [r.currency, r.rent, r.bills]), [["CAD", 100, 0], ["VND", 0, 30000]]);
+  assert.deepEqual(rows("Outstanding").map(r => [r.currency, r.overdue, r.bills]), [["CAD", 100, 0], ["VND", 0, 30000]]);
   assert.deepEqual(rows("Today").map(r => [r.currency, r.credit, r.held]), [["USD", 700, 400]]);
+});
+
+test("income compares direct receipts while collection measures scheduled rent covered", () => {
+  const rent = { currency: "USD", kind: "Rent", amount: 100 };
+  const [usd, cad] = reportTotals("Income", ["USD", "CAD"], {
+    charges: [{ currency: "USD", amount: 800, left: 200 }],
+    receipts: [{ ...rent, amount: 150 }, { ...rent, kind: "Applied" }],
+    previous: [rent, { ...rent, voided: true }, { ...rent, kind: "Bill" }],
+  });
+  assert.equal(usd.rate, 0.75);
+  assert.equal(usd.change, 0.5);
+  assert.equal(cad.change, null);
+  assert.equal(cad.rate, null);
+});
+
+test("receipt comparisons respect month lengths, custom ranges and missing dates", () => {
+  const asOf = "2024-03-15";
+  assert.deepEqual(previousPeriod(periods(asOf)["This month"], asOf),
+    { from: "2024-02-01", to: "2024-02-29", monthly: true });
+  assert.deepEqual(previousPeriod({ from: "2024-01-02", to: "2024-01-04" }, asOf),
+    { from: "2023-12-30", to: "2024-01-01", monthly: false });
+  assert.equal(previousPeriod({}, asOf), null);
+  assert.equal(previousPeriod(periods(asOf)["This month"], "2024-02-01"), null);
+});
+
+test("aging includes rent and bills once, excludes the cutoff day and splits day 30 from 31", () => {
+  const asOf = "2024-03-01";
+  const balances = [0, 1, 7, 8, 30, 31].map(days => ({
+    type: "Rent", currency: "USD", due: add(asOf, -days), left: 100,
+  }));
+  balances.push({ type: "Bill", currency: "USD", due: asOf, left: 50 },
+    { type: "Bill", currency: "USD", due: "2024-02-29", left: 25 });
+  assert.deepEqual(agingTotals(balances, asOf), [225, 200, 100]);
+  const [row] = reportTotals("Outstanding", ["USD"], { balances, asOf });
+  assert.deepEqual([row.overdue, row.due, row.bills, row.outstanding], [500, 100, 75, 675]);
 });

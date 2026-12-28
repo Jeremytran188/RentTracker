@@ -49,7 +49,7 @@ async function run() {
   };
   const logout = async page => {
     await page.locator("nav button").last().click();
-    await page.locator("article .notice button").last().click();
+    await page.locator("article .notice").filter({ hasText: "@example.com" }).locator("button").last().click();
     await page.locator(".auth input").first().waitFor();
   };
   try {
@@ -79,6 +79,17 @@ async function run() {
     await signup.locator("form .primary").click();
     await signup.getByText("请查收邮件中的链接。").waitFor();
     assert.equal(profiles.get("new@example.com").user_metadata.language, "zh-CN");
+    const first = await device();
+    await first.locator('[name="email"]').fill("new@example.com");
+    await first.locator('[name="password"]').fill("demo-password");
+    await first.locator("form .primary").click();
+    const choice = first.locator('select[name="language"]');
+    await choice.waitFor();
+    assert.equal(await choice.inputValue(), "zh-CN");
+    await choice.selectOption("ja");
+    await first.locator("form .primary").click();
+    await first.locator('html[lang="ja"] aside').waitFor();
+    await login(await device(), "new", "ja");
     const owner = await device();
     const blank = { properties: [], rooms: [], tenants: [], agreements: [], bills: [], entries: [] };
     let portfolio = { revision: 3, data: {

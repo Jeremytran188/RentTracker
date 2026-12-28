@@ -1,8 +1,9 @@
 import { calendarDate as date, tr, chargeName } from "./i18n.mjs";
 import { validationMessage, LanguageSelector } from "./language";
 import { CurrencyPicker } from "./currency-controls";
+import { CurrencyInput } from "./currency-input";
 import { useState, useRef, useLayoutEffect } from "react";
-import { allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
+import { moveInBalance, moveInEntries, allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
 import {
   types,
@@ -16,7 +17,7 @@ import {
   schedule,
 } from "./ledger.mjs";
 
-import { currencyLabel, currencyLocked, currencies, countryCurrencies, choices as currencyChoices, scale, minorUnits, decimal } from "./currency.mjs";
+import { currencyLocked, currencies, countryCurrencies, choices as currencyChoices, scale, minorUnits, decimal } from "./currency.mjs";
 
 export default function Editor({
   defaultCurrency,
@@ -24,6 +25,8 @@ export default function Editor({
   action,
   guidedPayment,
   practiceHint,
+  setupHint,
+  skipAgreement,
   progress,
   close,
   db,
@@ -35,6 +38,7 @@ export default function Editor({
 }) {
   const { kind: k, item: x = {}, defaults = {} } = action;
   const [v, setValues] = useState(() => {
+      if (k === "Record both payments") return {};
       if (k === "Property") return { currency: defaultCurrency, ...x };
       if (k === "Edit conversion") return {
         conversionMode: x.fx?.actual != null ? "Actual amount" : x.fx ? "Manual rate" : "Automatic",
@@ -82,7 +86,7 @@ export default function Editor({
       dialog.querySelector("input:invalid, select:invalid") ||
       dialog.querySelector("form input:not([type=hidden]), form select");
     first?.focus({ preventScroll: true });
-    if (first?.type === "number") first.select();
+    if (first?.type === "number" || first?.hasAttribute("data-amount")) first.select();
   }, [preview]);
   const transactionForm = k === "Payment" || k === "Deposit";
   const locked = k === "Property" && x.id && currencyLocked(db, x.id);
@@ -131,6 +135,10 @@ export default function Editor({
     setError("");
     setValues(next);
   }
+  const agreementStep = practiceHint && k === "Agreement" && !preview && (
+    !v.tenant ? "tenant" : v.tenant === "new" && !v.name?.trim() ? "name"
+      : !(Number(v.amount) > 0) ? "amount" : !v.sharing ? "sharing" : "review"
+  );
   function field(
     name,
     label,
@@ -149,8 +157,8 @@ export default function Editor({
       return <input type="hidden" name={name} value={props.value} />;
     }
     return (
-      <label key={name}>
-        {tr(label, { currency: currencyLabel(currency) })}
+      <label key={name} data-prompt={agreementStep === name || undefined}>
+        {tr(label, { currency })}
         {Array.isArray(type) ? (
           <select {...props}>
             <option value="" disabled={!optional}>
@@ -165,19 +173,13 @@ export default function Editor({
               );
             })}
           </select>
+        ) : type === "number" ? (
+          <CurrencyInput {...props} currency={currency} />
         ) : (
           <input
             {...props}
             type={type}
             autoFocus={k === "Agreement" && name === "name" && !!v.tenant}
-            {...(type === "number"
-              ? {
-                  step: 1 / unit,
-                  inputMode: "decimal",
-                  min: optional ? "0" : 1 / unit,
-                  max: 999999999,
-                }
-              : {})}
             {...(name === "date" ? { max: today } : {})}
           />
         )}
@@ -221,25 +223,23 @@ export default function Editor({
   );
   const quote = v.quote || (reportingCurrency !== currency && reportingCurrency
     ? reportingCurrency : currency === "USD" ? "EUR" : "USD");
-  const conversion = (k === "Edit conversion" || (transactionForm && v.agreement)) && <>
+  const conversion = (k === "Edit conversion" || (k === "Deposit" && v.agreement)) && <>
     {field("conversionMode", "Exchange rate", ["Automatic", "Actual amount", "Manual rate"], "Automatic")}
     {v.conversionMode && v.conversionMode !== "Automatic" && <>
       <CurrencyPicker name="quote" label={tr("Reporting currency")} value={quote} exclude={currency}
         onSelect={value => updateField({ name: "quote", value })} />
       {v.conversionMode === "Actual amount" ?
-        <label>{tr("Actual amount")} ({currencyLabel(quote)})
-          <input type="number" name="actual" required step={1 / scale(quote)} min={1 / scale(quote)}
-            max={999999999} value={v.actual ?? ""} onChange={change} />
+        <label>{tr("Actual amount")} ({quote})
+          <CurrencyInput currency={quote} name="actual" required value={v.actual ?? ""} onChange={change} />
         </label> :
-        <label>1 {currencyLabel(currency)} = {tr("Manual rate")} ({currencyLabel(quote)})
+        <label>1 {currency} = {tr("Manual rate")} ({quote})
           <input type="number" name="rate" required step="any" min="0.000000000001" max="1000000000"
             value={v.rate ?? ""} onChange={change} />
         </label>}
     </>}
   </>;
-  const transaction = (
+  const paymentDetails = (
     <>
-      {amount}
       {field("date", "Transaction date", "date", today)}
       {!(k === "Deposit" && ["Deducted", "Applied"].includes(v.kind)) &&
         field(
@@ -248,9 +248,9 @@ export default function Editor({
           ["Bank transfer", "Cash", "Card", "Check", "Other"],
           "Bank transfer",
         )}
-      {conversion}
     </>
   );
+  const transaction = <>{amount}{paymentDetails}{conversion}</>;
   const targets = accounts.charges
     .filter(
       (c) =>
@@ -293,7 +293,23 @@ export default function Editor({
   const refund = (accounts.held[x.id] || 0) - Math.round(Number(v.deduction || 0) * unit);
   const unsettled = k === "Settle deposit"
     ? sum(accounts.charges.filter(c => c.agreement === x.id), "left") : 0;
+  const agreementTips = agreementStep && {
+    tenant: practiceHint,
+    name: tr("Enter a name, such as Alex Morgan."),
+    amount: tr("Check the dates and enter a rent amount, such as {{amount}}.", { amount: money(900 * unit) }),
+    sharing: tr("Choose No separate bills for this example."),
+    review: tr("Select {{action}}.", { action: tr("Review") }),
+  };
+  const both = k === "Record both payments" && moveInBalance(x, accounts);
   const forms = {
+    "Record both payments": both && <>
+      <p><strong>{names[x.id]}</strong></p>
+      <p>{tr("Deposit")} · {money(both.deposit)}</p>
+      <p>{tr("First rent payment")} · {money(both.rent.left)}</p>
+      <strong>{tr("Total remaining")} · {money(both.total)}</strong>
+      <p className="hint">{tr("Use one date and method for both payments. Two separate records will be saved.")}</p>
+      {paymentDetails}
+    </>,
     "Settle deposit": <>
       <p>{tr("Held")} {money(accounts.held[x.id] || 0)} {tr("· Settlement date")} {date(today)}</p>
       {unsettled > 0 && <p className="demo-tip">{tr("Unpaid charges of {{amount}} will remain after settlement. To cover them, close this form and choose Manage deposit → Applied.", { amount: money(unsettled) })}</p>}
@@ -317,7 +333,7 @@ export default function Editor({
         {field("address", "Address")}
         {k === "Property" && <>
           {field("country", "Country (optional)", currencyChoices("region"), "", true)}
-          {locked ? <p className="hint">{tr("Currency")} · {currencyLabel(x.currency)} · {tr("Locked after the first agreement or bill.")}</p>
+          {locked ? <p className="hint">{tr("Currency")} · {x.currency} · {tr("Locked after the first agreement or bill.")}</p>
             : <CurrencyPicker name="currency" label={tr("Currency")} value={v.currency}
                 onSelect={value => updateField({ name: "currency", value })} />}
         </>}
@@ -515,12 +531,24 @@ export default function Editor({
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
+    for (const input of e.target.querySelectorAll("input[data-amount]")) {
+      f[input.name] = input.dataset.amount;
+    }
     setError("");
     try {
       if (unavailable) throw Error("Select a room available for the full stay.");
       if (preview) {
         setBusy(true);
-        await save(preview.data);
+        await save(preview.data, preview.allocation);
+        close();
+        return;
+      }
+      if (both) {
+        const rows = moveInEntries(x, accounts, f);
+        const data = { ...db, entries: [...db.entries, ...rows] };
+        const result = ledger(data, horizon);
+        setBusy(true);
+        await save(data, result.entries.find(e => e.id === rows[1].id));
         close();
         return;
       }
@@ -719,20 +747,20 @@ export default function Editor({
       if (k === "Property" && f.layout === "whole")
         data.rooms = [...db.rooms, { id: crypto.randomUUID(), property: id, name: "Whole property", wholeProperty: true }];
       const result = ledger(data, horizon);
-      if (k === "Payment" && !row.target) {
-        const entry = result.entries.find(e => e.id === id);
+      const entry = k === "Payment" ? result.entries.find(e => e.id === id) : undefined;
+      if (entry && !row.target) {
         if (entry.allocations.length > 1 || entry.credit) {
           summary = () => [names[row.agreement] + " · " + money(row.amount) + " · " + date(row.date),
             ...allocationSummary(entry)];
         }
       }
       if (summary) {
-        setPreview({ data, summary, row });
+        setPreview({ data, summary, row, allocation: entry });
         return;
       }
       setBusy(true);
       const intent = e.nativeEvent.submitter?.value;
-      await save(data);
+      await save(data, entry);
       if (intent === "another") {
         setValues({ property: row.property });
         ref.current.querySelector('[name="name"]').focus();
@@ -779,25 +807,30 @@ export default function Editor({
         {defaults.renewal && <p className="hint">{tr("This creates a new agreement. The previous rent history and deposit stay with the original agreement.")}</p>}
         {defaults.assign && <p className="hint">{tr("Setting up a room for {{name}}. Their contact is already saved.", { name: names[defaults.assign] })}</p>}
         {practiceHint && (
-          <p className="demo-tip">
-            <strong>{progress}</strong><br />
-            {preview ? tr("Check the agreement details, then select Confirm.")
+          <div className="demo-tip form-guide" role="status">
+            <strong>{progress}</strong>
+            {skipAgreement && !preview && <button type="button" disabled={busy} onClick={skipAgreement}>{tr("Skip step")}</button>}
+            <p>{preview ? tr("Check the agreement details, then select Confirm.")
               : k === "Property" && v.layout === "whole"
-                ? tr("Select Save to create the unit automatically and continue to the tenant.")
-                : practiceHint}
-          </p>
+                ? tr("Select Save to create the unit automatically.")
+                : agreementStep ? agreementTips[agreementStep] : practiceHint}</p>
+          </div>
         )}
+        {setupHint && !preview && <p className="demo-tip">{tr(setupHint)}</p>}
         {action.guide && !preview && (
           <p className="demo-tip">
-            <strong>{tr("Step {{step}} of {{total}}", { step: action.guide.step, total: 4 })} · {tr("Add " + (k === "Agreement" ? "an" : "a") + " " + k.toLowerCase())}</strong><br />
+            <strong>{tr("Step {{step}} of {{total}}", { step: action.guide.step, total: 4 })} · {tr("Add a property")}</strong><br />
             {tr(action.guide.text)}
           </p>
         )}
         {guidedPayment && v.kind !== "Bill" && (
           <p className="demo-tip">
             <strong>{progress} · {tr("Record a rent payment")}</strong><br />
-            {compact ? tr("Keep the full amount or enter a smaller payment.") : tr("Choose the rental agreement and enter the rent received.")}
-            {" "}{tr("Check the date and payment method, then select Save.")}
+            {v.agreement !== guidedPayment.agreement || (v.target && v.target !== "auto" && v.target !== guidedPayment.id)
+              ? tr("For this step, pay {{amount}} for {{name}} due {{date}}.", {
+                name: names[guidedPayment.agreement], amount: formatAmount(guidedPayment.left, guidedPayment.currency), date: date(guidedPayment.due),
+              })
+              : <>{tr("Keep the full amount or enter a smaller payment.")} {tr("Check the date and payment method, then select Save.")}</>}
           </p>
         )}
         {x.id && names[x.id] && x.terms && (
@@ -858,7 +891,7 @@ export default function Editor({
           <button disabled={busy || unavailable || !!noTargets || (k === "Settle deposit" && refund < 0)} className="primary">
             {busy
               ? tr("Saving…")
-              : preview
+              : preview || both
                 ? tr("Confirm")
                 : k === "Void transaction"
                   ? tr("Void transaction")

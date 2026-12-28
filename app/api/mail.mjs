@@ -30,16 +30,39 @@ export async function deliver(env, gmail, email, message, key, http = fetch) {
 const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-export function layout(code, title, subtitle, sections, action, url, footer) {
-  return `<!doctype html><html lang="${code}"><body style="margin:0;background:#f5f7f7;color:#182e32;font:16px/1.5 Arial,sans-serif">
-  <div style="max-width:540px;margin:20px auto;background:white;border:1px solid #e1e7e6;border-radius:16px;padding:24px">
-  <strong style="color:#096e5c">Rent Tracker</strong>
-  <h1 style="font-size:25px;margin:14px 0 0">${escape(title)}</h1>
-  <p style="margin:4px 0 20px;color:#506368">${escape(subtitle)}</p>
-  ${sections.map(([label, rows, color = "#096e5c"]) => `
-    <div style="border-left:4px solid ${color};padding:12px 16px;background:#f5f7f7;margin-bottom:12px">
-    <strong style="color:${color}">${escape(label)}</strong>
-    ${rows.map(row => `<div>${escape(row)}</div>`).join("")}</div>`).join("")}
-  <a style="display:inline-block;background:#096e5c;color:white;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;margin:10px 0" href="${escape(url)}">${escape(action)} →</a>
-  <p style="font-size:13px;color:#506368">${escape(footer)}</p></div></body></html>`;
+export function layout(code, title, subtitle, sections, action, url, footer, site = new URL(url).origin) {
+  const button = action ? `
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px">
+      <tr><td bgcolor="#096e5c" style="border-radius:9px">
+        <a style="display:block;padding:13px 20px;color:#ffffff;font:bold 16px/22px Arial,sans-serif;text-decoration:none" href="${escape(url)}">${escape(action)}</a>
+      </td></tr>
+    </table>` : "";
+  return `<!doctype html>
+<html lang="${escape(code)}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${escape(title)} · Rent Tracker</title>
+</head>
+<body style="margin:0;background:#f5f7f7">
+<table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#f5f7f7">
+<tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#ffffff" style="max-width:540px;border:1px solid #e1e7e6;border-radius:16px;text-align:left;table-layout:fixed">
+    <tr><td bgcolor="#102f32" style="padding:20px 24px;border-radius:15px 15px 0 0;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">
+      <img alt="" src="${escape(site)}/rent-tracker-house.png" width="30" height="30" style="vertical-align:middle;margin-right:8px">Rent Tracker
+    </td></tr>
+    <tr><td style="padding:28px 24px;overflow-wrap:anywhere;word-break:break-word;font:16px/25px Arial,sans-serif;color:#40575d">
+      <h1 style="margin:0 0 12px;color:#182e32;font:bold 25px/32px Arial,sans-serif;letter-spacing:-0.5px">${escape(title)}</h1>
+      <p style="margin:0">${escape(subtitle)}</p>
+      ${sections.map(([label, rows, color = "#096e5c"]) => `<div style="margin-top:20px;padding:14px 16px;background:#f0f8f6;border-left:3px solid ${color};border-radius:6px;font-size:15px;line-height:23px">
+        <strong style="color:${color}">${escape(label)}</strong>
+        ${rows.map(row => `<p style="margin:4px 0 0">${escape(row)}</p>`).join("")}
+      </div>`).join("")}${button}
+    </td></tr>
+    <tr><td style="border-top:1px solid #e1e7e6;padding:18px 24px;font:14px/21px Arial,sans-serif;color:#506368">${escape(footer)}</td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>`;
 }

@@ -21,7 +21,7 @@ async function run() {
     await page.reload();
     await wait("ja");
     await page.locator(".welcome-options button").last().click();
-    assert.match(await page.locator(".profile small").innerText(), /· \$$/);
+    assert.equal(await page.locator(".profile small").innerText(), "一時プレビュー");
     await page.locator(".demo-guide header button").click();
     const nav = page.locator("nav button");
     await nav.nth(1).click();
@@ -47,23 +47,29 @@ async function run() {
         await page.getByRole("heading", { name: dict[name], exact: true, level: 1 }).waitFor();
         if (name === "Settings") {
           assert.equal(await select.count(), 1);
-          assert.match(await page.getByLabel(dict["Currency for new properties"]).inputValue(), /^\$ — /);
+          assert.equal(await page.locator(".currency-picker").count(), 0);
         }
         if (name === "Properties") {
           await page.getByText(dict["Whole property"], { exact: true }).waitFor();
           await page.getByRole("heading", { name: "Rent {{name}} Nguyễn", exact: true }).waitFor();
         }
         if (!i) {
+          assert.equal(await page.locator(".portfolio-currencies summary").innerText(),
+            dict["{{properties}} properties · {{currencies}} currencies"]
+              .replace("{{properties}}", "5").replace("{{currencies}}", "2"));
           assert.match(await page.locator("main").innerText(), /Maya Chen/);
           assert.match(await page.locator(".metric strong").first().innerText(), /1[.,]170/);
+          for (const amount of await page.locator(".metric strong").allTextContents()) {
+            assert.match(amount, /AUD/);
+            assert.match(amount, /USD/);
+            assert.doesNotMatch(amount, /\$/);
+          }
         }
         for (const width of [360, 768, 1440]) {
           await page.setViewportSize({ width, height: 900 });
-          if (name === "Settings") {
-            assert.ok(await page.locator(".fx-options input").evaluateAll(inputs =>
-              inputs.length === 2 && inputs.every(input => input.scrollWidth <= input.clientWidth)));
-          }
           if (name === "Dashboard") {
+            assert.ok(await page.locator(".fx-options input").first().evaluate(input =>
+              input.scrollWidth <= input.clientWidth));
             const tabs = page.locator(".dashboard-tabs button");
             assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income", "Outstanding"].map(key => dict[key]));
             assert.equal(await tabs.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size), 1);

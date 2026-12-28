@@ -1,12 +1,11 @@
 "use client";
-import { tr, serviceError, signInError } from "./i18n.mjs";
+import { languages, tr, serviceError, signInError } from "./i18n.mjs";
 import { validationMessage, LanguageSelector, LanguageContext, useLanguage } from "./language";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { House } from "lucide-react";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
-import EmailReminders from "./email-reminders";
 import { empty, add, types } from "./ledger.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -228,7 +227,7 @@ export default function Page() {
       const { error } = await (mode === "Sign in"
         ? auth.signInWithPassword({ email, password })
         : mode === "Register"
-          ? auth.signUp({ email, password, options: { data: { language: language.code },
+          ? auth.signUp({ email, password, options: { data: { language: language.code, languagePending: true },
               emailRedirectTo: new URLSearchParams(location.search).has("invitation") ? location.origin + location.pathname + "?invitation=" + encodeURIComponent(new URLSearchParams(location.search).get("invitation")) : undefined } })
           : mode === "Reset password"
             ? auth.resetPasswordForEmail(email, { redirectTo: location.origin })
@@ -248,6 +247,29 @@ export default function Page() {
     }
   }
   if (!language.ready) return <main className="auth"><Brand /></main>;
+  if (user?.user_metadata?.languagePending && mode !== "New password") {
+    return (
+      <main className="auth">
+        <Brand />
+        <form onSubmit={event => {
+          event.preventDefault();
+          if (!language.busy) language.select(event.currentTarget.elements.language.value);
+        }}>
+          <h1>{tr("Choose your language")}</h1>
+          <label className="language">
+            <select name="language" aria-label={tr("Language")} defaultValue={language.code} disabled={language.busy}>
+              {Object.entries(languages).map(([code, { name }]) =>
+                <option key={code} value={code} lang={code}>{name}</option>)}
+            </select>
+          </label>
+          {language.failed && <small role="alert">{tr("Could not load or sync language.")}</small>}
+          <button className="primary" disabled={language.busy}>
+            {language.busy ? tr("Please wait…") : tr("Continue")}
+          </button>
+        </form>
+      </main>
+    );
+  }
   if (
     user &&
     mode !== "New password" &&
@@ -261,11 +283,8 @@ export default function Page() {
           shared={active}
           returnHome={() => switchPortfolio(null)}
           access={cloud && !active && (
-            <>
-              <EmailReminders cloud={cloud} user={user} />
-              <SharedAccess cloud={cloud} user={user} open={switchPortfolio}
-                ensurePortfolio={() => state.revision ? undefined : save(state.data)} />
-            </>
+            <SharedAccess cloud={cloud} user={user} open={switchPortfolio}
+              ensurePortfolio={() => state.revision ? undefined : save(state.data)} />
           )}
           sample={sample}
           cloud={cloud}

@@ -42,9 +42,9 @@ test("USD legacy data and VND stay separate in tenant balances, ledger and remin
   assert.equal(currencyLocked(portfolio, "q"), true);
   const accounts = ledger(portfolio, today);
   const [tenant] = tenantDirectory(portfolio, accounts, today);
-  assert.equal(groupedMoney(tenant.amounts, "balance").replace(/\s/g, ""), "$300.00·VND3,000,000");
+  assert.equal(groupedMoney(tenant.amounts, "balance").replace(/\s/g, ""), "USD300.00·VND3,000,000");
   const { text } = await digest(portfolio, today, "en", "https://example.org");
-  assert.match(text, /Rent \(1\) · \$300.00/);
+  assert.match(text, /Rent \(1\) · USD\s300.00/);
   assert.match(text, /Rent \(1\) · VND\s3,000,000/);
   assert.throws(() => ledger({ ...portfolio, entries: [{ ...portfolio.entries[0], currency: "USD" }] }, today));
 });

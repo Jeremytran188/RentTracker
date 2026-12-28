@@ -37,9 +37,14 @@ test("guided instructions use the button labels for the selected language", () =
   const instructions = [
     ["Select + Add room on the {{property}} card.", "+ Add room"],
     ["Enter a room name, such as Studio 1, then select Save.", "Save"],
-    ["Enter a name, such as Alex Morgan, then select Save tenant.", "Save tenant"],
+    ["Select Save to create the unit automatically.", "Save"],
+    ["Select Rent out beside {{room}} to set up the rental.", "Rent out"],
+    ["Choose + Create new tenant and enter a name, such as Alex Morgan.", "+ Create new tenant"],
+    ["Choose No separate bills for this example.", "No separate bills"],
+    ["Open Properties", "Properties"],
     ["Check the agreement details, then select Confirm.", "Confirm"],
-    ["Open Filters to find payments from {{name}}.", "Filters"],
+    ["To log {{amount}} from {{name}}, select Record rent.", "Record rent"],
+    ["Select Payment history to find the payment from {{name}}.", "Payment history"],
     ["Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.", "Exit demo"],
   ];
   for (const code of Object.keys(languages)) {
@@ -88,8 +93,8 @@ test("localization preserves amounts, dates, custom labels and variables", async
     assert.ok(tr("Archive {{name}}?", { name: "<山田> {{name}}" }).includes("<山田> {{name}}"));
     assert.deepEqual(rows(), before);
     assert.equal(money(120050).replace(/\D/g, ""), "120050");
-    assert.match(money(120050), /\$/);
-    assert.doesNotMatch(money(120050), /USD|US\$/);
+    assert.match(money(120050), /USD/);
+    assert.doesNotMatch(money(120050), /\$/);
     assert.match(money(120050, "CAD"), /CAD/);
   }
   activate("en");

@@ -2,6 +2,27 @@ import { roomName, tr } from "./i18n.mjs";
 import { minorUnits, scale } from "./currency.mjs";
 import { add, advance, money, overlaps, sum } from "./ledger.mjs";
 
+export function moveInBalance(agreement, accounts) {
+  // Returning or applying a deposit later doesn't undo the original receipt.
+  const received = sum(accounts.entries.filter(e =>
+    e.agreement === agreement.id && e.kind === "Received" && !e.voided));
+  const deposit = Math.max(0, (agreement.deposit || 0) - received);
+  const rent = accounts.charges.find(c => c.type === "Rent" &&
+    c.agreement === agreement.id && c.start === agreement.terms[0].start);
+  return { deposit, rent, total: deposit + (rent?.left || 0) };
+}
+
+export function moveInEntries(agreement, accounts, { date, method }) {
+  const { deposit, rent } = moveInBalance(agreement, accounts);
+  if (!deposit || !rent?.left) throw Error("Records changed or access ended. Reload before saving.");
+  const common = { agreement: agreement.id, currency: agreement.currency, date, method };
+  const created = Date.now();
+  return [
+    { ...common, id: crypto.randomUUID(), created, kind: "Received", amount: deposit },
+    { ...common, id: crypto.randomUUID(), created: created + 1, kind: "Rent", amount: rent.left, target: rent.id },
+  ];
+}
+
 export function withoutProperty(db, id) {
   const rooms = new Set(db.rooms.filter(r => r.property === id).map(r => r.id));
   const agreements = new Set(db.agreements.filter(a => rooms.has(a.room)).map(a => a.id));

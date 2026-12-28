@@ -13,7 +13,7 @@ npm run dev -- --hostname 127.0.0.1
 
 Open http://127.0.0.1:3000. With both Supabase environment variables absent, development mode saves your workspace in browser local storage. Anyone using that browser profile can access it. Use sample information only. Settings → Clear demo records starts an empty portfolio. Production builds require Supabase.
 
-On an empty dashboard, choose **Set up my properties** to add vacant rooms, **Set up my first rental** to add a property, room, tenant and agreement, or **Explore with demo data** to try sample records. The demo runs in memory. Exiting or refreshing discards demo edits.
+On an empty dashboard, choose **Add vacant properties** to add vacant rooms or **Set up my first rental** to follow the highlighted actions in **Properties**. After saving a room, select **Rent out** to add a tenant and set the rent together. Choose **Explore with demo data** to practice with temporary records. Exiting or refreshing discards demo edits. You can reopen the demo from **Settings** at any time. The dashboard shows occupancy as soon as you add a property and tracks setup through your first move-in payments.
 
 ### Guided demo
 
@@ -21,16 +21,16 @@ Choose **Explore with demo data** → **Start rental setup**. Use fictional deta
 
 1. Open **Properties** → **Add property**. Try Sunrise House at 12 Oak Street. Choose **Multiple rooms** and **Save**.
 2. Select **+ Add room** on the new property, enter Studio 1 and select **Save**. Choosing **Entire property** in step 1 creates the unit automatically and skips this step.
-3. Open **Tenants** → **Add tenant**, enter Alex Morgan and select **Save tenant**.
-4. Open **Agreements** → **Add agreement**. Check the preselected property, room and tenant. Enter $900 rent, keep today’s move-in date, choose **No separate bills**, then **Review** and **Confirm**.
-5. Select **Record first payment**, check the details and select **Save**.
-6. Select **Open Income**, select **Show me where**, open **Filters** and choose your tenant. Compare rent received with any unpaid rent.
-7. Select **Open payment history**. Check the highlighted payment and select **Continue** beside it.
+3. Stay on **Properties** and select **Rent out** beside the room you just added.
+4. Under **Tenant**, choose **+ Create new tenant** and enter Alex Morgan. Enter $900 rent, keep today’s move-in date, choose **No separate bills**, then **Review** and **Confirm**.
+5. On **Agreements**, find the new tenant’s card. Under **Move-in payments**, select **Record rent**, check the details and select **Save**. A partial payment toward the first rent period also counts.
+6. Open **Dashboard** → **Income** and check rent received and the collection rate. Use **Clear filters** if the guide says the payment is hidden. Opening **View receipt** directly leaves this exercise available.
+7. Select **Payment history** in the Income summary. Check the highlighted payment and select **Continue** beside it.
 8. Practice collecting overdue rent from a sample tenant. Follow the highlights to **Overdue rent** and **Record**, then save a full or partial payment. Check the confirmation.
-9. Read the instructions for inviting a manager from your own account. The demo sends no invitations.
+9. Optionally open **Settings** → **Shared access**, try the example manager email and confirm the simulated invitation. The demo sends no email and grants no access.
 10. Select **Finish tour** to explore freely, or **Exit demo** to return to your portfolio.
 
-During setup, **Skip to sample payment** uses a sample tenant’s overdue rent for the payment and reporting exercises. **End tour** stops the instructions and keeps the demo open. Exiting or refreshing discards demo changes.
+**Back** reviews earlier instructions without changing saved records. **Resume tour** returns to the current task. **Skip step** moves ahead using sample records when needed. **Skip to sample payment** starts with a sample tenant’s overdue rent. **End tour** stops the instructions and keeps the demo open.
 
 **Payments → Payment history** includes rent, bills and deposit activity. Choose **Filters → Transaction type** to narrow the list before exporting it. **Dashboard → Income → Export CSV → Transactions** exports all transaction types matching the report filters.
 
@@ -40,6 +40,10 @@ During setup, **Skip to sample payment** uses a sample tenant’s overdue rent f
 - Choose **Rent out** on a vacant room. Select an existing tenant or **Create new tenant**. An inline contact is saved when you confirm the agreement. In **Tenants**, **Save tenant** stores a standalone contact and **Save and assign room** saves the contact before starting setup.
 - Enter the move-in and optional move-out dates. Unavailable rooms have an overlapping agreement. Leaving move-out blank requests an ongoing stay, so future bookings also count.
 - Choose how to handle bills. Review rent, deposit and bill arrangements, then expand **Rent schedule** to check individual periods. Confirm the agreement and use the payment shortcuts for money already received, or choose **Done**.
+
+After saving an agreement, **Move-in payments** shows the deposit (if required) and first rent period, including rent due later. Select the heading to hide or show the payment rows. The remaining amount stays visible. **Unpaid rent and bills through today** excludes the deposit and future charges.
+
+Use **Record deposit** or **Record rent** for partial payments. If both remaining amounts were received together, choose **Record both payments**, check the amounts, date and payment method, then select **Confirm**. This saves two separate entries. When the balance reaches zero, select the confirmation to review the receipts. After navigation or a refresh, only unpaid items appear on active and upcoming agreements. To see received items again, open **Move-in payments** from the agreement’s actions menu.
 
 Open **Schedule** to review charges. Select **Record** on a charge to pay that specific period, or choose **Record payment** and allocate rent oldest first to cover several periods. Review the breakdown before confirming a payment that spans periods or leaves credit. Choose **View receipt** after saving to open the recorded entry.
 
@@ -51,7 +55,7 @@ Use Payment history to inspect allocations, export payments or void a mistake be
 
 These setup steps are for a separate development checkout. This workspace's existing `.env.local` points to the selected production project. See [Production release](#production-release) before running any write tests.
 
-1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [001_portfolios.sql](supabase/migrations/001_portfolios.sql) and then [002_shared_access.sql](supabase/migrations/002_shared_access.sql) once each. Apply [005_currency.sql](supabase/migrations/005_currency.sql) after the portfolio migrations for currency validation and exchange-rate storage. Migrations 003 and 004 add the optional email features below.
+1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [001_portfolios.sql](supabase/migrations/001_portfolios.sql) and then [002_shared_access.sql](supabase/migrations/002_shared_access.sql) once each. Apply [005_currency.sql](supabase/migrations/005_currency.sql) after the portfolio migrations for currency validation and exchange-rate storage. Migration 003 preserves the legacy reminder schema for backup and isolation tests. Migration 004 enables manager invitation delivery.
 2. Copy .env.example to .env.local. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to the project URL and public anon or publishable key. Never use a service role key. Restart Next.js.
 3. Enable email and password registration, email confirmations and password recovery. Set the development site URL and allowed redirect URL to http://127.0.0.1:3000. Use separate browser profiles to register two test accounts.
 4. Run the [hosted isolation test](#hosted-isolation-test) before adding records. In the browser, create a property as A and confirm B cannot see it. Test sign-out, reset links and password changes.
@@ -60,9 +64,9 @@ Each account owns one JSONB portfolio. Database policies restrict access to the 
 
 ### Property currencies and financial reports
 
-**Settings → Currency** stores personal defaults for new properties and reporting. Cloud users save these in their own Auth metadata. Local workspaces use browser storage. A manager's preferences are independent of the owner's. On the property form, selecting a country suggests a currency. The currency remains editable until the first agreement or bill. Existing records without a code retain their USD values and gain explicit codes on the next normal save.
+New properties default to the currency of the last property you created. The dashboard and reports share a separate display currency preference. Cloud users save these in their own Auth metadata. Local workspaces use browser storage. A manager's preferences are independent of the owner's. On the property form, selecting a country suggests a currency. The currency remains editable until the first agreement or bill. Existing records without a code retain their USD values and gain explicit codes on the next normal save.
 
-**Dashboard → Income → Display amounts in → Original currencies** groups totals by currency. Use the Currency selector or a currency in the comparison table to inspect one group. On phones the table shows the selected currency. Income links to the matching payment history. Outstanding lists currencies with unpaid rent or bills and opens the selected tenant's charges in that currency. **Overview → Current balances** groups prepaid rent, unallocated credit and deposits by currency and keeps occupancy across matching rooms. CSV exports still include all matching currencies. Selecting a reporting currency consolidates totals and charts across properties and updates Dashboard. Filtering to one property, room or agreement uses original amounts. The ledger, reminder emails and payment allocations always use original units.
+**Dashboard → Income → Display amounts in → Original currencies** groups totals by currency. Use the Currency selector or a currency in the comparison table to inspect one group. On phones the table shows the selected currency. Income links to the matching payment history. Outstanding lists currencies with unpaid rent or bills and opens the selected tenant's charges in that currency. **Overview → Current balances** groups prepaid rent, unallocated credit and deposits by currency and keeps occupancy across matching rooms. CSV exports still include all matching currencies. Selecting a reporting currency consolidates totals and charts across properties and updates Dashboard. Filtering to one property, room or agreement uses original amounts. The ledger and payment allocations always use original units.
 
 - Rent received uses each payment date. Expected and covered rent use the scheduled due date. Outstanding balances and future projections use the report cutoff. Current balances use today's rate for prepaid rent, unallocated credit and deposits. Prepaid rent is the covered portion of rent due after today, including applied deposits. Unallocated credit is the amount left after payment allocation. Converted receipts and charge coverage can differ because the dates differ.
 - For a single receipt, choose **Actual amount** to record a bank conversion or **Manual rate** to enter reporting units per one original unit. Use **Payment history → Details → Edit conversion** to change the override or restore **Automatic**. Each payment can hold one target currency override. Other targets use reference rates. Overrides are shared portfolio records.
@@ -80,39 +84,36 @@ Each account owns one JSONB portfolio. Database policies restrict access to the 
 
 Keep email confirmation enabled in Supabase Auth. Invitations rely on verified addresses. Sharing applies to the entire portfolio, including future properties, tenant details and financial history. Managers can edit and export records. Only the owner can invite or revoke managers.
 
-1. Open **Settings → Shared access**, enter the manager's email and select **Invite manager**. You can invite a manager before adding your first property.
-2. Rent Tracker emails new invitations in the owner’s language using the reminder mail provider. Apply [004_invitation_mail.sql](supabase/migrations/004_invitation_mail.sql) and configure the provider, Supabase server credentials and RENTTRACKER_URL below. No cron job is needed for invitations. Each verified owner can trigger up to 10 emails per hour, once per invitation within its first hour. If delivery is unconfirmed, tell the manager directly. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
+1. Open **Settings → Shared access**, enter the manager's email and select **Send invitation email**. You can invite a manager before adding your first property.
+2. Rent Tracker emails new invitations in the owner’s language using the configured mail provider. Apply [004_invitation_mail.sql](supabase/migrations/004_invitation_mail.sql) and configure the provider, Supabase server credentials and RENTTRACKER_URL below. No cron job is needed for invitations. Each verified owner can trigger up to 10 emails per hour, once per invitation within its first hour. If delivery is unconfirmed, tell the manager directly. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
 3. **Return to my portfolio** or reload to switch back. The manager can **Leave** from their own Settings. The owner can remove a pending or expired invitation or **Revoke access**. Access follows the accepting account even if its email changes. The owner sees the original invitation address.
 
 Revocation blocks subsequent database reads and writes. It cannot recall records already displayed or exported. To check a hosted setup, use two test accounts, confirm a shared edit appears after reloading as the owner, then revoke access and confirm the manager can no longer save or reopen the portfolio.
 
-Run `node tests/live/sharing-browser.mjs` against a Supabase-configured local server on port 3000 to exercise sharing and reminder settings in Edge with mocked responses.
+Run `node tests/live/sharing-browser.mjs` against a Supabase-configured local server on port 3000 to exercise sharing and account settings in Edge with mocked responses.
 
-### Optional email reminders
+### Essential emails
 
-Open **Settings → Email reminders → Turn on reminders** in your own portfolio. Delivery is off by default. The daily email summarizes outstanding rent and bill shares overdue, due today or due in the next seven days, plus the number of agreements ending within 30 days. Empty summaries are skipped. Only your verified account email receives these totals. Tenant names, addresses and notes stay out of the message. Shared portfolios and demos are excluded.
+Rent Tracker has no daily email schedule, reminder endpoints or reminder controls. Existing reminder preferences remain in the database and do not trigger delivery. The exchange-rate job still uses `CRON_SECRET`.
 
-The schedule targets 01:00 UTC daily (08:00 in Vietnam). The calendar uses the browser time zone saved when you turn reminders on. To change zones, turn reminders off and back on in the new zone. Emails use the account language, falling back to the language at opt-in. Choose **Turn off reminders** to stop future summaries.
+Supabase Auth handles registration, password resets, email change confirmations and notices after password or email changes. **Settings → Account → Change email** requests confirmation in both inboxes. The final notice goes to the previous address. The [Auth configuration](scripts/production/supabase/config.toml) enables both security notifications and double confirmation. Deploy the app for the shared house icon, then review and apply the Supabase configuration as described in the release steps. Check [Supabase email template requirements](https://supabase.com/docs/guides/auth/auth-email-templates) and configure custom SMTP if required by your project.
 
-#### Configure delivery
+Edit [account email copy](scripts/auth-emails.mjs) or the [shared email layout](app/api/mail.mjs), run `node scripts/auth-emails.mjs`, and commit the updated templates. Email bodies use the account language with English as the fallback. Supabase subjects are in English. Test with two controlled inboxes in an isolated project before release.
 
-1. After migrations 001 and 002, apply [003_email_reminders.sql](supabase/migrations/003_email_reminders.sql) in Supabase. Keep email confirmation enabled.
-2. Set the three shared server variables and one provider pair. Gmail takes precedence when either Gmail variable is set. Keep credentials out of source control and never use a `NEXT_PUBLIC_` prefix for secrets.
+Run `node scripts/preview-emails.mjs` and open `scripts/email-preview.html` to review all six messages in each language without sending mail.
 
-   | Variable | Value |
-   | --- | --- |
-   | `SUPABASE_SECRET_KEY` | A dedicated [Supabase backend secret](https://supabase.com/docs/guides/getting-started/api-keys) for the same project as the public URL. This key bypasses row security. |
-   | `CRON_SECRET` | A random secret of at least 32 characters for [Vercel Cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs). |
-   | `RENTTRACKER_URL` | The HTTPS dashboard URL to include in the message. |
-   | `GMAIL_USER` | Gmail option. Dedicated sender address ending in @gmail.com. |
-   | `GMAIL_APP_PASSWORD` | Gmail option. A 16-character [Google app password](https://myaccount.google.com/apppasswords). Spaces are stripped. |
-   | `RESEND_API_KEY` | Resend option. A sending key for a [verified domain](https://resend.com/docs/dashboard/domains/introduction). |
-   | `REMINDER_FROM` | Resend option. A sender such as `RentTracker <reminders@example.org>` on that domain. |
+#### Manager invitation delivery
 
-3. Deploy to Vercel. [vercel.json](vercel.json) schedules the production job. [Timing varies by plan](https://vercel.com/docs/cron-jobs/usage-and-pricing). With no configuration, Settings shows delivery as unavailable and unauthenticated cron calls return 401.
-4. Verify first with an isolated project and a confirmed test account you control. Add an unpaid charge due today and opt in. Run the job twice on the same calendar day. Check for one email, then opt out. A manual authenticated GET to `/api/cron/reminders` processes **every opted-in owner in that environment**.
+Apply migration 004 and set the server variables below. Choose Gmail or Resend. Gmail takes precedence when either Gmail variable is set. Keep secrets out of source control and never use a `NEXT_PUBLIC_` prefix for them.
 
-The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means accepted by the provider. Check actual delivery before retrying a 502. Gmail reserves the owner's local date before sending and releases it on a reported failure. A crash can leave a reservation in place, and a lost SMTP acknowledgement can cause a duplicate on retry. Resend uses [idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys). Monitor job duration and provider quotas as your user base grows.
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_SECRET_KEY` | A dedicated [Supabase backend secret](https://supabase.com/docs/guides/getting-started/api-keys) for the same project as the public URL. This key bypasses row security. |
+| `RENTTRACKER_URL` | The HTTPS dashboard URL for the invitation. |
+| `GMAIL_USER` | Gmail option. Dedicated sender address ending in @gmail.com. |
+| `GMAIL_APP_PASSWORD` | Gmail option. A 16-character [Google app password](https://myaccount.google.com/apppasswords). Spaces are stripped. |
+| `RESEND_API_KEY` | Resend option. A sending key for a [verified domain](https://resend.com/docs/dashboard/domains/introduction). |
+| `REMINDER_FROM` | Resend option. Existing variable for the invitation sender, for example `Rent Tracker <accounts@example.org>`. |
 
 ## First-release decisions
 
@@ -125,8 +126,11 @@ The job reports aggregate `sent`, `skipped` and `failed` counts. Sent means acce
 - Bills filter by due date. Each bill includes its linked payment history across dates. With a tenant, room or agreement selected, status and collection figures describe the matching shares. Overdue takes precedence over partially paid. Void linked payments or deposit applications before editing or cancelling. Cancelled bills retain their reason under the Cancelled filter and no longer generate charges. Duplicate bill copies the bill forward one month for review.
 - Deposit receipts, returns, deductions and applications have their own balance. Applications reduce a selected charge. **Rent received** counts direct rent receipts. **Rent covered** counts amounts applied to scheduled rent, including advance payments and deposit applications.
 - Deposit balances always show current holdings. Date filters apply to Transaction history. After move-out, use Manage deposit to apply funds to charges first. Settle deposit records any deduction and the return of the remaining balance together, dated today. It does not transfer money.
-- **Dashboard** opens on **Overview**. The property selector applies to all three tabs. **Income** and **Outstanding** share filters and CSV exports. Switching to **Overview** keeps your financial filters for later and shows live activity for the selected property. Expand **Current balances** to filter by room, tenant or agreement.
-- In **Income** and **Outstanding**, Period filters transactions by receipt date and charges by due date. Last 12 months includes the current month through today and the preceding 11 calendar months. As of defaults to the earlier of today and the period end. It limits receipts and payments applied to charges, including advances from before the period. Expected rent can include future dues. Outstanding includes only unpaid rent and bills due by the cutoff.
+- **Dashboard** opens on **Overview**. The property selector applies to all three tabs. **Income** defaults to **This month** and **Outstanding** defaults to **All dates**. They share manually selected filters and CSV exports. Switching to **Overview** keeps your financial filters for later and shows live activity for the selected property. Expand **Current balances** to filter by room, tenant or agreement.
+- **Income** shows expected rent, rent received, collection rate and the percentage change in receipts. Collection rate divides the covered portion of scheduled rent by expected rent, including advance payments and applied deposits. A single month shows cumulative receipts by day. Longer periods show monthly receipts. The comparison uses the preceding full month for **This month**, the preceding equivalent calendar months for other full months, or the preceding equal number of days for custom periods. A dash indicates an unavailable percentage, including a zero denominator.
+- **Outstanding** adds overdue rent, rent due on the cutoff date and unpaid bills. The aging chart groups overdue rent and bills into 1–7, 8–30 and 31+ days. Select a tenant to narrow the charge list. **Record** is available for current balances and uses the original currency. Historical snapshots are read-only.
+- In **Income** and **Outstanding**, Period filters transactions by receipt date and charges by due date. Last 12 months includes the current month through today and the preceding 11 calendar months.
+- Open **Filters → Advanced filters → Include payments through** to change the payment cutoff. It defaults to the earlier of today and the period end. Changing the period resets it. The cutoff applies to receipts and payments applied to charges, including advances from before the period. Expected rent can include future dues. Outstanding includes only unpaid rent and bills due by the cutoff.
 - Historical reports use current agreement and bill records and treat voids as corrections for all dates. Transaction CSVs include void reasons and transaction types. Exclude voided rows from totals. The outstanding balances CSV lists each unpaid charge. In **Outstanding**, select a tenant to see the breakdown and open their currently unpaid charges for the period through the cutoff. Under **Rent received**, **Payment history** opens the matching receipts.
 
 ## Verification

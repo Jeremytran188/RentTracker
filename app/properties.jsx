@@ -2,7 +2,6 @@ import { tr, percentText, roomName } from "./i18n.mjs";
 import { useId, useRef, useState } from "react";
 import { ChevronDown, Ellipsis, Search, Building2 } from "lucide-react";
 import { money } from "./ledger.mjs";
-import { currencyLabel } from "./currency.mjs";
 import { occupancy } from "./room-status.mjs";
 import styles from "./properties.module.css";
 
@@ -46,7 +45,7 @@ function Counts({ rows }) {
   );
 }
 
-function Room({ row, property, names, open, go, archive, rentOut, date }) {
+function Room({ row, property, names, open, go, archive, rentOut, date, practiceRoom }) {
   const { room, status, agreement, rent } = row;
   const view = () => go("Agreements", { agreement: agreement.id });
   const history = () => go("Agreements", { room: room.id });
@@ -64,6 +63,7 @@ function Room({ row, property, names, open, go, archive, rentOut, date }) {
         {rent ? <>{money(rent.amount, property.currency)} <small>{tr(rent.frequency)}</small></> : "—"}
       </span>
       <button className={styles.primary} data-vacant={vacant}
+        data-practice-room={vacant && practiceRoom === room.id || undefined}
         onClick={agreement ? view : vacant ? () => rentOut(room) : history}>
         {agreement ? tr("View agreement") : vacant ? tr("Rent out") : tr("History")}
       </button>
@@ -87,13 +87,14 @@ function PropertyCard({ property, rows, visible, open, archive, deleteProperty, 
     <article className={styles.card}>
       <header>
         <button className={styles.toggle} aria-expanded={expanded}
+          data-practice-room={!expanded && visible.some(row => row.room.id === actions.practiceRoom) || undefined}
           aria-label={(expanded ? tr("Collapse") + " " : tr("Expand") + " ") + property.name}
           onClick={() => setExpanded(!expanded)}>
           <ChevronDown size={18} />
         </button>
         <div className={styles.title}>
           <h2>{property.name}</h2>
-          <span>{property.address} · {currencyLabel(property.currency)}</span>
+          <span>{property.address} · {property.currency}</span>
         </div>
         {property.archived ? <Badge status="Archived" /> :
           <button className={styles.add} data-practice-room={practiceProperty === property.id || undefined} onClick={() => {
@@ -126,33 +127,7 @@ function PropertyCard({ property, rows, visible, open, archive, deleteProperty, 
   );
 }
 
-export default function Properties({ properties, inventory, summary, filters, setFilters, ...actions }) {
-  const { property, room, status = "", query = "" } = filters;
-  const change = patch => setFilters({ ...filters, room: "", ...patch });
-  const term = query.trim().toLowerCase();
-  const matches = value => value.toLowerCase().includes(term);
-  const archived = status === "Archived";
-  const groups = new Map(properties.map(p => [p.id, []]));
-  for (const row of inventory) groups.get(row.room.property).push(row);
-  const cards = [];
-  for (const p of properties) {
-    if ((property && p.id !== property) || (p.archived && !archived)) continue;
-    const rows = groups.get(p.id);
-    const match = matches(p.name) || matches(p.address);
-    const visible = rows.filter(row =>
-      (!room || row.room.id === room) &&
-      (status ? row.status === status || (status === "Occupied" && row.status === "Ending soon") : row.status !== "Archived") &&
-      (match || matches(roomName(row.room)) || (row.agreement && matches(actions.names[row.agreement.tenant]))));
-    if (!visible.length && !(match && (!status || (archived && p.archived)))) continue;
-    cards.push(<PropertyCard key={p.id} property={p} {...{ rows, visible, ...actions }} />);
-  }
-  if (!properties.length) return (
-    <article className={styles.empty}>
-      <Building2 size={30} />
-      <h2>{tr("Add your first property")}</h2>
-      <p>{tr("Start with a name and address. You can add rooms now and tenants later.")}</p>
-    </article>
-  );
+export function PortfolioMetrics({ properties, summary }) {
   const metrics = {
     Properties: properties.filter(p => !p.archived).length,
     Rooms: summary.total,
@@ -162,11 +137,46 @@ export default function Properties({ properties, inventory, summary, filters, se
     Occupancy: percentText(summary.percent),
   };
   return (
+    <dl className={styles.metrics} aria-label={tr("Portfolio overview")}>
+      {Object.entries(metrics).map(([label, value]) =>
+        <div key={label}><dt>{tr(label)}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
+}
+
+export default function Properties({ properties, inventory, summary, filters, setFilters, ...actions }) {
+  const { property, room, status = "", query = "" } = filters;
+  const change = patch => setFilters({ ...filters, room: "", ...patch });
+  const term = query.trim().toLowerCase();
+  const matches = value => value.toLowerCase().includes(term);
+  const archived = status === "Archived";
+  const groups = new Map(properties.map(p => [p.id, []]));
+  for (const row of inventory) groups.get(row.room.property).push(row);
+  const allArchived = !archived && !properties.some(p => !p.archived);
+  const cards = [];
+  let guideHidden = !!(actions.practiceProperty || actions.practiceRoom);
+  for (const p of properties) {
+    if ((property && p.id !== property) || (p.archived && !archived)) continue;
+    const rows = groups.get(p.id);
+    const match = matches(p.name) || matches(p.address);
+    const visible = rows.filter(row =>
+      (!room || row.room.id === room) &&
+      (status ? row.status === status || (status === "Occupied" && row.status === "Ending soon") : row.status !== "Archived") &&
+      (match || matches(roomName(row.room)) || (row.agreement && matches(actions.names[row.agreement.tenant]))));
+    if (!visible.length && !(match && (!status || (archived && p.archived)))) continue;
+    if (p.id === actions.practiceProperty || visible.some(row => row.room.id === actions.practiceRoom)) guideHidden = false;
+    cards.push(<PropertyCard key={p.id} property={p} {...{ rows, visible, ...actions }} />);
+  }
+  if (!properties.length) return (
+    <article className={styles.empty}>
+      <Building2 size={30} />
+      <h2>{tr("Add your first property")}</h2>
+      <p>{tr("Start with a name and address. You can add rooms now and tenants later.")}</p>
+    </article>
+  );
+  return (
     <>
-      <dl className={styles.metrics} aria-label={tr("Portfolio overview")}>
-        {Object.entries(metrics).map(([label, value]) =>
-          <div key={label}><dt>{tr(label)}</dt><dd>{value}</dd></div>)}
-      </dl>
+      <PortfolioMetrics properties={properties} summary={summary} />
       {room && <button className="link" onClick={() => change({})}>{tr("Show all rooms at")} {actions.names[property]}</button>}
       <div className={styles.tools}>
         <div>
@@ -186,11 +196,12 @@ export default function Properties({ properties, inventory, summary, filters, se
           <option value="">{tr("All active")}</option>
           {["Occupied", "Vacant", "Ending soon", "Upcoming", "Archived"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
         </select>
-        {(query || status || property) && <button onClick={() => setFilters({})}>{tr("Clear filters")}</button>}
+        {(query || status || property) && <button data-practice-room={guideHidden || undefined}
+          onClick={() => setFilters(filters.setup ? { setup: true } : {})}>{tr("Clear filters")}</button>}
       </div>
       {cards.length ? cards : <article className={styles.empty}>
-        <h2>{!metrics.Properties && !archived ? tr("All properties are archived") : tr("No matching properties or rooms")}</h2>
-        <p>{!metrics.Properties && !archived ? tr("Choose Archived to restore a property, or add a new one.") : tr("Try a different search or room status.")}</p>
+        <h2>{allArchived ? tr("All properties are archived") : tr("No matching properties or rooms")}</h2>
+        <p>{allArchived ? tr("Choose Archived to restore a property, or add a new one.") : tr("Try a different search or room status.")}</p>
       </article>}
     </>
   );

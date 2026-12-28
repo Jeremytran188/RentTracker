@@ -1,5 +1,5 @@
 import { add } from "./ledger.mjs";
-import { currencyLabel, decimal, scale } from "./currency.mjs";
+import { decimal, scale } from "./currency.mjs";
 import { tr } from "./i18n.mjs";
 
 // Keep decimal quotes as integer ratios until rounding each converted line.
@@ -91,7 +91,7 @@ export function convertReport(lines, target, rates) {
       if (target !== row.currency) observations.set(JSON.stringify(record.conversion), record.conversion);
     }
     if (!info || Object.keys(values).some(k => !Number.isSafeInteger(record[k])))
-      missing.add(currencyLabel(row.currency) + " → " + currencyLabel(target) + " · " + date);
+      missing.add(row.currency + " → " + target + " · " + date);
     output[group].push(record);
   }
   // A partially priced portfolio must never appear as a full total.

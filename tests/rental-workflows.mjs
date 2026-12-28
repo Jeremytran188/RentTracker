@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { add, ledger, sum } from "../app/ledger.mjs";
-import { agreementStatus, billDefaults, billStatus, checkBillChange, depositState, matchesWindow, occupancyShares, paymentWindow, roomOptions, settlement, switchPaymentTab, validateRoom, withoutProperty } from "../app/rental-workflows.mjs";
+import { moveInBalance, moveInEntries, agreementStatus, billDefaults, billStatus, checkBillChange, depositState, matchesWindow, occupancyShares, paymentWindow, roomOptions, settlement, switchPaymentTab, validateRoom, withoutProperty } from "../app/rental-workflows.mjs";
 
 test("property deletion removes only its linked records regardless of dates or archive status", () => {
   const db = {
@@ -110,4 +110,28 @@ test("room choices reflect the full requested stay and inclusive move-out", () =
   assert.equal(options(today)[0][2], true);
   assert.equal(options("2026-04-20")[0][2], true);
   assert.equal(options("2026-04-21")[0][2], false);
+});
+
+test("move-in balances exclude voids and keep deposit receipts separate from rent", () => {
+  const agreement = { id: "a", deposit: 300, currency: "JPY", start: today,
+    terms: [{ start: today, due: today, frequency: "Weekly", amount: 800 }] };
+  const db = { agreements: [agreement], bills: [], entries: [
+    { agreement: "a", kind: "Received", date: today, amount: 100, created: 1 },
+    { agreement: "a", kind: "Received", date: today, amount: 100, created: 2, voided: "Error" },
+    { agreement: "a", kind: "Rent", date: today, amount: 250, created: 3 },
+  ] };
+  const accounts = ledger(db, today);
+  const entries = moveInEntries(agreement, accounts, { date: today, method: "Cash" });
+  assert.deepEqual(entries.map(e => [e.kind, e.amount, e.currency]), [
+    ["Received", 200, "JPY"], ["Rent", 550, "JPY"],
+  ]);
+  assert.equal(entries[1].target, "a:" + today);
+  assert.notEqual(entries[0].id, entries[1].id);
+  db.entries.push(...entries);
+  const paid = ledger(db, today);
+  assert.equal(paid.held.a, 300);
+  assert.equal(moveInBalance(agreement, paid).total, 0);
+  assert.throws(() => moveInEntries(agreement, paid, { date: today, method: "Cash" }));
+  db.entries.push({ agreement: "a", kind: "Returned", date: add(today, 1), amount: 300 });
+  assert.equal(moveInBalance(agreement, ledger(db, today)).total, 0);
 });

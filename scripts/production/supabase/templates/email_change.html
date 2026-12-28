@@ -1,0 +1,31 @@
+{{ $lang := print .Data.language }}
+<!doctype html>
+<html lang="{{ if eq $lang `vi` }}vi{{ else if eq $lang `zh-CN` }}zh-CN{{ else if eq $lang `ja` }}ja{{ else if eq $lang `ko` }}ko{{ else }}en{{ end }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ if eq $lang `vi` }}Xác nhận thay đổi email{{ else if eq $lang `zh-CN` }}确认更改邮箱{{ else if eq $lang `ja` }}メールアドレス変更の確認{{ else if eq $lang `ko` }}이메일 변경 확인{{ else }}Confirm your email change{{ end }} · Rent Tracker</title>
+</head>
+<body style="margin:0;background:#f5f7f7">
+<table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#f5f7f7">
+<tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#ffffff" style="max-width:540px;border:1px solid #e1e7e6;border-radius:16px;text-align:left;table-layout:fixed">
+    <tr><td bgcolor="#102f32" style="padding:20px 24px;border-radius:15px 15px 0 0;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">
+      <img alt="" src="{{ .SiteURL }}/rent-tracker-house.png" width="30" height="30" style="vertical-align:middle;margin-right:8px">Rent Tracker
+    </td></tr>
+    <tr><td style="padding:28px 24px;overflow-wrap:anywhere;word-break:break-word;font:16px/25px Arial,sans-serif;color:#40575d">
+      <h1 style="margin:0 0 12px;color:#182e32;font:bold 25px/32px Arial,sans-serif;letter-spacing:-0.5px">{{ if eq $lang `vi` }}Xác nhận thay đổi email{{ else if eq $lang `zh-CN` }}确认更改邮箱{{ else if eq $lang `ja` }}メールアドレス変更の確認{{ else if eq $lang `ko` }}이메일 변경 확인{{ else }}Confirm your email change{{ end }}</h1>
+      <p style="margin:0">{{ if eq $lang `vi` }}Để dùng {{ .NewEmail }} cho Rent Tracker, hãy xác nhận thay đổi trong cả hộp thư hiện tại và hộp thư mới.{{ else if eq $lang `zh-CN` }}要使用 {{ .NewEmail }} 登录 Rent Tracker，请在当前邮箱和新邮箱中分别确认更改。{{ else if eq $lang `ja` }}Rent Tracker で {{ .NewEmail }} を使用するには、現在と変更後の両方のメールアドレスに届いたメールで変更を確認してください。{{ else if eq $lang `ko` }}Rent Tracker에서 {{ .NewEmail }} 주소를 사용하려면 현재 이메일과 새 이메일의 받은편지함에서 각각 변경을 확인하세요.{{ else }}To use {{ .NewEmail }} for Rent Tracker, confirm the change in both your current and new inboxes.{{ end }}</p>
+      
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px">
+      <tr><td bgcolor="#096e5c" style="border-radius:9px">
+        <a style="display:block;padding:13px 20px;color:#ffffff;font:bold 16px/22px Arial,sans-serif;text-decoration:none" href="{{ .ConfirmationURL }}">{{ if eq $lang `vi` }}Xác nhận thay đổi{{ else if eq $lang `zh-CN` }}确认更改邮箱{{ else if eq $lang `ja` }}変更を確認{{ else if eq $lang `ko` }}이메일 변경 확인{{ else }}Confirm email change{{ end }}</a>
+      </td></tr>
+    </table>
+    </td></tr>
+    <tr><td style="border-top:1px solid #e1e7e6;padding:18px 24px;font:14px/21px Arial,sans-serif;color:#506368">{{ if eq $lang `vi` }}Nếu bạn không yêu cầu thay đổi, đừng xác nhận. Hãy mở Rent Tracker và đổi mật khẩu.{{ else if eq $lang `zh-CN` }}如果你没有申请更改，请勿确认。请打开 Rent Tracker 并修改密码。{{ else if eq $lang `ja` }}心当たりがない場合は、確認ボタンを押さず、Rent Tracker を開いてパスワードを変更してください。{{ else if eq $lang `ko` }}직접 요청하지 않으셨다면 확인 버튼을 누르지 말고 Rent Tracker에서 비밀번호를 변경하세요.{{ else }}If you didn’t request this change, don’t confirm it. Open Rent Tracker and change your password.{{ end }}</td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

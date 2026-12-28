@@ -28,9 +28,9 @@ test("digest matches dashboard balances without including tenant or bill details
   assert.match(html, /Overdue/);
   assert.match(html, /turn off email reminders/);
   assert.doesNotMatch(html, /Private/);
-  assert.ok(text.includes("Overdue\nRent (1) · $220.00"));
-  assert.ok(text.includes("Due today\nBills (1) · $10.00"));
-  assert.ok(text.includes("Next 7 days\nBills (1) · $20.00"));
+  assert.ok(text.includes("Overdue\nRent (1) · USD\u00a0220.00"));
+  assert.ok(text.includes("Due today\nBills (1) · USD\u00a010.00"));
+  assert.ok(text.includes("Next 7 days\nBills (1) · USD\u00a020.00"));
   assert.doesNotMatch(text, /Private|30\.00|40\.00/);
   const paid = { ...portfolio, entries: [
     ...portfolio.entries,

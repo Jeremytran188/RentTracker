@@ -26,19 +26,9 @@ async function run() {
     }
     const state = () => p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data);
     const profile = p.locator(".profile small");
-    assert.match(await profile.innerText(), /· \$$/);
+    assert.doesNotMatch(await profile.innerText(), /· [A-Z]{3}$/);
     await button("Settings");
-    const propertyDefault = p.getByRole("combobox", { name: "Currency for new properties" });
-    const dashboardCurrency = p.getByRole("combobox", { name: "Dashboard currency" });
-    assert.equal(await propertyDefault.inputValue(), "$ — US Dollar");
-    await pick(propertyDefault, "CAD");
-    assert.match(await profile.innerText(), /· CAD$/);
-    await pick(dashboardCurrency, "$");
-    assert.equal(await dashboardCurrency.inputValue(), "$ — US Dollar");
-    assert.match(await profile.innerText(), /· CAD$/);
-    await pick(dashboardCurrency, "");
-    await pick(propertyDefault, "USD");
-    assert.match(await profile.innerText(), /· \$$/);
+    assert.equal(await p.locator(".currency-picker").count(), 0);
     await button("Dashboard");
     await button(/^Set up my first rental/);
     await button("Add property");
@@ -53,20 +43,57 @@ async function run() {
     assert.equal(await value("currency"), "VND");
     await field("layout").selectOption("whole");
     await button("Save");
-    await button("Add tenant");
+    await button("Rent out");
+    assert.doesNotMatch(await profile.innerText(), /· VND$/);
+    assert.equal(await p.evaluate(() => {
+      const key = Object.keys(localStorage).find(k => k.startsWith("renttracker-currency:"));
+      return JSON.parse(localStorage.getItem(key)).defaultCurrency;
+    }), "VND");
     await field("name").fill("Taylor");
-    await button("Save");
-    await button("Add agreement");
-    assert.equal(await field("amount").getAttribute("step"), "1");
-    await field("amount").fill("15000000");
+    assert.equal(await field("amount").getAttribute("inputmode"), "numeric");
+    await field("amount").pressSequentially("12525000");
+    assert.equal(await value("amount"), "12.525.000");
+    await field("amount").selectText();
+    await field("amount").press("Control+c");
+    await field("amount").fill("");
+    await field("amount").press("Control+v");
+    assert.equal(await value("amount"), "12.525.000");
+    await field("amount").evaluate(input => input.setSelectionRange(3, 3));
+    await field("amount").press("Backspace");
+    assert.equal(await value("amount"), "1.525.000");
+    assert.equal(await field("amount").evaluate(input => input.selectionStart), 1);
+    await field("amount").fill("15.000.000");
     await field("sharing").selectOption("no");
     await button("Review");
     assert.match(await p.locator(".preview").innerText(), /VND\s15,000,000/);
     await button("Confirm");
-    await button("Record first payment");
-    assert.equal(await value("amount"), "15000000");
+    assert.equal(await p.locator(".move-in-row").count(), 1);
+    await button("Record rent");
+    assert.equal(await value("amount"), "15.000.000");
+    assert.equal(await field("conversionMode").count(), 0);
     await field("amount").fill("10000000");
+    await button("Save");
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    const payment = (await state()).entries[0];
+    assert.equal(payment.currency, "VND");
+    assert.equal(payment.fx, undefined);
+    await button("Payments");
+    await button("Payment history");
+    await p.locator(".history-row summary").first().click();
+    await button("Edit conversion");
     await field("conversionMode").selectOption("Actual amount");
+    const quote = p.getByRole("combobox", { name: "Reporting currency", exact: true });
+    await pick(quote, "AUD");
+    await field("actual").pressSequentially("10000.25");
+    assert.equal(await value("actual"), "10,000.25");
+    await field("actual").fill("10000");
+    await field("actual").blur();
+    assert.equal(await value("actual"), "10,000.00");
+    await field("actual").fill("10,000.25");
+    assert.equal(await value("actual"), "10,000.25");
+    await field("actual").press("6");
+    assert.equal(await field("actual").evaluate(input => input.validity.valid), false);
+    await pick(quote, "USD");
     await field("actual").fill("398.25");
     await button("Save");
     await p.locator("dialog").waitFor({ state: "hidden" });
@@ -76,7 +103,7 @@ async function run() {
     // Original amounts must leave a way back to conversion even with one currency.
     await button("Dashboard");
     await pick(reporting, "USD");
-    await p.locator(".metric strong").getByText("$398.25").waitFor();
+    await p.locator(".metric strong").getByText("USD\u00a0398.25").waitFor();
     await pick(reporting, "");
     assert.equal(await reporting.inputValue(), "Original currencies");
     await reporting.click();
@@ -86,7 +113,7 @@ async function run() {
     assert.equal(await reporting.inputValue(), "Original currencies");
     assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
     await pick(reporting, "USD");
-    await p.locator(".metric strong").getByText("$398.25").waitFor();
+    await p.locator(".metric strong").getByText("USD\u00a0398.25").waitFor();
     await pick(reporting, "");
     // Include a legacy USD agreement for the same tenant.
     await p.evaluate(db => {
@@ -107,21 +134,26 @@ async function run() {
     await p.getByRole("heading", { name: "Monthly rent received · VND" }).waitFor();
     assert.equal(await p.locator("main tbody tr").count(), 2);
     await pick(reporting, "USD");
-    await p.getByText("$898.25", { exact: true }).first().waitFor();
-    assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["$898.25", "$600.00", "$0.00", "$1,500.00", "$900.00"]);
+    await p.getByText("USD\u00a0898.25", { exact: true }).first().waitFor();
+    assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["USD\u00a01,500.00", "USD\u00a0898.25", "60%", "—"]);
     assert.equal(await selector.count(), 0);
-    await p.getByRole("heading", { name: "Monthly rent received · $" }).waitFor();
+    await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
     await pick(reporting, "");
     assert.equal(await vnd.getAttribute("aria-pressed"), "true");
     await pick(reporting, "USD");
-    await p.locator(".summary strong").first().getByText("$898.25").waitFor();
+    await p.locator(".summary strong").nth(1).getByText("USD\u00a0898.25").waitFor();
     await button("Export CSV");
     const download = p.waitForEvent("download");
     await button(/^Transactions \(/);
     const csv = require("node:fs").readFileSync(await (await download).path(), "utf8");
     assert.match(csv, /"10000000".*"VND","398.25","USD".*"Actual amount"/);
+    await button("Outstanding");
+    await p.locator(".rent-summary strong").last().getByText("USD\u00a0600.00").waitFor();
+    await p.locator(".line").filter({ hasText: "Saigon" }).getByRole("button", { name: /Record/ }).click();
+    assert.equal(await value("amount"), "5.000.000");
+    await p.keyboard.press("Escape");
     await button("Dashboard");
-    await p.locator(".metric strong").getByText("$898.25").waitFor();
+    await p.locator(".metric strong").getByText("USD\u00a0898.25").waitFor();
     await p.getByLabel("Property", { exact: true }).selectOption(db.properties[0].id);
     assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
     await button("Payments");
@@ -134,8 +166,8 @@ async function run() {
     await button("Save");
     await button("Dashboard");
     await button("Income");
-    await p.locator(".summary strong").first().getByText("$900.00").waitFor();
-    assert.equal(await reporting.inputValue(), "$ — US Dollar");
+    await p.locator(".summary strong").nth(1).getByText("USD\u00a0900.00").waitFor();
+    assert.equal(await reporting.inputValue(), "USD — US Dollar");
     await pick(reporting, "");
     missing = true;
     await p.setViewportSize({ width: 375, height: 800 });
@@ -168,7 +200,7 @@ async function run() {
     await p.reload();
     await button("Current balances");
     await p.getByText("Prepaid rent", { exact: true }).waitFor();
-    assert.deepEqual(await p.locator("main tbody td").allTextContents(), ["$1,800.00", "$0.00", "$0.00"]);
+    assert.deepEqual(await p.locator("main tbody td").allTextContents(), ["USD\u00a01,800.00", "USD\u00a00.00", "USD\u00a00.00"]);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     // Older sessions stored the Income charts as Reports → Overview.
     await p.evaluate(() => {
@@ -178,7 +210,7 @@ async function run() {
     await p.reload();
     await p.locator(".dashboard-tabs button[aria-pressed=true]").filter({ hasText: "Income" }).waitFor();
     assert.equal(await p.locator(".dashboard-property").inputValue(), "p");
-    await p.getByRole("heading", { name: "Monthly rent received · $" }).waitFor();
+    await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
     assert.deepEqual(errors, []);
     console.log("Mixed portfolio, payment overrides, report totals, CSV, dashboard and missing rates passed.");
   } finally { await browser.close(); }

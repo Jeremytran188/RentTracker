@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { calendarDate, locale, tr } from "./i18n.mjs";
-import { choices, currencies, currencyLabel } from "./currency.mjs";
+import { choices, currencies } from "./currency.mjs";
 import { convertReport, rateQueries } from "./exchange.mjs";
 
 export function useCurrencyPreferences(user, cloud, demo) {
@@ -46,7 +46,7 @@ export function CurrencyPicker({ label, hint, name, value, onSelect, disabled, o
   if (original) options.unshift(["", tr("Original currencies")]);
   const selected = options.find(([code]) => code === value)?.[1] || value;
   const term = normalize(query || "").trim();
-  const matches = options.filter(([code, title]) => code.toLowerCase().includes(term) || normalize(title).includes(term));
+  const matches = options.filter(([code, title]) => (term === "$" && code === "USD") || normalize(title).includes(term));
   const highlight = matches[active]?.[0];
   function search(text) {
     setQuery(text);
@@ -98,14 +98,9 @@ export function CurrencyPicker({ label, hint, name, value, onSelect, disabled, o
   </div>;
 }
 
-export function CurrencySelector({ preferences, settings = false }) {
+export function CurrencySelector({ preferences }) {
   return <>
-    {settings && <CurrencyPicker label={tr("Currency for new properties")}
-      hint={tr("Preselected when you add a property. Existing properties keep their currency.")}
-      disabled={preferences.saving} value={preferences.defaultCurrency}
-      onSelect={defaultCurrency => preferences.change({ defaultCurrency })} />}
-    <CurrencyPicker label={settings ? tr("Dashboard currency") : tr("Display amounts in")}
-      hint={settings && tr("Combine totals across properties without changing saved amounts.")}
+    <CurrencyPicker label={tr("Display amounts in")}
       disabled={preferences.saving} value={preferences.reportingCurrency} original
       onSelect={reportingCurrency => preferences.change({ reportingCurrency })} />
     {preferences.failed && <small role="alert">{tr("Could not save currency preferences.")}</small>}
@@ -165,12 +160,12 @@ export function ConversionDetails({ conversion, target }) {
   const number = new Intl.NumberFormat(locale(), { maximumSignificantDigits: 10 });
   return <div className="fx-info">
     <details>
-      <summary>{tr("Estimated in {{currency}}", { currency: currencyLabel(target) })} · {tr("View exchange rates")}</summary>
+      <summary>{tr("Estimated in {{currency}}", { currency: target })} · {tr("View exchange rates")}</summary>
       <p>{tr("Receipts use the payment date. Scheduled rent uses the due date. Balances and projections use the report cutoff.")}</p>
       <div className="fx-history">
         {observations.map((r, i) => <div key={i}>
           <span>{calendarDate(r.requested)}</span>
-          <strong>1 {currencyLabel(r.from)} = {number.format(r.rate)} {currencyLabel(target)}</strong>
+          <strong>1 {r.from} = {number.format(r.rate)} {target}</strong>
           <span>{tr(r.source)} · {calendarDate(r.date)}</span>
         </div>)}
       </div>

@@ -1,9 +1,10 @@
 import { calendarDate as date, tr, locale, chargeName, roomName, transactionName } from "./i18n.mjs";
 import { CurrencySelector, ConversionDetails, useConversion, useCurrencyPreferences } from "./currency-controls";
 import { reportLines, conversionHeaders, conversionCells } from "./exchange.mjs";
-import { codes, currencyLabel, decimal, scale, withCurrencies, groupedMoney } from "./currency.mjs";
+import { codes, decimal, digits, scale, withCurrencies } from "./currency.mjs";
 import { LanguageSelector } from "./language";
-import ManagerGuide from "./manager-guide";
+import Account from "./account";
+import { TourBar, PracticeInvitation } from "./tour";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
@@ -13,7 +14,6 @@ import {
   Wallet,
   ReceiptText,
   ShieldCheck,
-  ChartColumn,
   Settings,
   Plus,
   ArrowUp,
@@ -26,15 +26,16 @@ import {
   Check,
 } from "lucide-react";
 import { Agreements, Payments, Bills, Deposits } from "./rental-views";
-import { agreementStatus, matchesWindow, withoutProperty } from "./rental-workflows.mjs";
+import { moveInBalance, agreementStatus, matchesWindow, withoutProperty } from "./rental-workflows.mjs";
 import { empty, add, ledger, money, types } from "./ledger.mjs";
 import Dashboard from "./dashboard";
 import { collectedRent, dashboardData, dayGap } from "./dashboard-data.mjs";
 import Editor from "./editor";
 import Tenants from "./tenants";
-import Properties from "./properties";
+import { Welcome, SetupProgress } from "./onboarding";
+import Properties, { PortfolioMetrics } from "./properties";
 import { occupancy, roomStatuses } from "./room-status.mjs";
-import { balanceRows, cutoff, outstanding, periods, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
+import { balanceRows, cutoff, outstanding, periods, previousPeriod, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
 import ReportCharts, { ReportSummary } from "./report-charts";
 const nav = {
   Dashboard: LayoutDashboard,
@@ -61,13 +62,23 @@ const initials = (name) =>
     .slice(0, 2)
     .map((s) => s[0])
     .join("");
+function tourAmount(amount, currency = "USD") {
+  return (amount / scale(currency)).toLocaleString(locale(), {
+    minimumFractionDigits: digits(currency),
+  }) + " " + currency;
+}
+
 function describeBills(arrangements) {
   const groups = new Map();
   for (const [type, rule] of Object.entries(arrangements)) {
     if (!groups.has(rule)) groups.set(rule, []);
     groups.get(rule).push(type);
   }
-  if (groups.size === 1) return tr("All bills ·") + " " + tr(groups.keys().next().value);
+  if (groups.size === 1) {
+    if (groups.has("Included")) return tr("All bills included");
+    if (groups.has("Shared")) return tr("All bills shared");
+    return tr("No shared bills");
+  }
   return Array.from(
     groups,
     ([rule, items]) => tr(rule) + " · " + items.map(item => tr(item)).join(", "),
@@ -122,15 +133,8 @@ const transactionTypes = {
   Returned: "Deposit returned",
 };
 
-function Filters({ page, today, db, index, names, filters, update, guidedTenant }) {
+function Filters({ page, today, db, index, names, filters, update, guideReset, children }) {
   const [expanded, setExpanded] = useState(false);
-  const tenantSelect = useRef(null);
-  useEffect(() => {
-    if (expanded && guidedTenant) {
-      tenantSelect.current.focus({ preventScroll: true });
-      tenantSelect.current.scrollIntoView({ block: "center" });
-    }
-  }, [expanded, guidedTenant]);
   const { properties, rooms, tenants, agreements } = db;
   const { property, room, tenant, from, to } = filters;
   const dashboard = page === "Dashboard";
@@ -160,16 +164,17 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
     Tenant: property || room ? tenants.filter((t) => tenantIds.has(t.id)) : tenants,
     Agreement: matchingAgreements.filter((a) => !tenant || tenant === a.tenant),
   };
+  const defaultPeriod = showPeriod && preset === (filters.tab === "Income" ? "This month" : "All dates");
   const description = [
     filters.currency,
     names[filters.agreement] ||
       [names[tenant], names[room] || (!dashboard && names[property])].filter(Boolean).join(" · "),
-    showDates && from && tr("From") + " " + date(from),
-    showDates && to && tr("Through") + " " + date(to),
+    showDates && !defaultPeriod && from && tr("From") + " " + date(from),
+    showDates && !defaultPeriod && to && tr("Through") + " " + date(to),
     quickPeriods[filters.window],
     filters.view === "history" && tr(filters.collected ? "Rent received" : transactionTypes[filters.transactionType]),
     tr(filters.status), tr(filters.billType), tr(filters.billStatus),
-    showPeriod && filters.asOf && tr("As of") + " " + date(cutoff(filters, today)),
+    showPeriod && filters.asOf && tr("Include payments through") + " " + date(cutoff(filters, today)),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -196,43 +201,33 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
   );
   return (
     <div className="filter-bar">
-      <div className="filter-toggle">
-        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-          data-guided={guidedTenant && !expanded ? "true" : undefined}>
+      <div className={showPeriod ? "filter-toggle dashboard-tools" : "filter-toggle"}>
+        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <ListFilter size={17} /> {tr("Filters")}
-          {guidedTenant && !expanded && (
-            <em className="task-pointer" aria-hidden="true">
-              <ArrowUp size={20} strokeWidth={3} /> {tr("Open filters")}
-            </em>
-          )}
         </button>
         {showPeriod && periodPicker}
         {search && <input className="rental-search" type="search" aria-label={tr("Search tenants")}
           placeholder={tr("Search tenants")} value={filters.query || ""}
           onChange={e => change("query", e.target.value)} />}
         <span>{description}</span>
-        {(description || filters.query || (presets && filters.custom) || (filters.category && filters.view !== "history")) && (
-          <button onClick={() => update(dashboard
-            ? { tab: filters.tab, property }
+        {(guideReset || description || filters.query || (showPeriod && !defaultPeriod) || (presets && filters.custom) || (filters.category && filters.view !== "history")) && (
+          <button data-practice={guideReset || undefined} onClick={() => update(dashboard
+            ? { tab: filters.tab, property: guideReset ? "" : property, ...(guideReset && ranges["All dates"]) }
             : { view: filters.view, tab: filters.tab })}>
             {tr("Clear filters")}
           </button>
         )}
+        {children}
       </div>
       {expanded && (
         <div className="filters">
           {Object.entries(options).map(([label, xs]) => {
             const key = label.toLowerCase();
-            const guide = key === "tenant" && guidedTenant;
             return (
               <label key={key}>
                 {tr(label)}
-                {guide && <span id="tenant-hint" className="tenant-hint">{tr("Choose")} {guidedTenant}</span>}
                 <select
-                  ref={key === "tenant" ? tenantSelect : null}
                   aria-label={tr(label)}
-                  aria-describedby={guide ? "tenant-hint" : undefined}
-                  data-guided={guide ? "true" : undefined}
                   value={filters[key] || ""}
                   onChange={(e) => change(key, e.target.value)}
                 >
@@ -292,10 +287,13 @@ function Filters({ page, today, db, index, names, filters, update, guidedTenant 
               );
             })}
           {showPeriod && (
-            <label>{tr("As of")}
-              <input type="date" max={today} value={cutoff(filters, today)}
-                onChange={e => update({ ...filters, asOf: e.target.value })} />
-            </label>
+            <details className="advanced-filters">
+              <summary>{tr("Advanced filters")}</summary>
+              <label>{tr("Include payments through")}
+                <input type="date" max={today} value={cutoff(filters, today)}
+                  onChange={e => update({ ...filters, asOf: e.target.value })} />
+              </label>
+            </details>
           )}
           {showDates && from && to && from > to && (
             <p role="alert">{tr("Choose an end date on or after the start date.")}</p>
@@ -422,9 +420,10 @@ function Portfolio({
       return restoreLocation(exitDemo ? null : saved, workspaceId);
     }),
     [action, setAction] = useState(null),
-    [createdId, setCreatedId] = useState(null),
+    [moveInView, setMoveInView] = useState(null),
+    [featuredAgreement, setFeaturedAgreement] = useState(null),
     [tour, setTour] = useState(exitDemo ? { phase: "intro" } : null),
-    [revealed, setRevealed] = useState(null),
+    [review, setReview] = useState(null),
     [menu, setMenu] = useState(false),
     [notice, setNotice] = useState(""),
     [error, setError] = useState("");
@@ -434,12 +433,14 @@ function Portfolio({
   const reporting = dashboard && (tab === "Income" || tab === "Outstanding");
   const showingOverview = dashboard && !reporting;
   // Remember financial filters across tabs without applying them to live charges or payments.
-  const filters = showingOverview ? { property: savedFilters.property, setup: savedFilters.setup } : savedFilters;
+  const defaultMonth = reporting && tab === "Income" && savedFilters.from == null && savedFilters.to == null;
+  const filters = showingOverview ? { property: savedFilters.property, setup: savedFilters.setup }
+    : defaultMonth ? { ...savedFilters, ...periods(today)["This month"] } : savedFilters;
   const phase = tour?.phase;
-  const practiceRental = tour?.rental;
+  const practiceRental = review ? null : tour?.rental;
   const [sampleAgreements] = useState(() => exitDemo && new Set(db.agreements.map(a => a.id)));
   function changeTour(next) {
-    setRevealed(null);
+    setReview(null);
     setTour(next);
   }
   function endTour() {
@@ -475,7 +476,8 @@ function Portfolio({
       setLocation(restoreLocation(saved, workspaceId));
       setMenu(false);
       setAction(null);
-      setCreatedId(null);
+      setMoveInView(null);
+      setFeaturedAgreement(null);
       setError("");
       setNotice("");
     }
@@ -496,17 +498,26 @@ function Portfolio({
     return () => desktop.removeEventListener("change", close);
   }, [menu]);
   function navigate(p, f, replace) {
+    setFeaturedAgreement(null);
     const rental = { page: p, filters: f, owner: workspaceId };
     if (replace) window.history.replaceState({ rental }, "");
     else window.history.pushState({ rental }, "");
     setLocation(rental);
   }
   const setFilters = (f) => {
-    if (page === "Agreements") setCreatedId(null);
+    if (page === "Agreements") setMoveInView(null);
+    // A tenant or cutoff change must not turn Income's default into an Outstanding filter.
+    if (defaultMonth && !f.custom && f.from === filters.from && f.to === filters.to) {
+      const { from, to, ...rest } = f;
+      f = rest;
+    }
     navigate(page, f, true);
   };
   const go = (p, f = {}) => {
-    setCreatedId(null);
+    if (incomeTotal && p === "Payments" && f.view === "history" && f.collected) {
+      changeTour({ ...tour, reviewed: true });
+    }
+    setMoveInView(null);
     navigate(p, f, p === page && JSON.stringify(f) === JSON.stringify(filters));
     setMenu(false);
     setNotice("");
@@ -570,6 +581,9 @@ function Portfolio({
   const transactions = reportAccounts.entries.filter(
     (e) => match(index[e.agreement]) && inRange(e.date),
   );
+  const comparison = reporting && tab === "Income" && previousPeriod(filters, asOf);
+  const previous = comparison ? reportAccounts.entries.filter(e =>
+    collectedRent(e) && e.date >= comparison.from && e.date <= comparison.to && match(index[e.agreement])) : [];
   const payments = transactions.filter(e => ["Rent", "Bill", "Applied"].includes(e.kind));
   const historyRows = filters.collected ? transactions.filter(collectedRent)
     : filters.transactionType ? transactions.filter(e => e.kind === filters.transactionType)
@@ -584,49 +598,55 @@ function Portfolio({
     return !filters.category || (c.left && (filters.category === "Outstanding" || c.type === filters.category));
   });
   const receipt = tour?.receipt;
-  const collecting = phase === "overdue" || phase === "sample";
+  const collecting = !review && (phase === "overdue" || phase === "sample");
   const practice = collecting && charges.find(c =>
     sampleAgreements.has(c.agreement) && c.left && c.due < today && c.type === "Rent");
   const recording = practice && page === "Payments" && !showHistory &&
     visibleCharges.includes(practice);
-  const filteringReport = phase === "reports" && reporting && tab === "Income";
+  const onIncome = !review && phase === "reports" && dashboard && tab === "Income";
   const receiptTenant = receipt && index[receipt.agreement]?.tenant;
-  const reported = filteringReport && filters.tenant === receiptTenant &&
-    transactions.some((e) => e.id === receipt.id);
+  const reportBlocked = onIncome && !transactions.some(e => e.id === receipt.id);
   const overdueFilters = { window: "Overdue", category: "Rent" };
-  const rentReceived = groupedMoney(payments.filter(collectedRent), "amount", selected);
-  const rentDue = balances.filter(c => c.type === "Rent");
-  const foundReceipt = phase === "reports" && page === "Payments" && showHistory &&
+  const foundReceipt = phase === "reports" && tour.reviewed && page === "Payments" && showHistory &&
     historyRows.some(e => e.id === receipt.id);
-  const practiceStep = practiceRental ? Object.keys(practiceRental).length : -1;
+  const guidingIncome = !review && phase === "reports" && !foundReceipt;
+  const available = properties.filter(p => !p.archived);
+  const settingUp = !exitDemo && !agreements.length && page === "Properties" && filters.setup;
+  const setupRoom = settingUp && (live.find(r => r.id === filters.room) || live.at(-1));
+  const setupRental = settingUp && {
+    property: setupRoom?.property || available.at(-1)?.id, room: setupRoom?.id,
+  };
+  const rental = practiceRental || setupRental;
+  const destination = review ? null : rental ? "Properties"
+    : guidingIncome || (collecting && practice && !recording) ? "Dashboard"
+    : phase === "manager" ? "Settings" : null;
+  const onDestination = page === destination;
+  const rentalKind = rental && (
+    rental.room ? "Agreement" : rental.property ? "Room" : "Property"
+  );
+  const rentalForm = rental && onDestination && action && !action.item?.id &&
+    action.kind === rentalKind &&
+    (rentalKind === "Property" || action.defaults?.property === rental.property) &&
+    (rentalKind !== "Agreement" || action.defaults?.room === rental.room);
+  const practiceForm = practiceRental && rentalForm;
+  const practiceStep = { Property: 1, Room: 2, Agreement: rentalForm ? 4 : 3 }[rentalKind];
   const stepNumber = {
-    setup: practiceStep + 1, first: 5, sample: 5, reports: foundReceipt ? 7 : 6,
+    setup: practiceStep, first: 5, sample: 5, reports: foundReceipt ? 7 : 6,
     overdue: 8, paid: 8, manager: 9, complete: 10,
   }[phase];
   const progress = stepNumber && tr("Step {{step}} of {{total}}", { step: stepNumber, total: 10 });
-  const guideTarget = collecting && practice ? (recording ? "record" : "overdue")
-    : filteringReport && !reported ? "filter" : null;
-  const showTask = !action && !menu && !foundReceipt &&
-    (collecting || phase === "reports") && (!guideTarget || guideTarget !== revealed) &&
-    !(guideTarget === "overdue" && revealed === "record");
-  const pointing = practice && !showTask && !action && !menu;
-  const showingTarget = !!guideTarget && !showTask && !action && !menu;
-  const showEndButton = practiceRental || showingTarget || foundReceipt;
-  const highlightedReceipt = foundReceipt ? receipt.id : null;
+  const pointing = collecting && practice && !action && !menu &&
+    (recording || (showingOverview && !filters.property));
+  const resetOverview = collecting && practice && showingOverview && !!filters.property;
+  const activeStep = !!tour && phase !== "intro" && !review;
+  const highlightedReceipt = foundReceipt && !review ? receipt.id : null;
   useEffect(() => {
     if (highlightedReceipt && receiptRow.current) {
       receiptRow.current.focus({ preventScroll: true });
       receiptRow.current.scrollIntoView({ block: "center" });
     }
   }, [highlightedReceipt]);
-  function revealTask() {
-    setRevealed(guideTarget);
-    requestAnimationFrame(() => {
-      const target = document.querySelector("[data-guided]");
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: "center" });
-    });
-  }
+
   const scope = selected.length ? selected : properties.filter(p => !filters.property || filters.property === p.id);
   const overview = showingOverview && dashboardData(filtered, payments, selected, today);
   const target = dashboard && !filters.property && !filters.room && !filters.agreement
@@ -643,6 +663,8 @@ function Portfolio({
   });
   const conversion = useConversion(lines, target, cloud);
   const converted = conversion.data;
+  // Missing historical rates should only hide the comparison, never change the current report or CSV.
+  const priorConversion = useConversion(reportLines({ receipts: previous }), converted ? target : "", cloud);
   const dashboardValues = showingOverview && converted &&
     new Map([...converted.balances, ...converted.receipts].map(r => [r.original, r]));
   const units = converted ? [target] : codes(scope);
@@ -650,13 +672,27 @@ function Portfolio({
   const reportBalances = converted?.balances || balances;
   const reportCharges = converted?.charges || scheduled;
   const totals = reporting ? reportTotals(tab, units, {
-    charges: reportCharges, receipts: reportReceipts, balances: reportBalances,
+    charges: reportCharges, receipts: reportReceipts, balances: reportBalances, asOf,
+    previous: converted ? priorConversion.data?.receipts : previous,
   }) : [];
   const chartCurrency = totals.find(row => row.currency === chartCode)?.currency ||
     totals[0]?.currency || units[0] || defaultCurrency;
   const chartRows = rows => rows.filter(r => r.currency === chartCurrency);
   const paymentScope = converted || units.length < 2 ? throughReport : { ...throughReport, currency: chartCurrency };
-  const totalsScope = converted ? [{ currency: target }] : scope;
+  const wrongCurrency = onIncome && !reportBlocked && !!paymentScope.currency && paymentScope.currency !== receipt.currency;
+  const incomeTotal = onIncome && !reportBlocked && !wrongCurrency && totals.find(row => row.currency === chartCurrency);
+  useEffect(() => {
+    if ((!activeStep && !settingUp) || action || foundReceipt || phase === "first") return;
+    const target = Array.from(document.querySelectorAll(
+      "[data-practice], [data-practice-room], button[data-guided]"
+    )).find(el => el.getClientRects().length);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: onIncome || pointing || rental?.property ? "center" : "nearest" });
+    } else if (!onIncome && !menu) window.scrollTo(0, 0);
+  }, [activeStep, settingUp, phase, page, tab, onIncome, wrongCurrency, reportBlocked, foundReceipt, recording, menu, action, rental?.property, rental?.room, filters.property]);
+  const totalsScope = converted ? [{ currency: target }] :
+    properties.filter(p => !filters.property || filters.property === p.id);
   const exportButton = (rows) =>
     rows.length > 0 && (
       <button onClick={exportRows}>
@@ -710,7 +746,10 @@ function Portfolio({
     ].join("\n"))) return;
     try {
       await save(next);
-      if (practiceRental?.property === property.id) endTour();
+      if (tour?.rental?.property === property.id || (tour?.agreement && !next.agreements.some(a => a.id === tour.agreement)) ||
+          (tour?.receipt && !next.entries.some(e => e.id === tour.receipt.id))) {
+        changeTour({ phase: "setup", rental: {} });
+      }
       setFilters({});
       setNotice(tr("Deleted {{name}}", { name: property.name }));
       setError("");
@@ -742,6 +781,10 @@ function Portfolio({
           r === x ? { ...x, archived: !x.archived } : r,
         ),
       });
+      if (practiceRental && !x.archived) {
+        if (practiceRental.property === x.id) changeTour({ phase: "setup", rental: {} });
+        if (practiceRental.room === x.id) changeTour({ phase: "setup", rental: { property: x.property } });
+      }
       if (table === "properties" && filters.property === x.id) setFilters({});
       setNotice(tr(x.archived ? "{{name}} restored" : "{{name}} archived", { name: x.name }));
       setError("");
@@ -760,35 +803,27 @@ function Portfolio({
     const properties = new Set(live.map(r => r.property));
     open("Agreement", {}, { tenant, property: properties.size === 1 ? live[0].property : "" });
   }
-  const created = index[createdId];
-  const firstAgreement = phase === "first" ? tour.agreement : createdId;
-  const firstRent = firstAgreement && charges.find(c => c.agreement === firstAgreement && c.type === "Rent");
-  const remainingDeposit = created && created.deposit - (accounts.held[createdId] || 0);
-  const recordFirst = firstRent?.left > 0 && (
-    <button className="primary" onClick={() => open("Payment", {}, {
-      agreement: firstAgreement, kind: "Rent", target: firstRent.id, amount: firstRent.left / scale(firstRent.currency),
-    })}>{tr("Record first payment")}</button>
-  );
-  const nextActions = created && phase !== "first" && (
-    <div className="rental-next">
-      <strong><Check size={16} /> {tr("Agreement saved")}</strong>
-      {(remainingDeposit > 0 || !!firstRent?.left) && <p>
-        {tr("Record only payments you’ve received.")}
-      </p>}
-      <div>
-        {remainingDeposit > 0 && <button onClick={() => open("Deposit", {}, {
-          agreement: createdId, kind: "Received", amount: remainingDeposit / scale(created.currency),
-        })}>{tr("Record deposit")}</button>}
-        {recordFirst}
-        {Object.values(created.arrangements).includes("Shared") && (
-          <button onClick={() => open("Bill", {}, { property: index[created.room].property })}>{tr("Add bill")}</button>
-        )}
-        <button className="link" onClick={() => setCreatedId(null)}>{tr("Done")}</button>
-      </div>
-    </div>
-  );
-  const jump = (p, f = {}, title = "View all") => (
-    <button className="link" onClick={() => go(p, f)}>
+  // Keep the saved card in place when its payment rows are toggled.
+  const featured = featuredAgreement && index[featuredAgreement];
+  const expectedCharge = !review && phase === "first"
+    ? moveInBalance(index[tour.agreement], accounts).rent
+    : practice;
+  const guidingFirst = !review && phase === "first" && moveInView?.id === tour.agreement && expectedCharge?.left > 0;
+  const firstPaymentButton = useRef(null);
+  useEffect(() => {
+    if (!guidingFirst || action || menu) return;
+    firstPaymentButton.current?.focus({ preventScroll: true });
+    firstPaymentButton.current?.scrollIntoView({ block: "center" });
+  }, [guidingFirst, action, menu]);
+  const firstRentGuide = guidingFirst && {
+    progress, button: firstPaymentButton,
+    hint: tr("To log {{amount}} from {{name}}, select Record rent.", {
+      amount: tourAmount(expectedCharge.left, expectedCharge.currency),
+      name: names[index[tour.agreement].tenant],
+    }),
+  };
+  const jump = (p, f = {}, title = "View all", hintId) => (
+    <button className="link" data-practice={hintId && "true"} aria-describedby={hintId} onClick={() => go(p, f)}>
       {tr(title)}
       <ChevronRight size={15} />
     </button>
@@ -819,20 +854,21 @@ function Portfolio({
       </button>
     );
   };
-  function chargeList(rows) {
+  function chargeList(rows, asAt = today) {
     return !rows.length ? (
       blank("No charges in this period.")
     ) : (
       <div className="list">
-        {rows.map((c) => {
+        {rows.map((row) => {
+          const c = row.original || row;
           const status = !c.left
             ? "Paid"
-            : c.due < today
+            : c.due < asAt
               ? "Overdue"
-              : c.due === today
+              : c.due === asAt
                 ? "Due today"
                 : "Upcoming";
-          const lateDays = dashboard && status === "Overdue" && dayGap(c.due, today);
+          const lateDays = dashboard && status === "Overdue" && dayGap(c.due, asAt);
           return (
             <div className={page === "Bills" ? "line bill-share" : "line"} key={c.id}>
               {person(c.agreement)}
@@ -842,6 +878,7 @@ function Portfolio({
               </span>}
               <span className="value">
                 {money(c.left || c.amount, c.currency)}
+                {row.currency !== c.currency && <small>{money(row.left, row.currency)}</small>}
                 {c.left > 0 && c.left < c.amount && (
                   <small>{dashboard ? tr("of") + " " + money(c.amount, c.currency) : <>{tr("Remaining")}<br />{tr("Paid")} {money(c.amount - c.left, c.currency)} {tr("of")} {money(c.amount, c.currency)}</>}</small>
                 )}
@@ -850,11 +887,11 @@ function Portfolio({
                 <b className={status.split(" ")[0]}>
                   {lateDays
                     ? tr("day late", { count: lateDays })
-                    : tr(status)}
+                    : asAt < today && status === "Due today" ? tr("Due") : tr(status)}
                 </b>
                 {c.left > 0 && c.left < c.amount && <small className="part-paid">{tr("Part paid")}</small>}
               </span>
-              {c.left ? (
+              {c.left && asAt === today ? (
                 <button
                   aria-label={
                     tr("Record {{type}} payment for {{name}} due {{date}}", { type: chargeName(c), name: names[c.agreement], date: date(c.due) })
@@ -935,7 +972,7 @@ function Portfolio({
                 ))}
                 {e.fx && <p>{tr("Exchange rate")} · {e.fx.actual != null
                   ? tr("Actual amount") + " · " + money(e.fx.actual, e.fx.currency)
-                  : "1 " + currencyLabel(e.currency) + " = " + e.fx.rate + " " + currencyLabel(e.fx.currency)}</p>}
+                  : "1 " + e.currency + " = " + e.fx.rate + " " + e.fx.currency}</p>}
                 {e.credit > 0 && <p>{tr("Credit")} {money(e.credit, e.currency)}</p>}
                 {e.voided ? (
                   <p>
@@ -982,51 +1019,69 @@ function Portfolio({
       "Bills",
       "Deposits",
     ].includes(page);
-  const steps = ["Property", "Room", "Tenant", "Agreement"];
+  const steps = ["Property", "Room", "Rent out"];
+  const pendingMoveIn = showingOverview && !filters.property && !exitDemo &&
+    agreements.length === 1 && agreementStatus(agreements[0], today) !== "Ended" &&
+    moveInBalance(agreements[0], accounts).total > 0;
   const emptySections = {
     Agreements: "An agreement connects a tenant to a room and sets the rent and dates.",
     Payments: "Your first agreement creates a rent schedule. Record payments here as you receive them.",
     Bills: "Choose shared utilities in an agreement to split bills between tenants here.",
     Deposits: "Set a deposit in an agreement to track how much you hold and what to return.",
   };
-  const available = properties.filter((p) => !p.archived);
-  const step = !available.length
-    ? 0
-    : !live.length
-      ? 1
-      : !availableTenants.length
-        ? 2
-        : 3;
+  const step = !available.length ? 0 : !live.length ? 1 : 2;
   const title = needsSetup ? steps[step] : actions[page];
-  const destination = ["Properties", "Properties", "Tenants", "Agreements"][practiceStep];
-  const onDestination = page === destination;
-  const practiceText = practiceRental && (!onDestination
-    ? tr("Open {{page}} in the navigation menu.", { page: tr(destination) })
-    : practiceStep === 1
-      ? tr("Select + Add room on the {{property}} card.", { property: names[practiceRental.property] })
-      : tr("Select {{action}}.", { action: tr("Add " + steps[practiceStep].toLowerCase()) }));
-  const practiceForm = practiceRental && action && !action.item?.id &&
-    action.kind === steps[practiceStep] &&
-    (practiceStep !== 1 || action.defaults?.property === practiceRental.property);
-  const practiceHint = practiceForm && [
-    tr("Try Sunrise House at 12 Oak Street. Choose Multiple rooms, then select Save."),
-    tr("Enter a room name, such as Studio 1, then select Save."),
-    tr("Enter a name, such as Alex Morgan, then select Save tenant."),
-    tr("Check the preselected property, room and tenant. Enter $900 for rent, choose No separate bills, then select Review."),
-  ][practiceStep];
-  useEffect(() => {
-    if (!practiceRental || action || menu) return;
-    if (practiceStep === 1 && onDestination) {
-      document.querySelector("[data-practice-room]")?.scrollIntoView({ block: "center" });
-    } else window.scrollTo(0, 0);
-  }, [practiceRental, practiceStep, onDestination, action, menu]);
+  const openDestination = () => tr("Open {{page}} in the navigation menu.", { page: tr(destination) });
+  const practiceText = rental && (!onDestination
+    ? openDestination()
+    : rental.room
+      ? tr("Select Rent out beside {{room}} to set up the rental.", { room: names[rental.room] })
+      : rental.property
+        ? tr("Select + Add room on the {{property}} card.", { property: names[rental.property] })
+        : tr("Select {{action}}.", { action: tr("Add property") }));
   const instructions = [
     "Enter a name you’ll recognize and the street address.",
     "Name the room or unit you want to rent out.",
-    "Enter the tenant’s full name. You can add contact details later.",
     "Check the room and tenant, set the rent and dates, then choose whether to share bills.",
   ];
+  const practiceHint = practiceForm && {
+    Property: tr("Try Sunrise House at 12 Oak Street. Choose Multiple rooms, then select Save."),
+    Room: tr("Enter a room name, such as Studio 1, then select Save."),
+    Agreement: tr("Choose + Create new tenant and enter a name, such as Alex Morgan."),
+  }[rentalKind];
+
+  function skipStep() {
+    setAction(null);
+    if (stepNumber === 1 && available.length) {
+      changeTour({ phase: "setup", rental: { property: available[0].id } });
+      go("Properties");
+    } else if (stepNumber === 2 && inventory.some(row => row.status === "Vacant")) {
+      const vacant = inventory.filter(row => row.status === "Vacant");
+      const { room } = vacant.find(row => row.room.property === rental.property) || vacant[0];
+      changeTour({ phase: "setup", rental: { property: room.property, room: room.id } });
+      go("Properties");
+    } else if (stepNumber === 3 && index[rental.room]) {
+      go("Properties");
+      rentOut(index[rental.room]);
+    } else if (stepNumber < 5) {
+      startOverdueTask(true);
+    } else if (stepNumber === 5) {
+      const sample = accounts.entries.find(e => collectedRent(e) && sampleAgreements.has(e.agreement));
+      if (!sample) return startOverdueTask();
+      setChartCode(sample.currency);
+      changeTour({ phase: "reports", receipt: sample, example: true });
+      go("Dashboard");
+    } else if (stepNumber === 6) {
+      changeTour({ ...tour, reviewed: true });
+      go("Payments", { view: "history", collected: true });
+    } else if (stepNumber === 7 && !tour.sample) {
+      startOverdueTask();
+    } else if (stepNumber === 9) {
+      changeTour({ phase: "complete" });
+    } else changeTour({ phase: "manager" });
+  }
   function start() {
+    if (needsSetup && step > 0) return go("Properties", { setup: true });
     const defaults = {};
     if (["Room", "Agreement", "Bill"].includes(title)) {
       const property = index[filters.room]?.property || filters.property;
@@ -1039,7 +1094,6 @@ function Portfolio({
       defaults.tenant =
         availableTenants.find(t => t.id === filters.tenant)?.id ||
         (availableTenants.length === 1 ? availableTenants[0].id : "");
-      if (practiceStep === 3) Object.assign(defaults, practiceRental);
     }
     if (title === "Payment" || title === "Deposit") {
       if (dashboard && filters.property) defaults.property = filters.property;
@@ -1048,11 +1102,12 @@ function Portfolio({
         defaults.kind = "Bill";
     }
     open(title, {}, defaults,
-      needsSetup && { step: step + 1, text: instructions[step] });
+      needsSetup && { step: 1, text: instructions[0] });
   }
-  const endButton = <button onClick={endTour}>{tr("End tour")} <X size={16} /></button>;
-  const primary = title && (
-    <button className="primary" data-practice={onDestination && title === steps[practiceStep] || undefined} onClick={start}>
+  const primary = needsSetup && step > 0 ? (
+    <button className="primary" onClick={start}>{tr("Open Properties")} <ChevronRight size={16} /></button>
+  ) : title && (
+    <button className="primary" data-practice={onDestination && title === rentalKind || undefined} onClick={start}>
       <Plus size={18} />
       {title === "Payment"
         ? tr("Record payment")
@@ -1061,6 +1116,8 @@ function Portfolio({
           : tr("Add " + title.toLowerCase())}
     </button>
   );
+  const currencyControl = dashboard && !filters.property && !filters.room && !filters.agreement &&
+    <div className="fx-options"><CurrencySelector preferences={preferences} /></div>;
   return (
     <div className="shell">
       {menu && <div className="scrim" onClick={dismissMenu} />}
@@ -1100,7 +1157,7 @@ function Portfolio({
           <i>{(user.email || "Demo")[0].toUpperCase()}</i>
           <span>
             {user.email || (exitDemo ? tr("Demo workspace") : tr("Local workspace"))}
-            <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")} · {currencyLabel(defaultCurrency)}</small>
+            <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")}</small>
           </span>
         </button>
       </aside>
@@ -1108,7 +1165,7 @@ function Portfolio({
         <div className="mobile">
           <button
             ref={menuButton}
-            data-practice={!!practiceRental && !onDestination || undefined}
+            data-practice={destination && !onDestination || undefined}
             aria-label={tr("Menu")}
             aria-expanded={menu}
             onClick={() => setMenu(true)}
@@ -1130,141 +1187,102 @@ function Portfolio({
               {practiceRental && (
                 <button onClick={() => startOverdueTask(true)}>{tr("Skip to sample payment")}</button>
               )}
-              {showingTarget && <strong>{progress}</strong>}
-              {showEndButton && endButton}
+
               {!tour && (
                 <button onClick={() => changeTour({ phase: "intro" })}>{tr("Guided demo")}</button>
               )}
               <button onClick={exitDemo}>{tr("Exit demo")}</button>
             </div>
-            {practiceRental && (
-              <div className="practice-instructions" role="status">
-                <strong>{progress} · {tr(destination)}</strong>
-                <p>{practiceText}</p>
-              </div>
-            )}
-            {phase === "first" && !action && !menu && (
-              <DemoTask dismiss={endTour}>
-                <header><small>{progress} · {tr("Payments")}</small>{endButton}</header>
-                <h2 id="task-title">{tr("Agreement saved")}</h2>
-                {recordFirst ? (
-                  <>
-                    <p>{tr("Now record the first rent payment of {{amount}} from {{name}}.", {
-                      amount: money(firstRent.left, firstRent.currency), name: names[index[firstAgreement].tenant],
-                    })}</p>
-                    {recordFirst}
-                  </>
-                ) : (
-                  <>
-                    <p>{tr("There’s no first payment to record. Practice with a sample tenant instead.")}</p>
-                    <button className="primary" onClick={() => startOverdueTask(true)}>{tr("Skip to sample payment")}</button>
-                  </>
-                )}
-              </DemoTask>
-            )}
+
             {phase === "intro" && (
               <DemoTask key="intro" dismiss={endTour}>
                 <header>
                   <small>{tr("Guided demo")}</small>
-                  {endButton}
+                  <button onClick={endTour}>{tr("End tour")} <X size={16} /></button>
                 </header>
                 <div>
                   <h2 id="task-title">{tr("Add a property and a tenant")}</h2>
-                  <p>{tr("Set up a rental, record the first payment and check Income. Then collect overdue rent on a sample rental and learn how to invite a manager.")}</p>
+                  <p>{tr("Set up a rental, record the first rent payment and check Income. Then collect overdue rent on a sample rental and learn how to invite a manager.")}</p>
                   <p>{tr("Use made-up details. Your changes disappear when you exit or refresh.")}</p>
                 </div>
                 <button className="primary" onClick={startRentalTask}>{tr("Start rental setup")} <ChevronRight size={16} /></button>
               </DemoTask>
             )}
-            {showTask && (
-              <DemoTask key={reported ? "totals" : guideTarget || phase} dismiss={endTour}>
-                <header>
-                  <small>{progress} · {tr(receipt ? "Income" : "Payments")}</small>
-                  {endButton}
-                </header>
-                {receipt ? reported ? (
-                  <div>
-                    <h2 id="task-title">{tr("Read {{name}}’s rent totals", { name: names[receiptTenant] })}</h2>
-                    <p>{tr("Rent received is {{total}}, including the {{amount}} you just recorded.", { total: rentReceived, amount: money(receipt.amount, receipt.currency) })}</p>
-                    <p>{rentDue.length
-                      ? <>{tr("Rent due & overdue shows {{amount}} still unpaid.", { amount: groupedMoney(rentDue, "left", selected) })}</>
-                      : tr("All rent due for this period is paid.")}</p>
-                  </div>
-                ) : filteringReport ? (
-                  <div>
-                    <h2 id="task-title">{tr("Filter Income by tenant")}</h2>
-                    <p>{tr("Open Filters to find payments from {{name}}.", { name: names[receiptTenant] })}</p>
-                  </div>
+          </div>
+        )}
+        {exitDemo && (activeStep || review) && (
+          <TourBar step={stepNumber} review={review} setReview={setReview}
+            skip={phase !== "complete" && phase !== "paid" && !(collecting && !practice) ? skipStep : null} end={endTour}>
+            {practiceRental && (
+              <div className="practice-instructions" role="status">
+                <p>{practiceText}</p>
+              </div>
+            )}
+            {phase === "first" && !guidingFirst && (
+              <div className="practice-instructions" role="status">
+                {moveInView?.id !== tour.agreement ? (
+                  <button className="primary" onClick={() => {
+                    go("Agreements");
+                    setMoveInView({ id: tour.agreement });
+                  }}>{tr("View agreement")} · {names[tour.agreement]}</button>
                 ) : (
                   <>
-                    <div>
-                      <h2 id="task-title">{tr("Payment recorded")}</h2>
-                      <p>{tr("You recorded {{amount}} in rent. Open Income to find this payment among all your rentals.", { amount: money(receipt.amount, receipt.currency) })}</p>
-                    </div>
-                    <button className="primary" onClick={() => go("Dashboard", { tab: "Income" })}>
-                      {tr("Open Income")} <ChevronRight size={16} />
-                    </button>
+                    <p>{tr("There’s no first rent payment to record. Practice with a sample tenant instead.")}</p>
+                    <button className="primary" onClick={() => startOverdueTask(true)}>{tr("Skip to sample payment")}</button>
                   </>
-                ) : recording ? (
-                  <div>
-                    <h2 id="task-title">{tr("Record a rent payment")}</h2>
-                    <p>{tr("Select Record beside {{name}} for the {{amount}} rent due {{date}}.", { name: names[practice.agreement], amount: money(practice.left, practice.currency), date: date(practice.due) })}</p>
-                  </div>
-                ) : practice ? (
-                  <>
-                    <div>
-                      <h2 id="task-title">{tr("Find overdue rent")}</h2>
-                  <p>{tr("Now practice with {{name}}, a sample tenant who has overdue rent.", { name: names[index[practice.agreement].tenant] })} {showingOverview ? <>{tr("Select Overdue rent to see which payments are late.")}</> : tr("Open the overdue charges to continue.")}</p>
-                    </div>
-                    {!showingOverview && <button className="primary" onClick={() => go("Payments", overdueFilters)}>{tr("View overdue charges")}</button>}
+                )}
+              </div>
+            )}
+            {guidingIncome && !incomeTotal && (
+              <div className="practice-instructions" role="status">
+                {reportBlocked ? (
+                  <p>{tr("Filters are hiding this payment.")} {tr("Select {{action}}.", { action: tr("Clear filters") })}</p>
+                ) : <p>{!dashboard ? openDestination()
+                  : wrongCurrency ? tr("Select {{action}}.", { action: receipt.currency })
+                  : tour.example ? tr("Select {{action}}.", { action: tr("Income") })
+                  : tr("You recorded {{amount}} in rent. Open Income to find this payment among all your rentals.", { amount: tourAmount(receipt.amount, receipt.currency) })}</p>}
+              </div>
+            )}
+            {collecting && (
+              <div className="tour-note" role="status">
+                {!practice ? <>
+                    {tr("No sample rent is overdue. Continue to manager access.")}
+                    <button className="primary" onClick={() => changeTour({ phase: "manager" })}>{tr("Continue")}</button>
                   </>
-                ) : (
-                  <h2 id="task-title">{tr("No sample rent is overdue. Continue to manager access.")}</h2>
-                )}
-                {reported && (
-                  <button className="primary" onClick={() => go("Payments", { view: "history", tenant: receiptTenant })}>
-                    {tr("Open payment history")} <ChevronRight size={16} />
-                  </button>
-                )}
-                {((practice && (showingOverview || recording)) || (filteringReport && !reported)) && (
-                  <button className="primary" onClick={revealTask}>
-                    {tr("Show me where")} <ChevronRight size={16} />
-                  </button>
-                )}
-                {collecting && !practice && (
-                  <button className="primary" onClick={() => changeTour({ phase: "manager" })}>{tr("Continue")}</button>
-                )}
-              </DemoTask>
+                  : recording ? tr("Select Record beside {{name}} for the {{amount}} rent due {{date}}.", {
+                    name: names[practice.agreement], amount: money(practice.left, practice.currency), date: date(practice.due),
+                  })
+                  : !dashboard ? openDestination()
+                  : !showingOverview ? tr("Select {{action}}.", { action: tr("Overview") })
+                  : resetOverview ? tr("Select {{action}}.", { action: tr("All properties") })
+                  : <>{tr("Now practice with {{name}}, a sample tenant who has overdue rent.", { name: names[index[practice.agreement].tenant] })} {tr("Select Overdue rent to see which payments are late.")}</>}
+              </div>
             )}
             {phase === "paid" && (
-              <DemoTask dismiss={endTour}>
-                <header><small>{progress} · {tr("Payments")}</small>{endButton}</header>
-                <h2 id="task-title">{tr("Payment recorded")}</h2>
+              <div className="tour-note" role="status">
+                <strong>{tr("Payment recorded")}</strong>
                 <p>{tr("You recorded {{amount}} from {{name}}. Next, learn how to invite a manager.", {
                   amount: money(receipt.amount, receipt.currency), name: names[receiptTenant],
                 })}</p>
                 <button className="primary" onClick={() => changeTour({ phase: "manager" })}>{tr("Continue")}</button>
-              </DemoTask>
+              </div>
             )}
-            {phase === "manager" && (
-              <DemoTask dismiss={endTour}>
-                <header><small>{progress} · {tr("Shared access")}</small>{endButton}</header>
-                <h2 id="task-title" tabIndex={-1}>{tr("How to add a manager")}</h2>
-                <p>{tr("Follow these steps in your own account after exiting the demo.")}</p>
-                <ManagerGuide />
-                <button className="primary" onClick={() => changeTour({ phase: "complete" })}>{tr("Continue")}</button>
-              </DemoTask>
-            )}
-            {phase === "complete" && (
-              <DemoTask dismiss={endTour}>
-                <small>{progress}</small>
-                <h2 id="task-title">{tr("Tour complete")}</h2>
-                <p>{tr("Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.")}</p>
-                <button className="primary" onClick={endTour}>{tr("Finish tour")} <Check size={16} /></button>
-              </DemoTask>
-            )}
-          </div>
+            {phase === "manager" && <p className="tour-note" role="status">
+              <strong>{tr("How to add a manager")} · {tr("Optional")}</strong>{" "}
+              {onDestination ? tr("Practice only. No email will be sent or access granted.") : openDestination()}
+            </p>}
+            {phase === "complete" && <div className="tour-note" role="status">
+              <strong>{tr("Tour complete")}</strong>
+              {tour.invited && <p>{tr("Practice complete. No email was sent.")}</p>}
+              <p>{tr("Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.")}</p>
+              <button className="primary" onClick={endTour}>{tr("Finish tour")} <Check size={16} /></button>
+            </div>}
+          </TourBar>
         )}
+        {settingUp && <div className="practice-instructions setup-guide" role="status">
+          <strong>{tr("Set up your first rental")}</strong>
+          <p>{practiceText}</p>
+        </div>}
         <header className="top">
           <div>
             <h1 ref={heading} tabIndex={-1}>
@@ -1285,8 +1303,9 @@ function Portfolio({
           </div>
           {dashboard && !needsSetup && (
             <select className="dashboard-property" aria-label={tr("Property")} value={filters.property || ""}
+              data-practice={resetOverview || undefined}
               onChange={e => setFilters(changeLocationFilter(savedFilters, "property", e.target.value, agreements, index))}>
-              <option value="">{tr("All properties")}</option>
+              <option value="">{tr("All properties")} ({properties.length})</option>
               {properties.map(p => <option key={p.id} value={p.id}>{names[p.id]}{p.archived ? " " + tr("(archived)") : ""}</option>)}
             </select>
           )}
@@ -1310,68 +1329,52 @@ function Portfolio({
             )}
           </div>
         )}
-        {welcome && (
+        {welcome && <Welcome go={go} startDemo={startDemo} />}
+        {needsSetup && !welcome && (dashboard ? (
+          <>
+            {available.length > 0 && <PortfolioMetrics properties={properties} summary={summary} />}
+            <SetupProgress step={step} hint={instructions[step]}>{primary}</SetupProgress>
+          </>
+        ) : (
           <article className="setup">
-            <h2>{tr("Welcome to Rent Tracker")}</h2>
-            <p>{tr("How would you like to get started?")}</p>
-            <div className="welcome-options">
-              <button onClick={() => go("Properties")}>
-                <Building2 />
-                <strong>{tr("Set up my properties")}</strong>
-                <span>{tr("Add properties and rooms now, even if they’re vacant.")}</span>
-              </button>
-              <button onClick={() => go("Dashboard", { setup: true })}>
-                <ScrollText />
-                <strong>{tr("Set up my first rental")}</strong>
-                <span>{tr("Add a property, room and tenant, then set rent and choose which bills to share.")}</span>
-              </button>
-              <button onClick={startDemo}>
-                <ChartColumn />
-                <strong>{tr("Explore with demo data")}</strong>
-                <span>{tr("Add a property and tenant, record rent and find the payment in Income using temporary records.")}</span>
-              </button>
-            </div>
-          </article>
-        )}
-        {needsSetup && !welcome && (
-          <article className="setup">
-            {dashboard ? <>
-              <h2>{tr("Set up your first rental")}</h2>
-              <ol className="setup-steps">
-                {steps.map((label, i) => {
-                  const done = [available.length, live.length, availableTenants.length, agreements.length][i] > 0;
-                  return <li key={label} aria-current={i === step ? "step" : undefined}>
-                    {done ? <Check size={16} aria-label={tr("Completed")} /> : i + 1}
-                    {tr(label)}
-                  </li>;
-                })}
-              </ol>
-              <p>{tr(instructions[step])}</p>
-            </> : <p>{tr(emptySections[page])}</p>}
+            <p>{tr(emptySections[page])}</p>
             {primary}
           </article>
-        )}
+        ))}
+        {pendingMoveIn && <SetupProgress step={3} hint="Record only payments you’ve received.">
+          <button className="primary" onClick={() => {
+            go("Agreements");
+            setMoveInView({ id: agreements[0].id });
+          }}>{tr("Move-in payments")} <ChevronRight size={16} /></button>
+        </SetupProgress>}
         {dashboard && !needsSetup && (
           <div className="switcher dashboard-tabs" role="group" aria-label={tr("Dashboard view")}>
             {["Overview", "Income", "Outstanding"].map(name =>
               <button key={name} aria-pressed={tab === name}
+                data-practice={(guidingIncome && !onIncome && name === "Income") ||
+                  (collecting && !showingOverview && name === "Overview") || undefined}
                 onClick={() => setFilters({ ...savedFilters, tab: name })}>{tr(name)}
               </button>)}
           </div>
         )}
-        {showingOverview && !needsSetup && (
-          <>
-          {!filters.property &&
-            <div className="fx-options"><CurrencySelector preferences={preferences} /></div>}
+        {dashboard && !needsSetup && <>
+          {reporting ? (
+            <Filters {...{ page, today, db, index, names, filters }} update={setFilters} guideReset={reportBlocked}>
+              {currencyControl}
+            </Filters>
+          ) : currencyControl && <div className="dashboard-tools">{currencyControl}</div>}
           <ConversionDetails conversion={conversion} target={target} />
+        </>}
+        {showingOverview && !needsSetup && (
           <Dashboard data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}
             currentBalances={<CurrentBalances property={filters.property}
               {...{ today, db, accounts, inventory, index, names, reportingCurrency, cloud }} />}
             {...{ today, inventory, names, pointing, overdueFilters,
-              go, jump, panel, blank, person, date, chargeList, history, rentOut }} /></>
+              go, jump, panel, blank, person, date, chargeList, history, rentOut }} />
         )}
         {page === "Properties" && (
-          <Properties practiceProperty={practiceStep === 1 ? practiceRental.property : null}
+          <Properties practiceProperty={rentalKind === "Room" ? rental.property : null}
+            practiceRoom={rental?.room}
             deleteProperty={shared ? undefined : deleteProperty}
             {...{ properties, inventory, summary, names, filters, setFilters,
             open, go, archive, rentOut, date }} />
@@ -1380,17 +1383,17 @@ function Portfolio({
           <Tenants {...{ db, accounts, names, today, filters, setFilters, open, go, archive, date, live, assignTenant }} />
         )}
         {!needsSetup &&
-          (reporting || ["Agreements", "Payments", "Deposits", "Bills"].includes(page)) && (
+          ["Agreements", "Payments", "Deposits", "Bills"].includes(page) && (
             <Filters
               key={page}
               {...{ page, today, db, index, names, filters }}
               update={setFilters}
-              guidedTenant={filteringReport && !reported && !showTask && names[receiptTenant]}
             />
           )}
         {page === "Agreements" && !needsSetup && <Agreements
-          selected={created ? [created, ...selected.filter(a => a !== created)] : selected}
-          {...{ accounts, today, names, index, date, open, jump, describeBills, blank, createdId, nextActions }} />}
+          selected={featured ? [featured, ...selected.filter(a => a !== featured)] : selected}
+          usdOnly={properties.every(p => p.currency === "USD")}
+          {...{ accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide }} />}
         {page === "Bills" && !needsSetup && <Bills
           {...{ db, accounts, filtered, matchingBills, today, names, date, filters, open, history, chargeList, blank }} />}
         {page === "Deposits" && !needsSetup && <Deposits update={setFilters}
@@ -1416,27 +1419,26 @@ function Portfolio({
                 }}>{tr("Outstanding balances (")}{balances.length})</button>
               </div>
             </dialog>
-            {!filters.property && !filters.room && !filters.agreement &&
-              <div className="fx-options">
-                <CurrencySelector preferences={preferences} />
-                {!conversion.loading && <small className="hint" role="status">
-                  {converted
-                    ? tr("Amounts are shown in {{currency}}. Original payments are unchanged.", { currency: currencyLabel(target) })
-                    : tr("Amounts are grouped by original currency.")}
-                </small>}
-              </div>}
-            <ConversionDetails conversion={conversion} target={target} />
-            {tab === "Income" ? <p className="hint">
-              {tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}
-            </p> : <p className="hint">{tr("Unpaid through")} {date(asOf)}</p>}
+            {incomeTotal && (
+              <div className="practice-instructions receipt-step" id="income-hint" role="status">
+                <div>
+                  <strong>{progress} · {tr("Income")}</strong>
+                  <p>{tour.example ? tr("Rent received") + " · " + money(incomeTotal.received, chartCurrency)
+                    : tr("Rent received is {{total}}, including the {{amount}} you just recorded.", {
+                    total: money(incomeTotal.received, chartCurrency), amount: money(receipt.amount, receipt.currency),
+                  })}</p>
+                  <p>{tr("Select Payment history to find the payment from {{name}}.", { name: names[receiptTenant] })}</p>
+                </div>
+              </div>
+            )}
             <ReportCharts key={JSON.stringify(filters)} currency={chartCurrency}
                 viewUnpaid={tenant => go("Payments", { ...paymentScope, tenant, category: "Outstanding" })}
-                {...{ filters, today, index, tab, asOf, names, date }}
-                totals={totals} onSelect={setChartCode}
-                history={tab === "Income" && jump("Payments", { ...paymentScope, view: "history", collected: true }, "Payment history")}
+                {...{ filters, today, index, tab, asOf, names, date, comparison, chargeList }}
+                totals={totals} onSelect={setChartCode} guideCurrency={wrongCurrency}
+                history={tab === "Income" && jump("Payments", { ...paymentScope, view: "history", collected: true }, "Payment history", incomeTotal ? "income-hint" : undefined)}
                 balances={chartRows(reportBalances)}
                 charges={chartRows(reportCharges)} receipts={chartRows(reportReceipts)} />
-            {jump("Payments", reportScope, "View all matching charges")}
+            {tab === "Outstanding" && jump("Payments", reportScope, "View all matching charges")}
           </>
         )}
         {page === "Settings" &&
@@ -1445,11 +1447,7 @@ function Portfolio({
             exitDemo ? (
               <p className="row notice">{tr("Exit the demo to manage your account.")}</p>
             ) : user.email ? (
-              <div className="row notice">
-                {user.email}
-                <button onClick={settings}>{tr("Change password")}</button>
-                <button onClick={logout}>{tr("Sign out")}</button>
-              </div>
+              <Account key={user.email} user={user} cloud={cloud} changePassword={settings} logout={logout} />
             ) : (
               <div className="row notice">
                 {tr("Demo data is stored in this browser. Use sample information only. Configure Supabase for private accounts.")}
@@ -1472,30 +1470,47 @@ function Portfolio({
             <LanguageSelector />
           </div>,
         )}
-        {page === "Settings" && panel("Currency", <div className="fx-options">
-          <CurrencySelector preferences={preferences} settings />
-        </div>)}
+        {page === "Settings" && !exitDemo && panel(
+          "Guided demo",
+          <div className="row notice">
+            {tr("Practice with temporary data. Your records stay unchanged.")}
+            <button onClick={startDemo}>{tr("Explore with demo data")}</button>
+          </div>,
+        )}
         {page === "Settings" && access}
+        {exitDemo && phase === "manager" && onDestination &&
+          <PracticeInvitation finish={() => changeTour({ phase: "complete", invited: true })} />}
       </main>
       {action && (
         <Editor
           key={action.kind}
           {...{ action, db, today, names, accounts, horizon, practiceHint, progress, defaultCurrency, reportingCurrency }}
-          guidedPayment={action.kind === "Payment" && (collecting || phase === "first")}
-          save={async (data) => {
+          setupHint={settingUp && rentalForm && instructions[step]}
+          skipAgreement={practiceForm && action.kind === "Agreement" ? skipStep : undefined}
+          guidedPayment={action.kind === "Payment" && expectedCharge}
+          save={async (data, allocation) => {
             await save(data);
-            if (action.kind === "Payment") setSavedReceipt(data.entries.at(-1));
-            if (practiceForm && practiceStep < 3) {
-              const table = ["properties", "rooms", "tenants"][practiceStep];
-              const next = { ...practiceRental, [action.kind.toLowerCase()]: data[table].at(-1).id };
-              if (data.rooms.length > rooms.length) next.room = data.rooms.at(-1).id;
+            if (action.kind === "Property" && data.properties.length > db.properties.length) {
+              const currency = data.properties.at(-1).currency;
+              if (currency !== defaultCurrency) await preferences.change({ defaultCurrency: currency });
+            }
+            const recordsRentOrBill = action.kind === "Payment" || action.kind === "Record both payments";
+            if (recordsRentOrBill) setSavedReceipt(data.entries.at(-1));
+            if (practiceForm && action.kind !== "Agreement") {
+              const next = { ...practiceRental };
+              if (action.kind === "Property") next.property = data.properties.at(-1).id;
+              if (data.rooms.length > rooms.length) {
+                const room = data.rooms.at(-1);
+                next.room = room.id;
+                next.property = room.property;
+              }
               changeTour({ phase: "setup", rental: next });
             }
-            if ((collecting || phase === "first") && action.kind === "Payment") {
+            if (expectedCharge && recordsRentOrBill) {
               const payment = data.entries.at(-1);
-              const expected = collecting ? practice?.agreement : tour.agreement;
-              if (payment.kind === "Rent" && payment.agreement === expected) {
-                setCreatedId(null);
+              if (payment.kind === "Rent" && allocation?.allocations.some(a => a.charge === expectedCharge.id && a.amount > 0)) {
+                setMoveInView(null);
+                if (phase !== "overdue") setChartCode(payment.currency);
                 changeTour({
                   phase: phase === "overdue" ? "paid" : "reports",
                   sample: phase === "sample",
@@ -1506,17 +1521,17 @@ function Portfolio({
             }
             if (action.kind === "Agreement") {
               const agreement = data.agreements.at(-1);
-              if (practiceForm) {
+              if (practiceForm || practiceRental?.room === agreement.room) {
                 changeTour({ phase: "first", agreement: agreement.id });
               }
               go("Agreements");
-              setCreatedId(agreement.id);
+              setFeaturedAgreement(agreement.id);
+              setMoveInView({ id: agreement.id, saved: true });
               return;
             } else if (action.kind === "Tenant" && page === "Tenants" && !action.item?.id) {
               setFilters({});
-            } else if (action.guide && action.kind === "Room") {
-              const room = data.rooms.at(-1);
-              setFilters({ ...filters, property: room.property, room: room.id });
+            } else if (action.guide || (settingUp && !action.item.id && ["Property", "Room"].includes(action.kind))) {
+              go("Properties", { setup: true });
             } else if (
               ["Property", "Room"].includes(action.kind) &&
               !action.item.id &&
@@ -1530,6 +1545,7 @@ function Portfolio({
                 "Settle deposit": "Deposit settled",
                 "Cancel bill": "Bill cancelled",
                 Payment: "Payment recorded",
+                "Record both payments": "Payment recorded",
                 Deposit: "Deposit transaction recorded",
                 "Void transaction": "Transaction voided",
                 "Edit conversion": "Exchange rate saved",

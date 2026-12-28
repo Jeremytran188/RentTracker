@@ -18,6 +18,13 @@ async function run() {
     };
     const button = (name) =>
       p.getByRole("button", { name, exact: true }).click();
+    const cutoff = p.getByLabel("Include payments through", { exact: true });
+    const advanced = p.getByText("Advanced filters", { exact: true });
+    const openAdvanced = async () => {
+      assert.ok(await cutoff.isHidden());
+      await advanced.click();
+      assert.ok(await cutoff.isVisible());
+    };
     const field = (k) => p.locator('dialog [name="' + k + '"]');
     const check = async () =>
       assert.ok(
@@ -28,6 +35,12 @@ async function run() {
       );
     await p.locator("h1").waitFor();
     await check();
+    assert.match(await p.locator(".welcome-options .primary").innerText(), /Recommended/);
+    await p.setViewportSize({ width: 375, height: 667 });
+    await check();
+    const demo = await p.locator(".welcome-options button").last().boundingBox();
+    assert.ok(demo.y + demo.height <= 667);
+    await p.setViewportSize({ width: 1440, height: 900 });
     const intros = new Set();
     for (const page of ["Agreements", "Payments", "Bills", "Deposits"]) {
       await button(page);
@@ -61,41 +74,77 @@ async function run() {
       await check();
       await button("Continue");
     };
-    const finishTour = async () => {
-      assert.match(await guide.innerText(), /Step 8 of 10/);
-      assert.match(await guide.innerText(), /Payment recorded/);
-      assert.match(await guide.innerText(), /from Maya Chen/);
+    const tourBar = p.locator(".tour-bar");
+    const finishTour = async (invite = false) => {
+      assert.equal(await guide.count(), 0);
+      assert.match(await tourBar.innerText(), /Step 8 of 10.*Payment recorded.*from Maya Chen/s);
       await button("Continue");
-      assert.match(await guide.innerText(), /Step 9 of 10/);
-      assert.match(await guide.innerText(), /How to add a manager/);
-      await button("Continue");
-      assert.match(await guide.innerText(), /Step 10 of 10/);
-      assert.match(await guide.innerText(), /Tour complete/);
+      assert.match(await tourBar.innerText(), /Step 9 of 10.*How to add a manager/s);
+      if (invite) {
+        const outgoing = [];
+        p.on("request", request => {
+          if (request.method() === "POST" && /invitations|portfolio_managers/.test(request.url())) outgoing.push(request.url());
+        });
+        if (p.viewportSize().width <= 960) await button("Menu");
+        await button("Settings");
+        await p.getByLabel("Manager email").fill("test@example.com");
+        await button("Send invitation email");
+        assert.match(await p.locator(".practice-invitation").innerText(), /test@example.com/);
+        await button("Confirm");
+        assert.match(await tourBar.innerText(), /No email was sent/);
+        assert.deepEqual(outgoing, []);
+      } else await button("Skip step");
+      assert.match(await tourBar.innerText(), /Step 10 of 10.*Tour complete/s);
+      assert.equal(await guide.count(), 0);
       await button("Finish tour");
-      assert.equal(await guide.count(), 0);
+      assert.equal(await tourBar.count(), 0);
     };
-    const filterReport = async (expectedBalance, totalIndex, total) => {
-      await button("Open Income");
-      assert.match(await guide.innerText(), /Step 6 of 10 · Income/);
-      assert.match(await guide.innerText(), /find payments from Maya Chen/);
-      await button("Show me where");
-      await checkPointer();
-      await button("Filters");
-      const tenant = p.getByRole("combobox", { name: "Tenant", exact: true });
-      await p.locator("select[data-guided]:focus").waitFor();
-      await check();
-      await tenant.selectOption({ label: "James Wilson" });
-      assert.equal(await guide.count(), 0);
-      await tenant.selectOption({ label: "Maya Chen" });
-      assert.match(await guide.innerText(), /Step 6 of 10 · Income/);
-      const received = await p.locator(".summary strong").first().innerText();
-      assert.ok((await guide.innerText()).includes("Rent received is " + received));
-      assert.match(await guide.innerText(), expectedBalance);
+    const openIncome = async (name, amount) => {
+      const instructions = p.locator(".practice-instructions");
+      const follow = async (label) => {
+        assert.equal(await guide.count(), 0);
+        const target = p.locator("button[data-practice]:focus");
+        await target.waitFor();
+        assert.equal(await target.getAttribute("aria-label") || await target.innerText(), label);
+        await target.click();
+      };
+      assert.match(await tourBar.innerText(), /Step 6 of 10/);
+      if (await p.locator("h1").innerText() !== "Dashboard") {
+        assert.match(await instructions.innerText(), /Open Dashboard in the navigation menu/);
+        if (p.viewportSize().width <= 960) await follow("Menu");
+        await follow("Dashboard");
+      }
+      assert.match(await instructions.innerText(), /You recorded [\d,]+\.\d{2} USD in rent\. Open Income/);
+      await follow("Income");
+      await p.locator('button[aria-describedby="income-hint"][data-practice]:focus').waitFor();
+      assert.equal(await p.locator(".filters").count(), 0);
+      if (name === "Practice tenant") {
+        await p.locator(".dashboard-property").selectOption("p0");
+        assert.match(await tourBar.innerText(), /Filters are hiding/);
+        await follow("Clear filters");
+        await p.getByRole("combobox", { name: "Currency", exact: true }).selectOption("AUD");
+        await p.locator("select[data-practice]:focus").selectOption("USD");
+        await button("Filters");
+        await openAdvanced();
+        await cutoff.fill("2000-01-01");
+        assert.match(await tourBar.innerText(), /Filters are hiding/);
+        await follow("Clear filters");
+      }
+      const hint = await instructions.innerText();
+      assert.match(hint, /Step 6 of 10/);
+      const totals = p.locator('tr[data-selected="true"] strong');
+      assert.equal(await totals.count(), 4);
+      const received = await totals.nth(1).innerText();
+      assert.ok(hint.includes("Rent received is " + received + ", including the " + amount + " you just recorded."));
+      assert.match(await p.locator("main thead").innerText(), /Collection rate/);
+      assert.doesNotMatch(await p.locator("main thead").innerText(), /Rent due & overdue|Bills due & unpaid|Rent covered/);
+      assert.ok(hint.includes("Select Payment history to find the payment from " + name));
       await checkCharts();
-      await checkCentered();
-      assert.equal(await p.locator(".summary strong").nth(totalIndex).innerText(), total);
+      await check();
       assert.deepEqual(await p.locator(".dashboard-tabs button").allTextContents(), ["Overview", "Income", "Outstanding"]);
-      await button("Open payment history");
+      await follow("Payment history");
+      assert.ok(await p.locator(".history-row").count() >= 1);
+      assert.ok(!await p.evaluate(() => history.state.rental.filters.tenant));
     };
     assert.match(await guide.innerText(), /Add a property and a tenant/);
     const checkCentered = async () => {
@@ -119,6 +168,8 @@ async function run() {
     await button("Filters");
     await p.getByLabel("Agreement status").selectOption("Active");
     assert.equal(await p.locator("article").count(), 7);
+    assert.match(await p.locator("article").filter({ hasText: "Olivia Tran" }).innerText(), /AUD\s800\.00/);
+    assert.match(await p.locator("article").filter({ hasText: "Maya Chen" }).innerText(), /USD/);
     await button("Payments");
     const olivia = /Olivia Tran[\s\S]*AUD\s*800\.00/;
     assert.match(await p.locator(".line").filter({ hasText: "Olivia Tran" }).innerText(), olivia);
@@ -126,12 +177,20 @@ async function run() {
     assert.match(await p.locator(".history-row").filter({ hasText: "Olivia Tran" }).innerText(), olivia);
     await button("Dashboard");
     await button("Outstanding");
+    assert.equal(await p.getByLabel("Period", { exact: true }).inputValue(), "All dates");
+    assert.match(await p.locator(".rent-summary").innerText(), /Total outstanding/);
+    await p.getByRole("heading", { name: /Days overdue/ }).waitFor();
     await button("Maya Chen");
+    await p.getByRole("button", { name: /Record Rent payment for Maya Chen/i }).click();
+    await field("amount").waitFor();
+    await p.keyboard.press("Escape");
     await button("View unpaid charges for Maya Chen");
     assert.equal(await p.locator(".line").count(), 1);
     assert.match(await p.locator(".line").innerText(), /Maya Chen[\s\S]*520.00/);
     await button("Dashboard");
     await button("Income");
+    assert.equal(await p.getByLabel("Period", { exact: true }).inputValue(), "This month");
+    await p.getByLabel("Period", { exact: true }).selectOption("All dates");
     await button("Filters");
     await p.getByRole("combobox", { name: "Tenant", exact: true }).selectOption("t0");
     await button("Payment history");
@@ -140,7 +199,7 @@ async function run() {
     await button("Dashboard");
     await p.locator(".metric").first().click();
     await button(/^Due today/);
-    assert.equal(await p.locator("article h2").innerText(), "AUD\u00a00.00 · $480.00 outstanding");
+    assert.equal(await p.locator("article h2").innerText(), "AUD\u00a00.00 · USD\u00a0480.00 outstanding");
     await button(/^Overdue/);
     await p.locator(".line .icon").first().click();
     await button("Save");
@@ -155,7 +214,7 @@ async function run() {
     assert.equal(await p.getByText("Full bill", { exact: false }).filter({ visible: true }).count(), 1);
     await button("Filters");
     await p.getByRole("combobox", { name: "Tenant", exact: true }).selectOption("t0");
-    assert.match(await p.locator("article").innerText(), /Full bill \$180\.00[\s\S]*Selected shares\s*\$90\.00/);
+    assert.match(await p.locator("article").innerText(), /Full bill USD\s180\.00[\s\S]*Selected shares\s*USD\s90\.00/);
     await button("Properties");
     await button("Add property");
     await field("name").fill("Maple House");
@@ -168,6 +227,13 @@ async function run() {
     await button(/^Explore with demo data/);
     await button("End tour");
     assert.equal(await p.locator(".metric").count(), 4);
+    const breakdown = p.locator(".portfolio-currencies");
+    await breakdown.locator("summary").click();
+    assert.match(await breakdown.innerText(), /AUD Harbour View/);
+    await breakdown.locator("summary").click();
+    const amounts = p.locator(".metric").first().locator(".metric-row");
+    assert.deepEqual(await amounts.allTextContents(), ["AUD 0.00", "USD 1,170.00"]);
+    assert.equal(await amounts.first().getAttribute("title"), "Harbour View");
     assert.match(await p.locator(".overview-caption").innerText(), /Showing 6 of 9/);
     for (const [label, count] of [["Overdue", 2], ["Due today", 1], ["Upcoming", 6], ["All", 6]]) {
       await p.locator(".overview-tabs button").filter({ hasText: label }).click();
@@ -175,11 +241,15 @@ async function run() {
     }
     const dashboardProperty = p.locator(".dashboard-property");
     await dashboardProperty.selectOption("p0");
+    assert.equal(await breakdown.count(), 0);
     await button("Income");
     await button("Filters");
     assert.equal(await p.getByLabel("Property", { exact: true }).count(), 1);
     await p.getByLabel("Tenant", { exact: true }).selectOption("t0");
-    await p.getByLabel("As of", { exact: true }).fill("2000-01-01");
+    await openAdvanced();
+    await cutoff.fill("2000-01-01");
+    await advanced.click();
+    assert.match(await p.locator(".filter-toggle").innerText(), /Include payments through .*2000/);
     await button("Outstanding");
     assert.equal(await dashboardProperty.inputValue(), "p0");
     await p.getByText("No outstanding balances.").waitFor();
@@ -188,7 +258,7 @@ async function run() {
     assert.equal(await p.locator(".filter-bar").count(), 0);
     assert.equal(await p.getByRole("button", { name: "Export CSV" }).count(), 0);
     assert.deepEqual((await p.locator(".metric strong").allTextContents()).slice(0,3),
-      ["$520.00", "$550.00", "$180.00"]);
+      ["USD\u00a0520.00", "USD\u00a0550.00", "USD\u00a0180.00"]);
     assert.match(await p.locator(".occupancy").innerText(), /2 of 3/);
     assert.equal(await p.locator(".move-out-row").count(), 0);
     assert.equal(await p.locator(".recent-payment").count(), 2);
@@ -216,18 +286,40 @@ async function run() {
     assert.equal(await p.locator(".practice-instructions").count(), 0);
     await button("Guided demo");
     await button("Start rental setup");
+    await button("Skip step");
+    await p.locator("[data-practice-room]").click();
+    await field("property").selectOption("p1");
+    await field("name").fill("Practice studio");
+    await button("Save");
+    assert.match(await tourBar.innerText(), /Lakeview Apartments · Practice studio/);
+    await button("Collapse Lakeview Apartments");
+    await p.locator("[data-practice-room]").click();
+    await p.getByRole("searchbox").fill("Hidden room");
+    assert.equal(await p.locator("[data-practice-room]").innerText(), "Clear filters");
+    await p.locator("[data-practice-room]").click();
+    await p.locator("[data-practice-room]").click();
+    assert.match(await p.locator(".form-guide").innerText(), /Step 4 of 10/);
+    await p.locator(".form-guide").getByText("Skip step").click();
+    for (const step of [5, 6, 7, 8, 9]) {
+      assert.ok((await tourBar.innerText()).includes("Step " + step + " of 10"));
+      await button("Skip step");
+    }
+    await button("Finish tour");
+    await button("Exit demo");
+    await button(/^Explore with demo data/);
+    await button("End tour");
+    await button("Guided demo");
+    await button("Start rental setup");
     await button("Skip to sample payment");
-    await button("Show me where");
     await p.locator(".metric[data-guided]:focus").waitFor();
     await checkPointer();
     await p.locator(".metric[data-guided]").click();
-    assert.match(await guide.innerText(), /Step 5 of 10 · Payments/);
-    await button("Show me where");
+    assert.match(await tourBar.innerText(), /Step 5 of 10.*Select Record/s);
     await checkPointer();
     assert.equal(await p.locator(".line").count(), 2);
     assert.equal(
       await p.locator("article h2").innerText(),
-      "AUD\u00a00.00 · $1,170.00 outstanding",
+      "AUD\u00a00.00 · USD\u00a01,170.00 outstanding",
     );
     const paymentWindow = p.locator(".filter-toggle span").filter({ hasText: /Unpaid through/ });
     assert.equal(await paymentWindow.count(), 0);
@@ -235,7 +327,7 @@ async function run() {
     await p.locator("dialog .demo-tip").waitFor();
     assert.equal(await guide.count(), 0);
     assert.equal(await field("agreement").inputValue(), "a0");
-    assert.equal(await field("amount").inputValue(), "520");
+    assert.equal(await field("amount").getAttribute("data-amount"), "520");
     assert.match(await field("target").inputValue(), /^a0:/);
     await button("Change");
     await field("agreement").selectOption("a1");
@@ -278,10 +370,9 @@ async function run() {
     await field("agreement").selectOption("a0");
     await field("amount").fill("300");
     await button("Save");
-    await p.locator(".value").filter({ hasText: "$220.00" }).first().waitFor();
-    assert.match(await guide.innerText(), /Step 6 of 10 · Income/);
-    await filterReport(/\$220.00 still unpaid/, 0, "$1,340.00");
-    await checkReceipt("Maya Chen", "$300.00");
+    await p.locator(".value").filter({ hasText: "USD\u00a0220.00" }).first().waitFor();
+    await openIncome("Maya Chen", "USD\u00a0300.00");
+    await checkReceipt("Maya Chen", "USD\u00a0300.00");
     await finishTour();
     await p.goBack();
     await button("Overview");
@@ -292,6 +383,8 @@ async function run() {
     await p.getByText(/Room occupancy · 1 of 1/).waitFor();
     await button("Outstanding");
     await button("Filters");
+    assert.equal(await filter("Tenant").inputValue(), "");
+    await filter("Tenant").selectOption("t0");
     await button("Clear filters");
     await p.locator("article li button").first().click();
     await p.getByRole("heading", { name: /Unpaid charges/ }).waitFor();
@@ -307,11 +400,14 @@ async function run() {
     assert.equal(await p.getByLabel("To", { exact: true }).count(), 0);
     await button("Filters");
     assert.equal(await period.inputValue(), "Last month");
-    assert.equal(await p.getByLabel("As of", { exact: true }).count(), 0);
+    assert.equal(await cutoff.count(), 0);
     assert.match(await p.locator(".filter-toggle").innerText(), /From .*Through/);
     await period.selectOption({ label: "Custom" });
-    assert.equal(await p.getByLabel("As of", { exact: true }).inputValue(), await p.getByLabel("To", { exact: true }).inputValue());
+    await openAdvanced();
+    assert.equal(await cutoff.inputValue(), await p.getByLabel("To", { exact: true }).inputValue());
+    await cutoff.fill("2000-01-01");
     await period.selectOption({ label: "All dates" });
+    assert.equal(await cutoff.inputValue(), await cutoff.getAttribute("max"));
     await button("Dashboard");
     await p
       .locator("article")
@@ -338,7 +434,7 @@ async function run() {
     await p.locator(".line .icon").first().click();
     assert.equal(await field("kind").inputValue(), "Bill");
     assert.match(await field("target").inputValue(), /:a[03]$/);
-    assert.equal(await field("amount").inputValue(), "90");
+    assert.equal(await field("amount").getAttribute("data-amount"), "90");
     await button("Save");
     await p.locator(".line .Paid").waitFor();
     await button("Deposits");
@@ -346,7 +442,7 @@ async function run() {
     await field("agreement").selectOption("a0");
     await field("amount").fill("200");
     await button("Save");
-    await p.getByText("Held $200.00", { exact: true }).waitFor();
+    await p.getByText("Held USD\u00a0200.00", { exact: true }).waitFor();
     await button("Properties");
     const propertyFilter = p.getByRole("combobox", { name: "Property", exact: true });
     await propertyFilter.selectOption("p0");
@@ -374,7 +470,7 @@ async function run() {
     await propertyFilter.selectOption("p0");
     await p.getByLabel("Tenant status").selectOption("Active");
     await button("View details for Maya Chen");
-    assert.match(await p.locator("dialog").innerText(), /\$200\.00/);
+    assert.match(await p.locator("dialog").innerText(), /USD\s200\.00/);
     await button("Record payment");
     assert.equal(await field("agreement").inputValue(), "a0");
     await p.keyboard.press("Escape");
@@ -421,7 +517,7 @@ async function run() {
     await p.getByRole("heading", { name: /Test tenant/ }).waitFor();
     await p.locator("article").filter({ hasText: "Test tenant" }).getByRole("button", { name: "Schedule" }).click();
     await p.locator(".icon").first().click();
-    assert.equal(await field("amount").inputValue(), "520");
+    assert.equal(await field("amount").getAttribute("data-amount"), "520");
     await button("Save");
     await p.getByText("Paid", { exact: true }).first().waitFor();
     const checkColumns = async (name) => {
@@ -486,26 +582,59 @@ async function run() {
     await field("layout").selectOption("whole");
     assert.match(await p.locator("dialog .demo-tip").innerText(), /create the unit automatically/);
     await button("Save");
-    await p.locator("nav [data-practice]").filter({ hasText: "Tenants" }).click();
-    await button("Add tenant");
-    await field("name").fill("Test renter");
-    await button("Save tenant");
-    await p.locator("nav [data-practice]").filter({ hasText: "Agreements" }).click();
-    await button("Add agreement");
+    const followRentOut = async (room) => {
+      const instructions = await p.locator(".practice-instructions").innerText();
+      assert.match(await tourBar.innerText(), /Step 3 of 10/);
+      const box = await tourBar.boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= p.viewportSize().height);
+      assert.ok(instructions.includes("Select Rent out beside " + room));
+      assert.equal(await p.locator("nav [data-practice]").count(), 0);
+      const target = p.locator("[data-practice-room]");
+      assert.equal(await target.innerText(), "Rent out");
+      await target.click();
+      assert.match(await p.locator("dialog .demo-tip").innerText(), /Step 4 of 10.*\+ Create new tenant.*Alex Morgan/s);
+    };
+    await followRentOut("Whole house · Whole property");
     assert.equal(await field("property").locator("option:checked").innerText(), "Whole house");
-    assert.equal(await field("tenant").locator("option:checked").innerText(), "Test renter");
     assert.match(await field("room").locator("option:checked").innerText(), /Whole property/);
     await field("tenant").selectOption("t0");
     await field("amount").fill("750");
+    await field("deposit").fill("250");
     await field("sharing").selectOption("no");
     await button("Review");
     await button("Confirm");
-    await checkCentered();
-    assert.match(await guide.innerText(), /first rent payment of \$750.00 from Maya Chen/);
-    await button("Record first payment");
+    const checkFirstPayment = async (name, amount, justSaved = true) => {
+      const card = p.locator("article").filter({ has: p.locator(".rental-next") });
+      const target = card.locator(".rental-next button[data-practice]:focus");
+      await target.waitFor();
+      assert.equal(await guide.count(), 0);
+      assert.equal(await p.locator("dialog[open]").count(), 0);
+      assert.ok((await card.locator("h2").innerText()).includes(name));
+      const hint = await card.locator(".rental-next").innerText();
+      assert.match(hint, /Step 5 of 10/);
+      assert.equal(hint.includes("Agreement saved"), justSaved);
+      assert.ok(hint.includes(amount + ".00 USD from " + name));
+      assert.equal(await target.innerText(), "Record rent");
+      const box = await target.boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= p.viewportSize().height);
+      await check();
+    };
+    await checkFirstPayment("Maya Chen", 750);
+    await p.locator(".rental-next [data-practice]").click();
+    assert.equal(await field("amount").getAttribute("data-amount"), "750");
     await p.keyboard.press("Escape");
-    await checkCentered();
+    await checkFirstPayment("Maya Chen", 750);
+    await button("Record rent");
+    await button("Change");
+    await field("target").selectOption({ index: 3 });
+    await button("Save");
+    await checkFirstPayment("Maya Chen", 750);
+    await p.locator(".rental-next .move-in-toggle").click();
+    await button(/^View agreement · Maya Chen/);
+    await checkFirstPayment("Maya Chen", 750, false);
     await button("End tour");
+    assert.equal(await p.locator(".rental-next [data-practice]").count(), 0);
+    await p.locator(".rental-next").getByRole("button", { name: "Record rent" }).waitFor();
     await button("Exit demo");
     await button(/^Explore with demo data/);
     await button("End tour");
@@ -516,7 +645,7 @@ async function run() {
     const actions = () => p.getByRole("button", { name: /^Actions for/ }).first().click();
     await actions();
     await button("Renew agreement");
-    assert.equal(await field("amount").inputValue(), "600");
+    assert.equal(await field("amount").getAttribute("data-amount"), "600");
     assert.equal(await field("tenant").inputValue(), "t4");
     await button("Review");
     await button("Confirm");
@@ -525,7 +654,13 @@ async function run() {
     await button("Payments");
     await p.getByRole("button", { name: /Overdue.*1,170/ }).click();
     assert.equal(await p.locator(".line").count(), 2);
-    await p.getByLabel("Sort charges").selectOption("Highest amount");
+    const chargeFilter = p.getByRole("combobox", { name: "Filter by", exact: true });
+    const chargeSort = p.getByRole("combobox", { name: "Sort by", exact: true });
+    assert.equal(await chargeFilter.inputValue(), "Outstanding");
+    assert.deepEqual(await chargeSort.locator("option").allTextContents(), [
+      "Due date (Earliest first)", "Due date (Latest first)", "Amount (High to low)", "Amount (Low to high)",
+    ]);
+    await chargeSort.selectOption({ label: "Amount (High to low)" });
     assert.match(await p.locator(".line").first().innerText(), /James Wilson/);
     await p.getByRole("searchbox").fill("Maya");
     await button("Record payment");
@@ -549,8 +684,9 @@ async function run() {
     await button("Duplicate bill");
     await field("amount").fill("210");
     await button("Review");
+    assert.match(await p.locator(".preview").innerText(), /USD\s210\.00/);
     await button("Confirm");
-    await p.getByText("Full bill $210.00").waitFor();
+    await p.getByText("Full bill USD\u00a0210.00").waitFor();
     await actions();
     await button("Cancel bill");
     await field("reason").fill("Incorrect meter reading");
@@ -562,7 +698,7 @@ async function run() {
 
     await button("Deposits");
     await p.getByRole("button", { name: "Receive deposit" }).first().click();
-    assert.equal(await field("amount").inputValue(), "1040");
+    assert.match(await field("amount").inputValue(), /^1,040(\.00)?$/);
     await button("Save");
     await button("Agreements");
     await p.getByRole("searchbox").fill("Maya");
@@ -603,32 +739,31 @@ async function run() {
     await checkCentered();
     await button("Start rental setup");
     await button("Skip to sample payment");
-    assert.match(await guide.innerText(), /Step 5 of 10 · Payments/);
-    await button("Show me where");
+    assert.match(await tourBar.innerText(), /Step 5 of 10.*Overdue rent/s);
     await checkPointer();
     await p.locator(".metric[data-guided]").click();
     await check();
-    await button("Show me where");
     await checkPointer();
     const target = await p.locator(".line [data-guided]").boundingBox();
     assert.ok(target.y >= 0 && target.y + target.height <= p.viewportSize().height);
     await p.locator(".line [data-guided]").click();
     await button("Save");
-    await filterReport(/All rent due for this period is paid/, 1, "$0.00");
-    await checkReceipt("Maya Chen", "$520.00");
+    await openIncome("Maya Chen", "USD\u00a0520.00");
+    await checkReceipt("Maya Chen", "USD\u00a0520.00");
     await finishTour();
     await p.goBack();
     await button("Filters");
     await button("Income");
-    const cutoff = p.getByLabel("As of", { exact: true });
+    await openAdvanced();
     await cutoff.fill("2000-01-01");
-    assert.equal(await p.locator(".summary strong").first().innerText(), "$0.00");
+    assert.equal(await p.locator('tr[data-selected="true"] strong').nth(1).innerText(), "USD\u00a00.00");
     await button("Overview");
     await p.locator(".occupancy").waitFor();
     await button("Current balances");
     await check();
     await button("Outstanding");
     await button("Filters");
+    await openAdvanced();
     assert.equal(await cutoff.inputValue(), "2000-01-01");
     await p.getByText("No outstanding balances.").waitFor();
     await check();
@@ -647,8 +782,7 @@ async function run() {
     };
     await followMenu("Properties");
     assert.equal(await p.locator(".practice-instructions p").innerText(), "Select Add property.");
-    for (const [kind, name] of [["property", "Practice house"], ["room", "Studio"], ["tenant", "Practice tenant"]]) {
-      if (kind === "tenant") await followMenu("Tenants");
+    for (const [kind, name] of [["property", "Practice house"], ["room", "Studio"]]) {
       if (kind === "room") {
         assert.match(await p.locator(".practice-instructions p").innerText(), /Select \+ Add room on the Practice house card/);
         await p.locator("[data-practice-room]").click();
@@ -659,19 +793,24 @@ async function run() {
       assert.doesNotMatch(tip, /Select .*Add/);
       if (kind === "property") assert.match(tip, /Step 1 of 10.*Sunrise House/s);
       if (kind === "room") assert.match(tip, /Step 2 of 10.*Enter a room name/s);
-      if (kind === "tenant") assert.match(tip, /Step 3 of 10.*Alex Morgan/s);
       assert.equal(await p.getByRole("button", { name: /Save and (assign room|add another)/ }).count(), 0);
       await field("name").fill(name);
       if (kind === "property") await field("address").fill("3 Main St");
-      await button(kind === "tenant" ? "Save tenant" : "Save");
+      await button("Save");
     }
-    await followMenu("Agreements");
-    await button("Add agreement");
-    assert.match(await p.locator("dialog .demo-tip").innerText(), /Step 4 of 10.*preselected/s);
+    await button("Back");
+    assert.match(await tourBar.innerText(), /Step 2 of 10.*Add room/s);
+    await button("Resume tour");
+    await followRentOut("Practice house · Studio");
+    await p.keyboard.press("Escape");
+    await followRentOut("Practice house · Studio");
     assert.equal(await field("property").locator("option:checked").innerText(), "Practice house");
-    assert.equal(await field("tenant").locator("option:checked").innerText(), "Practice tenant");
     assert.match(await field("room").locator("option:checked").innerText(), /Studio/);
+    await field("tenant").selectOption("new");
+    await field("name").fill("Practice tenant");
+    assert.match(await p.locator(".form-guide").innerText(), /USD\s900.00/);
     await field("amount").fill("900");
+    assert.match(await p.locator(".form-guide").innerText(), /No separate bills/);
     await field("sharing").selectOption("yes");
     await field("Water").selectOption("Included");
     await button("Review");
@@ -679,31 +818,24 @@ async function run() {
     assert.match(await p.locator(".preview").innerText(), /Included · Water/);
     await button("Confirm");
     await p.getByRole("heading", { name: "Agreements", exact: true }).waitFor();
-    await checkCentered();
-    assert.match(await guide.innerText(), /Step 5 of 10.*Agreement saved.*first rent payment of \$900.00 from Practice tenant/s);
-    assert.ok(await guide.locator(".primary").evaluate(button => button === document.activeElement));
-    await button("Record first payment");
+    await checkFirstPayment("Practice tenant", 900);
+    await p.locator(".rental-next [data-practice]").click();
+    assert.equal(await field("amount").getAttribute("data-amount"), "900");
     assert.match(await p.locator("dialog .demo-tip").innerText(), /Step 5 of 10/);
     await button("Save");
-    await button("Open Income");
-    assert.match(await guide.innerText(), /find payments from Practice tenant/);
-    await button("Show me where");
-    await button("Filters");
-    await filter("Tenant").selectOption({ label: "Practice tenant" });
-    assert.match(await guide.innerText(), /Rent received is \$900.00/);
-    await button("Open payment history");
-    await checkReceipt("Practice tenant", "$900.00");
-    assert.match(await guide.innerText(), /Step 8 of 10/);
-    assert.match(await guide.innerText(), /Maya Chen, a sample tenant/);
-    await button("Show me where");
+    await button("View receipt");
+    assert.match(await tourBar.innerText(), /Step 6 of 10/);
+    assert.equal(await p.locator(".receipt-step").count(), 0);
+    await openIncome("Practice tenant", "USD\u00a0900.00");
+    await checkReceipt("Practice tenant", "USD\u00a0900.00");
+    assert.match(await tourBar.innerText(), /Step 8 of 10.*Maya Chen, a sample tenant/s);
     await p.locator(".metric[data-guided]").click();
-    await button("Show me where");
     await p.locator(".line [data-guided]").click();
     await button("Save");
-    await finishTour();
+    await finishTour(true);
     await check();
     await button("Exit demo");
-    await button(/^Set up my properties/);
+    await button(/^Add vacant properties/);
     assert.equal(await p.getByRole("button", { name: "Get started" }).count(), 0);
     await button("Add property");
     await field("name").fill("Vacant house");
@@ -725,6 +857,18 @@ async function run() {
     await button("Collapse Vacant house");
     assert.equal(await vacancies.count(), 0);
     await button("Expand Vacant house");
+    await button("Menu");
+    await button("Dashboard");
+    assert.deepEqual(await p.locator("dl dd").allTextContents(), ["1", "2", "0", "2", "0", "0%"]);
+    assert.match(await p.locator(".setup-steps [aria-current]").innerText(), /Add a tenant and agreement/);
+    await button("Menu");
+    await button("Settings");
+    await button("Explore with demo data");
+    await button("End tour");
+    await button("Exit demo");
+    await button("Menu");
+    await button("Properties");
+    assert.equal(await vacancies.count(), 2);
     await p.getByRole("searchbox").fill("right");
     await button("Rent out");
     assert.equal(await field("tenant").inputValue(), "new");
@@ -753,8 +897,8 @@ async function run() {
     await field("address").fill("1 First St");
     await field("layout").selectOption("whole");
     await button("Save");
-    assert.equal(await p.locator(".setup-steps svg").count(), 2);
-    assert.match(await p.locator('.setup-steps [aria-current="step"]').innerText(), /Tenant/);
+    assert.match(await p.locator(".setup-guide").innerText(), /Rent out.*Entire rental/);
+    assert.equal(await p.locator("[data-practice-room]").innerText(), "Rent out");
     await button("Menu");
     await button("Settings");
     p.once("dialog", d => d.accept());
@@ -766,14 +910,12 @@ async function run() {
     await field("name").fill("First rental");
     await field("address").fill("1 Main St");
     await button("Save");
-    await button("Add room");
+    await button("+ Add room");
     assert.ok(await field("property").inputValue());
     await field("name").fill("Unit 1");
     await button("Save");
-    await button("Add tenant");
+    await button("Rent out");
     await field("name").fill("New tenant");
-    await button("Save");
-    await button("Add agreement");
     for (const k of ["property", "room", "tenant"])
       assert.ok(await field(k).inputValue());
     assert.equal(await field("due").inputValue(), today);
@@ -782,7 +924,7 @@ async function run() {
     await button("Review");
     assert.match(await p.locator(".preview").innerText(), /No shared bills/);
     await button("Edit");
-    assert.equal(await field("amount").inputValue(), "800");
+    assert.equal(await field("amount").getAttribute("data-amount"), "800");
     await button("Review");
     await button("Confirm");
     await button("Deposit");
@@ -840,13 +982,57 @@ async function run() {
     assert.match(await p.locator(".preview details").innerText(), /Due /);
     await button("Confirm");
     await check();
+    const moveIn = p.locator(".rental-next");
+    const pending = p.locator(".move-in-pending");
+    assert.match(await moveIn.innerText(), /\$1,100\.00 remaining/);
+    assert.equal(await p.locator("article h2").innerText(), "Robin");
+    assert.match(await p.locator("article header small").innerText(), /Villa · Whole property/);
+    assert.match(await p.locator("article").innerText(), /Unpaid rent and bills through today\s*\$700\.00\s*Excludes deposit/);
+    assert.equal(await p.locator("article details").evaluate(el => el.open), false);
+    await p.locator("article summary").click();
+    assert.match(await p.locator("article details").innerText(), /Rent paid in advance · All bills included/);
+    assert.equal(await p.getByRole("button", { name: "Do this later" }).count(), 0);
+    await button("Menu");
+    await button("Properties");
+    await button("Menu");
+    await button("Agreements");
+    assert.deepEqual(await pending.locator(".move-in-status").allTextContents(), ["Pending", "Pending"]);
+    assert.match(await pending.innerText(), /\$1,100\.00 remaining.*Security deposit.*400.00.*First month’s rent.*700.00/s);
+    assert.equal(await p.getByText("Agreement saved", { exact: true }).count(), 0);
+    await p.reload();
+    await pending.getByRole("button", { name: "Record both payments" }).waitFor();
     await button("Record deposit");
-    assert.equal(await field("amount").inputValue(), "400");
+    assert.equal(await field("amount").getAttribute("data-amount"), "400");
+    await p.keyboard.press("Escape");
+    await moveIn.locator(".move-in-toggle").click();
+    assert.equal(await pending.locator(".move-in-toggle").getAttribute("aria-expanded"), "false");
+    assert.match(await pending.innerText(), /\$1,100\.00 remaining/);
+    assert.equal(await pending.locator(".move-in-row").count(), 0);
+    await pending.locator(".move-in-toggle").press("Enter");
+    assert.equal(await moveIn.locator(".move-in-row").count(), 2);
+    await button("Menu");
+    await button("Dashboard");
+    await button("Move-in payments");
+    await button("Record deposit");
+    assert.equal(await field("amount").getAttribute("data-amount"), "400");
     await button("Save");
-    await button("Record first payment");
-    assert.equal(await field("amount").inputValue(), "700");
+    await p.reload();
+    await pending.waitFor();
+    assert.equal(await pending.locator(".move-in-row").count(), 1);
+    assert.doesNotMatch(await pending.innerText(), /Record deposit|Record both payments/);
+    assert.match(await pending.innerText(), /\$700\.00 remaining/);
+    await button("Record rent");
+    assert.equal(await field("amount").getAttribute("data-amount"), "700");
     await button("Save");
-    await button("Done");
+    assert.match(await moveIn.innerText(), /All move-in payments recorded/);
+    assert.equal(await moveIn.locator(".move-in-row").count(), 0);
+    await moveIn.locator(".move-in-toggle").click();
+    assert.deepEqual(await moveIn.locator(".move-in-status").allTextContents(), ["Received", "Received"]);
+    await moveIn.locator(".move-in-toggle").click();
+    assert.equal(await pending.count(), 0);
+    await button("Menu");
+    await button("Dashboard");
+    assert.equal(await p.locator(".setup-steps").count(), 0);
     await button("Menu");
     await button("Properties");
     await button("+ Add room");
@@ -858,6 +1044,8 @@ async function run() {
     assert.equal(await field("room").locator("option:checked").innerText(), "Annex");
     assert.equal(await field("room").locator("option:disabled").filter({hasText: "Whole property"}).count(), 1);
     await field("amount").fill("350");
+    await field("deposit").fill("200");
+    await field("due").fill("2099-01-01");
     await field("sharing").selectOption("no");
     await button("Review");
     await button("Edit");
@@ -869,6 +1057,36 @@ async function run() {
     assert.equal(portfolio.tenants.length, 2);
     assert.equal(portfolio.agreements[1].tenant, portfolio.tenants[1].id);
     assert.deepEqual(portfolio.entries.map(e => e.amount), [40000, 70000]);
+    assert.match(await moveIn.innerText(), /Upcoming/);
+    await moveIn.locator(".move-in-toggle").click();
+    assert.equal(await p.locator("article h2").first().innerText(), "Taylor");
+    await pending.locator(".move-in-toggle").click();
+    await button("Record deposit");
+    await field("amount").fill("75");
+    await button("Save");
+    assert.match(await moveIn.innerText(), /\$475\.00 remaining.*Partially paid/s);
+    await p.reload();
+    await pending.waitFor();
+    assert.equal(await pending.count(), 1);
+    assert.match(await pending.innerText(), /\$475\.00 remaining.*Remaining.*125.00.*Partially paid.*Upcoming/s);
+    await check();
+    await button("Record both payments");
+    assert.match(await p.locator("dialog").innerText(), /Taylor · Villa · Annex/);
+    assert.match(await p.locator("dialog").innerText(), /Deposit.*125\.00.*First rent payment.*350\.00.*Total remaining.*475\.00/s);
+    assert.ok(await field("date").inputValue());
+    await p.keyboard.press("Escape");
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data.entries.length), 3);
+    await button("Record both payments");
+    await field("method").selectOption("Cash");
+    await button("Confirm");
+    assert.match(await moveIn.innerText(), /All move-in payments recorded/);
+    assert.equal(await moveIn.locator(".move-in-row").count(), 0);
+    const paired = await p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data.entries.slice(3));
+    assert.deepEqual(paired.map(e => [e.kind, e.amount, e.method]), [["Received", 12500, "Cash"], ["Rent", 35000, "Cash"]]);
+    await p.reload();
+    await p.getByRole("heading", { name: /Taylor/ }).waitFor();
+    assert.equal(await pending.count(), 0);
+    await check();
     assert.deepEqual(errors, []);
     console.log("Browser workflows passed");
   } finally {
