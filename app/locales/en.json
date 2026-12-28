@@ -661,6 +661,13 @@
     "Agreement updated": "Agreement updated"
   },
   "password-recovery": {
+    "Passwords match.": "Passwords match.",
+    "Weak": "Weak",
+    "Fair": "Fair",
+    "Strong": "Strong",
+    "Try a longer, less predictable password.": "Try a longer, less predictable password.",
+    "Try adding more unrelated words.": "Try adding more unrelated words.",
+    "Password strength unavailable.": "Password strength unavailable.",
     "Check your email": "Check your email",
     "If an account exists for {{email}}, we’ll send a password reset link.": "If an account exists for {{email}}, we’ll send a password reset link.",
     "Check your spam folder if the email doesn’t arrive.": "Check your spam folder if the email doesn’t arrive.",

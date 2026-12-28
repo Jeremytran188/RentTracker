@@ -1265,6 +1265,40 @@ header select {
   bottom: 1px;
   padding-inline: 12px;
 }
+.password-strength,
+.password-match {
+  font-size: 13px;
+  min-height: 20px;
+  color: var(--muted);
+}
+.password-strength[data-level="1"] { --bar: #dc3545; --rating: #b42332; }
+.password-strength[data-level="2"] { --bar: #ea790b; --rating: #a64c00; }
+.password-strength[data-level="3"] { --bar: #199956; --rating: #10723f; }
+.password-strength strong {
+  color: var(--rating);
+  margin-right: 8px;
+}
+.strength-bar {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.strength-bar span {
+  flex: 1;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--border);
+}
+.strength-bar .filled { background: var(--bar); }
+.password-match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #10723f;
+}
+.password-match[data-mismatch="true"] { color: #b42332; }
+.password-field input[aria-invalid="true"] { border-color: #dc3545; }
+.auth .password-match + .primary { margin-top: 10px; }
 details {
   max-width: 100%;
 }

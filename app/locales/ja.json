@@ -661,6 +661,13 @@
     "Agreement updated": "契約を更新しました"
   },
   "password-recovery": {
+    "Passwords match.": "パスワードが一致しました。",
+    "Weak": "弱い",
+    "Fair": "普通",
+    "Strong": "強い",
+    "Try a longer, less predictable password.": "もっと長く、推測しにくいパスワードにしてください。",
+    "Try adding more unrelated words.": "関連のない単語をいくつか追加してみましょう。",
+    "Password strength unavailable.": "パスワードの強度を判定できません。",
     "Check your email": "メールを確認してください",
     "If an account exists for {{email}}, we’ll send a password reset link.": "{{email}} で登録されている場合、パスワード再設定用のリンクをお送りします。",
     "Check your spam folder if the email doesn’t arrive.": "メールが届かない場合は迷惑メールフォルダをご確認ください。",

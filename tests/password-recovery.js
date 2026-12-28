@@ -26,6 +26,7 @@ async function run() {
       if (origin === site && !/^\/(auth|rest|api)\//.test(pathname)) return route.continue();
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
       const reply = (json, status = 200) => route.fulfill({ status, json });
+      if (origin === site && pathname === "/api/push" && request.method() === "GET") return reply({});
       if (pathname === "/auth/v1/recover") {
         requests.push([request.postDataJSON().email, searchParams.get("redirect_to")]);
         return reply({});
@@ -77,6 +78,7 @@ async function run() {
     const fields = page.locator("input");
     const submit = button(page, "Update password");
     await fields.first().fill("short");
+    await page.getByText("Weak", { exact: true }).waitFor();
     await fields.last().fill("short");
     await submit.click();
     assert.equal(await fields.first().evaluate(input => input.validity.tooShort), true);
@@ -90,6 +92,7 @@ async function run() {
     await page.getByText("Passwords don’t match.").waitFor();
     assert.equal(updates.length, 0);
     await fields.last().fill(password);
+    await page.getByText("Passwords match.").waitFor();
     await submit.click();
     await heading(page, "Password updated");
     assert.equal(updates.length, 1);

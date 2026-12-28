@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { CircleCheck, Eye, EyeOff, Link2Off } from "lucide-react";
+import { CircleCheck, Link2Off } from "lucide-react";
+import NewPasswordFields, { validateNewPassword } from "../new-password-fields";
 import { tr, serviceError } from "../i18n.mjs";
 import { LanguageContext, LanguageSelector, useLanguage, validationMessage } from "../language";
 import { Brand, ResetRequest } from "../password-recovery";
@@ -57,25 +58,6 @@ async function endRecovery(auth, userId) {
   return error;
 }
 
-function PasswordField({ name, label }) {
-  const [visible, setVisible] = useState(false);
-  const Icon = visible ? EyeOff : Eye;
-  return (
-    <div className="password-field">
-      <label htmlFor={name}>{label}</label>
-      <div>
-        <input id={name} name={name} required minLength={8}
-          type={visible ? "text" : "password"} autoComplete="new-password" />
-        <button type="button" aria-controls={name}
-          aria-label={visible ? tr("Hide password") : tr("Show password")}
-          onClick={() => setVisible(!visible)}>
-          <Icon size={19} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function ResetPassword() {
   const initialization = useRef(null);
   const [step, setStep] = useState("loading");
@@ -122,12 +104,8 @@ export default function ResetPassword() {
     if (busy) return;
     if (Date.now() >= client.expires) return expire();
     const form = event.currentTarget;
-    const { password, confirmation } = Object.fromEntries(new FormData(form));
-    if (password !== confirmation) {
-      setMessage("Passwords don’t match.");
-      form.elements.confirmation.focus();
-      return;
-    }
+    if (!validateNewPassword(form)) return;
+    const password = form.elements.password.value;
     setBusy(true);
     setMessage("");
     const { auth, userId } = client;
@@ -184,9 +162,7 @@ export default function ResetPassword() {
         </> :
         <form onInvalid={validationMessage} onSubmit={submit}>
           <h1>{tr("Create new password")}</h1>
-          <p>{tr("Use at least 8 characters.")}</p>
-          <PasswordField name="password" label={tr("New password")} />
-          <PasswordField name="confirmation" label={tr("Confirm password")} />
+          <NewPasswordFields label={tr("New password")} />
           {message && <p role="alert">{tr(message)}</p>}
           <button className="primary" disabled={busy}>
             {busy ? tr("Please wait…") : tr("Update password")}

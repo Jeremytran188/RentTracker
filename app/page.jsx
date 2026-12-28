@@ -4,6 +4,7 @@ import { validationMessage, LanguageSelector, LanguageContext, useLanguage } fro
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
+import NewPasswordFields, { validateNewPassword } from "./new-password-fields";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
 import { clearDevice, pushRequest } from "./notification-client.mjs";
@@ -230,7 +231,8 @@ export default function Page() {
   async function authenticate(e) {
     e.preventDefault();
     if (busy) return;
-    const { email, password } = Object.fromEntries(new FormData(e.target));
+    if (mode !== "Sign in" && !validateNewPassword(e.currentTarget)) return;
+    const { email, password } = Object.fromEntries(new FormData(e.currentTarget));
     const auth = cloud.auth;
     setBusy(true);
     setMessage("");
@@ -349,19 +351,14 @@ export default function Page() {
               <input required name="email" type="email" autoComplete="email" />
             </label>
           )}
-          <label>
-            {tr("Password")}
-            <input
-              required
-              name="password"
-              minLength={8}
-              type="password"
-              autoComplete={
-                mode === "Sign in" ? "current-password" : "new-password"
-              }
-            />
-            {mode !== "Sign in" && <small>{tr("Use at least 8 characters.")}</small>}
-          </label>
+          {mode === "Sign in" ? (
+            <label>
+              {tr("Password")}
+              <input required name="password" minLength={8} type="password" autoComplete="current-password" />
+            </label>
+          ) : (
+            <NewPasswordFields label={mode === "Register" ? tr("Password") : tr("New password")} />
+          )}
           <button disabled={busy} className="primary">
             {busy ? tr("Please wait…") : tr(mode)}
           </button>

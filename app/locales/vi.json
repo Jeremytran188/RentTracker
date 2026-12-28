@@ -661,6 +661,13 @@
     "Agreement updated": "Đã cập nhật hợp đồng"
   },
   "password-recovery": {
+    "Passwords match.": "Mật khẩu khớp.",
+    "Weak": "Yếu",
+    "Fair": "Trung bình",
+    "Strong": "Mạnh",
+    "Try a longer, less predictable password.": "Hãy dùng mật khẩu dài hơn và khó đoán hơn.",
+    "Try adding more unrelated words.": "Hãy thêm vài từ không liên quan đến nhau.",
+    "Password strength unavailable.": "Không thể đánh giá độ mạnh của mật khẩu.",
     "Check your email": "Kiểm tra email",
     "If an account exists for {{email}}, we’ll send a password reset link.": "Nếu có tài khoản dùng địa chỉ {{email}}, chúng tôi sẽ gửi liên kết đặt lại mật khẩu đến địa chỉ này.",
     "Check your spam folder if the email doesn’t arrive.": "Nếu chưa nhận được email, hãy kiểm tra thư mục thư rác.",

@@ -661,6 +661,13 @@
     "Agreement updated": "租约已更新"
   },
   "password-recovery": {
+    "Passwords match.": "两次输入的密码一致。",
+    "Weak": "弱",
+    "Fair": "中等",
+    "Strong": "强",
+    "Try a longer, less predictable password.": "请使用更长、更难猜的密码。",
+    "Try adding more unrelated words.": "试着再加几个互不相关的词。",
+    "Password strength unavailable.": "暂时无法评估密码强度。",
     "Check your email": "查看邮箱",
     "If an account exists for {{email}}, we’ll send a password reset link.": "如果 {{email}} 已注册，我们会向该邮箱发送密码重置链接。",
     "Check your spam folder if the email doesn’t arrive.": "如果没有收到邮件，请检查垃圾邮件文件夹。",

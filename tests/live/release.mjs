@@ -39,9 +39,10 @@ try {
   });
   const click = name => page.getByRole("button", { name, exact: true }).click();
   const field = name => page.locator(`dialog [name="${name}"]`);
-  const submit = async () => {
+  const submit = async (register = false) => {
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    if (register) await page.getByLabel("Confirm password").fill(password);
     await page.locator("form .primary").click();
   };
   await page.goto(url);
@@ -50,7 +51,7 @@ try {
     await click("Register");
     const response = page.waitForResponse(r => r.request().method() === "POST" &&
       new URL(r.url()).pathname === "/auth/v1/signup");
-    await submit();
+    await submit(true);
     const signup = await response;
     const result = await signup.json();
     assert(signup.ok(), "Sign-up failed: " + (result.code || result.error_code || signup.status()));
@@ -87,8 +88,8 @@ try {
     await field("name").fill("Release renter");
     await click("Save tenant");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    await click("Agreements");
-    await click("Add agreement");
+    await click("Release renter");
+    await click("Create agreement");
     await field("property").selectOption({ label: "Release house" });
     await field("room").selectOption({ index: 1 });
     await field("tenant").selectOption({ label: "Release renter" });
