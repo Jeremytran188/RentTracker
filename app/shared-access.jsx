@@ -70,7 +70,7 @@ export default function SharedAccess({ cloud, user, ensurePortfolio, open }) {
       if (response.status === 503) return tr("Invitation saved. Email is not configured on this server.");
       if (response.status === 204) return tr("Invitation emailed to {{email}}.", { email: address });
     } catch { /* The invitation is still available in Settings. */ }
-    return tr("Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.", { email: address });
+    return tr("Email delivery unconfirmed. Ask {{email}} to open Settings in PropManage.", { email: address });
   }
 
   function remove(id, question) {

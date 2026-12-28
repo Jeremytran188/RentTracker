@@ -1,4 +1,5 @@
 "use client";
+import { tagline } from "./branding.mjs";
 import { languages, tr, serviceError, signInError } from "./i18n.mjs";
 import { validationMessage, LanguageSelector, LanguageContext, useLanguage } from "./language";
 import { useState, useEffect } from "react";
@@ -328,6 +329,7 @@ export default function Page() {
   return (
     <main className="auth">
       <Brand />
+      {(mode === "Sign in" || mode === "Register") && <p className="tagline">{tr(tagline)}</p>}
       <LanguageContext.Provider value={language}>
         <LanguageSelector />
       </LanguageContext.Provider>

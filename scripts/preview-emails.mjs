@@ -20,7 +20,7 @@ for (const code of Object.keys(languages)) {
 
 await writeFile(new URL("./email-preview.html", import.meta.url), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rent Tracker · Email previews</title>
+<title>PropManage · Email previews</title>
 <style>
 body{background:#f5f7f7;color:#182e32;font:16px Arial,sans-serif;max-width:1140px;margin:auto}
 header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:24px 16px 0}
@@ -29,7 +29,7 @@ select{background:white;color:#096e5c;font:inherit;padding:10px;border:1px solid
 section:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));align-items:start}
 section>table{table-layout:fixed}
 </style></head>
-<body><header><div><strong>Rent Tracker emails</strong><small>Offline preview · Sample addresses and inactive buttons</small></div>
+<body><header><div><strong>PropManage emails</strong><small>Offline preview · Sample addresses and inactive buttons</small></div>
 <select aria-label="Language" onchange="for(const gallery of document.querySelectorAll('section')) gallery.hidden = gallery.lang !== this.value">
 ${Object.entries(languages).map(([code, value]) => `<option value="${code}">${value.name}</option>`).join("")}
 </select></header>${galleries.join("")}</body></html>`);

@@ -62,9 +62,14 @@ async function run() {
   };
   try {
     const page = await device();
+    const tagline = "All your properties, rent, bills, and income in one place. Wherever they are, whatever the currency.";
+    await page.getByText(tagline, { exact: true }).waitFor();
+    assert.equal(await page.locator(".brand").innerText(), "PropManage");
+    assert.equal(await page.locator('meta[name="description"]').getAttribute("content"), tagline);
     await page.locator('.auth [name="email"]').fill("draft@example.com");
     await page.locator(".auth select").selectOption("vi");
     await page.locator('html[lang="vi"] form').waitFor();
+    assert.match(await page.locator(".tagline").innerText(), /tiền thuê/);
     assert.equal(await page.locator('[name="email"]').inputValue(), "draft@example.com");
     await login(page, "alice", "vi");
     await page.locator("aside select").selectOption("ko");
@@ -72,6 +77,7 @@ async function run() {
     assert.equal(profiles.get("alice@example.com").user_metadata.language, "ko");
     await logout(page);
     await login(page, "bob", "en");
+    await page.getByText(tagline, { exact: true }).waitFor();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("button", { name: "Change password" }).click();
     await page.getByLabel("New password", { exact: true }).fill("12345678");
@@ -96,6 +102,7 @@ async function run() {
     const signup = await device();
     assert.equal(await signup.locator('[name="confirmation"], .password-strength').count(), 0);
     await signup.getByRole("button", { name: "Register" }).click();
+    await signup.getByText(tagline, { exact: true }).waitFor();
     await signup.locator('[name="email"]').fill("alice@example.com");
     const password = signup.locator('[name="password"]');
     const confirmation = signup.locator('[name="confirmation"]');

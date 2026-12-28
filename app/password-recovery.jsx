@@ -4,7 +4,7 @@ import { tr, serviceError } from "./i18n.mjs";
 import { validationMessage } from "./language";
 
 export function Brand() {
-  return <strong className="brand"><House size={30} /> Rent Tracker</strong>;
+  return <strong className="brand"><House size={30} /> PropManage</strong>;
 }
 
 export function recoveryRedirect() {

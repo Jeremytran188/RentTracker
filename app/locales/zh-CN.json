@@ -43,7 +43,7 @@
     "Check the decimal places for this currency.": "请检查此货币的小数位数。"
   },
   "push": {
-    "Allow notifications for Rent Tracker when your browser asks, then try again.": "在浏览器提示时允许 Rent Tracker 发送通知，然后重试。",
+    "Allow notifications for PropManage when your browser asks, then try again.": "在浏览器提示时允许 PropManage 发送通知，然后重试。",
     "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave 无法注册此设备。请在 brave://settings/privacy 中检查“使用 Google 服务推送消息”。如果启用此选项，请重启 Brave 后重试。",
     "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "浏览器无法注册此设备。请检查通知权限和网络连接，然后重试。",
     "Notifications": "通知",
@@ -69,7 +69,7 @@
     "Could not load reminders.": "无法加载提醒设置。",
     "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.": "每天汇总租金、账单和合同日期。没有待办事项时不发送提醒。",
     "In Safari, tap Share, then Add to Home Screen.": "在 Safari 中，轻点“分享”，然后选择“添加到主屏幕”。",
-    "Enable Open as Web App and tap Add. Open Rent Tracker from your Home Screen, then turn on reminders in Settings.": "启用“作为网页 App 打开”并轻点“添加”。从主屏幕打开 Rent Tracker，然后在设置中开启提醒。",
+    "Enable Open as Web App and tap Add. Open PropManage from your Home Screen, then turn on reminders in Settings.": "启用“作为网页 App 打开”并轻点“添加”。从主屏幕打开 PropManage，然后在设置中开启提醒。",
     "To install, open your browser menu and choose Add to Home screen.": "打开浏览器菜单，选择“添加到主屏幕”即可安装。",
     "These settings apply to your portfolio on this device. Manager payment alerts arrive immediately.": "设置仅适用于此设备上的个人房源。开启后，管理员记录收款时会立即提醒。"
   },
@@ -611,7 +611,7 @@
     "All move-in payments recorded.": "已记录所有入住款项。",
     "Use one date and method for both payments. Two separate records will be saved.": "两笔款项使用相同的日期和付款方式，分别保存。",
     "Done": "完成",
-    "Manage properties, track rent and bills, and see your income at a glance.": "管理房产、跟踪租金和账单，轻松查看收入。",
+    "All your properties, rent, bills, and income in one place. Wherever they are, whatever the currency.": "无论房产在哪里、使用哪种货币，都能在这里统一管理所有房产、租金、账单和收入。",
     "Recommended": "推荐",
     "Add a property, tenant and rental agreement.": "添加房产、租客和租赁合同。",
     "Add vacant properties": "添加空置房产",
@@ -619,7 +619,7 @@
     "Practice with temporary data. Your records stay unchanged.": "使用临时数据练习，不会更改您的记录。",
     "Add a room or unit": "添加房间或单元",
     "Add a tenant and agreement": "添加租客和合同",
-    "Welcome to Rent Tracker": "欢迎使用 Rent Tracker",
+    "Welcome to PropManage": "欢迎使用 PropManage",
     "Set up my first rental": "设置首笔租赁",
     "Explore with demo data": "体验演示数据",
     "Set up your first rental": "设置首笔租赁",
@@ -855,13 +855,13 @@
     "View dashboard": "查看仪表板",
     "Invitations expire in 7 days.": "邀请将在 7 天后过期。",
     "Invitation to manage a portfolio": "管理房产组合的邀请",
-    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}} 邀请您管理其 Rent Tracker 房产组合。",
+    "{{owner}} invited you to manage their PropManage portfolio.": "{{owner}} 邀请您管理其 PropManage 房产组合。",
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "请使用此邮箱登录或注册。在设置中打开“与我共享”，然后选择“接受邀请”。",
-    "Open Rent Tracker": "打开 Rent Tracker",
+    "Open PropManage": "打开 PropManage",
     "If you don’t recognize the sender, ignore this invitation.": "如果您不认识发件人，请忽略此邀请。",
     "Send invitation email": "发送邀请邮件",
     "Invitation saved. Email is not configured on this server.": "邀请已保存。服务器尚未配置邮件服务。",
     "Invitation emailed to {{email}}.": "邀请已发送至 {{email}}。",
-    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "无法确认邮件是否发出。请让 {{email}} 在 Rent Tracker 中打开设置。"
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in PropManage.": "无法确认邮件是否发出。请让 {{email}} 在 PropManage 中打开设置。"
   }
 }

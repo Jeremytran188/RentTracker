@@ -10,7 +10,7 @@ export function gmailTransport(env, createTransport = nodemailer.createTransport
 
 export async function deliver(env, gmail, email, message, key, http = fetch) {
   if (gmail) return gmail.sendMail({
-    from: { name: "Rent Tracker", address: env.GMAIL_USER },
+    from: { name: "PropManage", address: env.GMAIL_USER },
     to: { address: email, name: "" },
     ...message,
   });
@@ -54,7 +54,7 @@ export function layout(code, title, subtitle, sections, action, url, footer) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${escape(title)} · Rent Tracker</title>
+  <title>${escape(title)} · PropManage</title>
 </head>
 <body style="margin:0;background:#f5f7f7">
 <table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#f5f7f7">
@@ -63,7 +63,7 @@ export function layout(code, title, subtitle, sections, action, url, footer) {
     <tr><td bgcolor="#102f32" style="padding:20px 24px;border-radius:15px 15px 0 0;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">
       <table role="presentation" cellspacing="0" cellpadding="0"><tr>
         <td width="30" valign="middle" align="left">${house}</td>
-        <td style="padding-left:8px;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">Rent Tracker</td>
+        <td style="padding-left:8px;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">PropManage</td>
       </tr></table>
     </td></tr>
     <tr><td style="padding:28px 24px;overflow-wrap:anywhere;word-break:break-word;font:16px/25px Arial,sans-serif;color:#40575d">

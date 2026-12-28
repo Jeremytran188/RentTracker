@@ -10,7 +10,7 @@ const config = readFileSync(production + "config.toml", "utf8");
 
 function assertLogo(html) {
   assert.doesNotMatch(html, /<img\b|url\(/i);
-  assert.match(html, /aria-hidden="true"[\s\S]*?border-bottom:12px solid #52d6bb[\s\S]*?>Rent Tracker<\/td>/);
+  assert.match(html, /aria-hidden="true"[\s\S]*?border-bottom:12px solid #52d6bb[\s\S]*?>PropManage<\/td>/);
 }
 
 test("account mail templates match the shared layout and Supabase configuration", () => {

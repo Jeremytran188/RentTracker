@@ -1,5 +1,6 @@
 import { Building2, Check, ChevronRight, CirclePlay, ScrollText } from "lucide-react";
 import { tr } from "./i18n.mjs";
+import { tagline } from "./branding.mjs";
 
 function Street() {
   return (
@@ -27,8 +28,8 @@ export function Welcome({ go, startDemo }) {
     <article className="welcome">
       <div className="welcome-intro">
         <div>
-          <h2>{tr("Welcome to Rent Tracker")}</h2>
-          <p>{tr("Manage properties, track rent and bills, and see your income at a glance.")}</p>
+          <h2>{tr("Welcome to PropManage")}</h2>
+          <p>{tr(tagline)}</p>
         </div>
         <Street />
       </div>

@@ -1230,6 +1230,11 @@ header select {
 .auth .brand {
   padding: 0;
 }
+.auth .tagline {
+  margin-top: 10px;
+  color: #385a59;
+  text-wrap: pretty;
+}
 .auth .primary {
   width: 100%;
   justify-content: center;

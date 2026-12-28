@@ -43,7 +43,7 @@
     "Check the decimal places for this currency.": "この通貨の小数点以下の桁数を確認してください。"
   },
   "push": {
-    "Allow notifications for Rent Tracker when your browser asks, then try again.": "ブラウザの確認画面で Rent Tracker の通知を許可してから、もう一度お試しください。",
+    "Allow notifications for PropManage when your browser asks, then try again.": "ブラウザの確認画面で PropManage の通知を許可してから、もう一度お試しください。",
     "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave でこの端末を登録できませんでした。brave://settings/privacy で「プッシュメッセージに Google サービスを使用する」を確認してください。有効にした場合は Brave を再起動してから再度お試しください。",
     "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "ブラウザでこの端末を登録できませんでした。通知の許可とネットワーク接続を確認してから再度お試しください。",
     "Notifications": "通知",
@@ -69,7 +69,7 @@
     "Could not load reminders.": "通知設定を読み込めませんでした。",
     "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.": "家賃や請求、契約日程の確認が必要な日に、まとめて1回通知します。",
     "In Safari, tap Share, then Add to Home Screen.": "Safariで「共有」をタップし、「ホーム画面に追加」を選択します。",
-    "Enable Open as Web App and tap Add. Open Rent Tracker from your Home Screen, then turn on reminders in Settings.": "「Webアプリとして開く」をオンにして「追加」をタップします。ホーム画面からRent Trackerを開き、設定で通知をオンにします。",
+    "Enable Open as Web App and tap Add. Open PropManage from your Home Screen, then turn on reminders in Settings.": "「Webアプリとして開く」をオンにして「追加」をタップします。ホーム画面からPropManageを開き、設定で通知をオンにします。",
     "To install, open your browser menu and choose Add to Home screen.": "ブラウザのメニューから「ホーム画面に追加」を選ぶとインストールできます。",
     "These settings apply to your portfolio on this device. Manager payment alerts arrive immediately.": "この端末のご自身の物件に適用されます。管理者による入金記録の通知はオンにするとすぐに届きます。"
   },
@@ -611,7 +611,7 @@
     "All move-in payments recorded.": "入居時のお支払いをすべて記録しました。",
     "Use one date and method for both payments. Two separate records will be saved.": "共通の日付と支払方法で、2件に分けて保存します。",
     "Done": "完了",
-    "Manage properties, track rent and bills, and see your income at a glance.": "物件や家賃、請求書を管理し、収入をひと目で確認できます。",
+    "All your properties, rent, bills, and income in one place. Wherever they are, whatever the currency.": "物件も家賃も請求書も収入も、まとめて管理。物件がどの国にあっても、どの通貨を使っていても。",
     "Recommended": "おすすめ",
     "Add a property, tenant and rental agreement.": "物件、入居者、賃貸契約を登録します。",
     "Add vacant properties": "空き物件を追加",
@@ -619,7 +619,7 @@
     "Practice with temporary data. Your records stay unchanged.": "一時データで練習できます。実際の記録には影響しません。",
     "Add a room or unit": "部屋または住戸を追加",
     "Add a tenant and agreement": "入居者と契約を追加",
-    "Welcome to Rent Tracker": "Rent Tracker へようこそ",
+    "Welcome to PropManage": "PropManage へようこそ",
     "Set up my first rental": "最初の賃貸を設定",
     "Explore with demo data": "デモデータで試す",
     "Set up your first rental": "最初の賃貸を設定",
@@ -855,13 +855,13 @@
     "View dashboard": "ダッシュボードを表示",
     "Invitations expire in 7 days.": "招待の有効期限は7日間です。",
     "Invitation to manage a portfolio": "ポートフォリオ管理への招待",
-    "{{owner}} invited you to manage their Rent Tracker portfolio.": "{{owner}} さんから Rent Tracker のポートフォリオ管理に招待されました。",
+    "{{owner}} invited you to manage their PropManage portfolio.": "{{owner}} さんから PropManage のポートフォリオ管理に招待されました。",
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "このメールアドレスでログインまたは登録し、設定の「共有された物件」から「招待を承認」を選んでください。",
-    "Open Rent Tracker": "Rent Tracker を開く",
+    "Open PropManage": "PropManage を開く",
     "If you don’t recognize the sender, ignore this invitation.": "送信者に心当たりがない場合は、この招待を無視してください。",
     "Send invitation email": "招待メールを送信",
     "Invitation saved. Email is not configured on this server.": "招待を保存しました。サーバーのメール設定が完了していません。",
     "Invitation emailed to {{email}}.": "{{email}} に招待メールを送りました。",
-    "Email delivery unconfirmed. Ask {{email}} to open Settings in Rent Tracker.": "送信を確認できません。{{email}} に Rent Tracker の設定を開くよう伝えてください。"
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in PropManage.": "送信を確認できません。{{email}} に PropManage の設定を開くよう伝えてください。"
   }
 }

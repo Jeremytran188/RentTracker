@@ -1,7 +1,10 @@
+import { tagline } from "./branding.mjs";
+
 export default function manifest() {
   return {
-    name: "Rent Tracker",
-    short_name: "Rent Tracker",
+    name: "PropManage",
+    short_name: "PropManage",
+    description: tagline,
     id: "/",
     start_url: "/",
     scope: "/",
