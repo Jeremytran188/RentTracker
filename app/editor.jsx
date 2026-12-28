@@ -2,6 +2,7 @@ import { calendarDate as date, tr, chargeName } from "./i18n.mjs";
 import { validationMessage, LanguageSelector } from "./language";
 import { CurrencyPicker } from "./currency-controls";
 import { CurrencyInput } from "./currency-input";
+import { SetupSteps } from "./onboarding";
 import { useState, useRef, useLayoutEffect } from "react";
 import { moveInBalance, moveInEntries, allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
@@ -25,7 +26,7 @@ export default function Editor({
   action,
   guidedPayment,
   practiceHint,
-  setupHint,
+  setupStep,
   skipAgreement,
   progress,
   close,
@@ -816,13 +817,14 @@ export default function Editor({
                 : agreementStep ? agreementTips[agreementStep] : practiceHint}</p>
           </div>
         )}
-        {setupHint && !preview && <p className="demo-tip">{tr(setupHint)}</p>}
-        {action.guide && !preview && (
-          <p className="demo-tip">
-            <strong>{tr("Step {{step}} of {{total}}", { step: action.guide.step, total: 4 })} · {tr("Add a property")}</strong><br />
-            {tr(action.guide.text)}
-          </p>
-        )}
+        {setupStep != null && <SetupSteps step={setupStep} />}
+        {setupStep != null && setupStep < 3 && !preview && <p className="demo-tip">
+          {tr([
+            "Enter a name you’ll recognize and the street address.",
+            "Name the room or unit you want to rent out.",
+            "Check the room and tenant, set the rent and dates, then choose whether to share bills.",
+          ][setupStep])}
+        </p>}
         {guidedPayment && v.kind !== "Bill" && (
           <p className="demo-tip">
             <strong>{progress} · {tr("Record a rent payment")}</strong><br />

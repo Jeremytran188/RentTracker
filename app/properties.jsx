@@ -144,12 +144,14 @@ export function PortfolioMetrics({ properties, summary }) {
   );
 }
 
-export default function Properties({ properties, inventory, summary, filters, setFilters, ...actions }) {
+export default function Properties({ properties, inventory, summary, filters, setFilters, settingUp, ...actions }) {
   const { property, room, status = "", query = "" } = filters;
   const change = patch => setFilters({ ...filters, room: "", ...patch });
   const term = query.trim().toLowerCase();
   const matches = value => value.toLowerCase().includes(term);
   const archived = status === "Archived";
+  const singleRental = settingUp && properties.length === 1 && inventory.length <= 1 &&
+    !query && !status && !property && !room && !inventory.some(row => row.status === "Archived");
   const groups = new Map(properties.map(p => [p.id, []]));
   for (const row of inventory) groups.get(row.room.property).push(row);
   const allArchived = !archived && !properties.some(p => !p.archived);
@@ -176,9 +178,9 @@ export default function Properties({ properties, inventory, summary, filters, se
   );
   return (
     <>
-      <PortfolioMetrics properties={properties} summary={summary} />
+      {!singleRental && <PortfolioMetrics properties={properties} summary={summary} />}
       {room && <button className="link" onClick={() => change({})}>{tr("Show all rooms at")} {actions.names[property]}</button>}
-      <div className={styles.tools}>
+      {!singleRental && <div className={styles.tools}>
         <div>
           <Search size={17} />
           <input type="search" aria-label={tr("Search properties, rooms or tenants")}
@@ -198,7 +200,7 @@ export default function Properties({ properties, inventory, summary, filters, se
         </select>
         {(query || status || property) && <button data-practice-room={guideHidden || undefined}
           onClick={() => setFilters(filters.setup ? { setup: true } : {})}>{tr("Clear filters")}</button>}
-      </div>
+      </div>}
       {cards.length ? cards : <article className={styles.empty}>
         <h2>{allArchived ? tr("All properties are archived") : tr("No matching properties or rooms")}</h2>
         <p>{allArchived ? tr("Choose Archived to restore a property, or add a new one.") : tr("Try a different search or room status.")}</p>

@@ -4,6 +4,7 @@ import { calendarDate, tr } from "./i18n.mjs";
 import { scale, groupedMoney } from "./currency.mjs";
 import { add, money, sum } from "./ledger.mjs";
 import { Actions } from "./properties";
+import { SetupSteps } from "./onboarding";
 import { moveInBalance, agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
 import styles from "./rental-views.module.css";
 
@@ -18,7 +19,7 @@ function Tabs({ filters, update, labels, switchTab = (f, view) => ({ ...f, view 
   </div>;
 }
 
-function MoveInPayments({ agreement, balance, view, guide, today, open, format, setMoveInView }) {
+function MoveInPayments({ agreement, balance, view, guide, pendingMoveIn, today, open, format, setMoveInView }) {
   const { id, currency, deposit, depositType } = agreement;
   const { deposit: depositLeft, rent, total } = balance;
   const [collapsed, setCollapsed] = useState(false);
@@ -61,6 +62,7 @@ function MoveInPayments({ agreement, balance, view, guide, today, open, format, 
 
   return (
     <div className={view ? "move-in rental-next" : "move-in move-in-pending"}>
+      {pendingMoveIn && expanded && <SetupSteps step={3} />}
       {total > 0 && (view?.saved || guide) && <div className="move-in-progress">
         {view?.saved && <><Check size={16} /> {tr("Agreement saved")}</>}
         {view?.saved && guide && " · "}{guide && guide.progress}
@@ -105,7 +107,7 @@ function MoveInPayments({ agreement, balance, view, guide, today, open, format, 
 
 const rentLabels = { Weekly: "Weekly rent", Fortnightly: "Fortnightly rent", Monthly: "Monthly rent", Quarterly: "Quarterly rent" };
 
-export function Agreements({ selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide }) {
+export function Agreements({ selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide, pendingMoveIn }) {
   if (!selected.length) return blank("No agreements match these filters.");
   return selected.map(a => {
     const status = agreementStatus(a, today);
@@ -138,7 +140,7 @@ export function Agreements({ selected, usdOnly, accounts, today, names, index, d
       {(view || status !== "Ended") && (
         <MoveInPayments agreement={a} balance={moveInBalance(a, accounts)}
           guide={view && firstRentGuide}
-          {...{ view, today, open, format, setMoveInView }} />
+          {...{ view, today, open, format, setMoveInView, pendingMoveIn }} />
       )}
       <div className={styles.facts}>
         <span>{rentLabel}

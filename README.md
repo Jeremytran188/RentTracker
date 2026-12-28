@@ -13,7 +13,11 @@ npm run dev -- --hostname 127.0.0.1
 
 Open http://127.0.0.1:3000. With both Supabase environment variables absent, development mode saves your workspace in browser local storage. Anyone using that browser profile can access it. Use sample information only. Settings → Clear demo records starts an empty portfolio. Production builds require Supabase.
 
-On an empty dashboard, choose **Add vacant properties** to add vacant rooms or **Set up my first rental** to follow the highlighted actions in **Properties**. After saving a room, select **Rent out** to add a tenant and set the rent together. Choose **Explore with demo data** to practice with temporary records. Exiting or refreshing discards demo edits. You can reopen the demo from **Settings** at any time. The dashboard shows occupancy as soon as you add a property and tracks setup through your first move-in payments.
+On an empty dashboard, choose **Add vacant properties** to add vacant rooms or **Set up my first rental** to follow the highlighted actions in **Properties**. Choosing **Entire property** completes the room step automatically. Select **Rent out** to add a tenant and set the rent together.
+
+Return to **Dashboard** to continue setup from your saved records. If all properties are archived and there are no agreements, choose **View archived properties** and then **Restore property**. After you save your first agreement, the dashboard shows any remaining move-in payments.
+
+Choose **Explore with demo data** to practice with temporary records. Exiting or refreshing discards demo edits. You can reopen the demo from **Settings** at any time.
 
 ### Guided demo
 

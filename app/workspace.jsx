@@ -702,7 +702,8 @@ function Portfolio({
     )).find(el => el.getClientRects().length);
     if (target) {
       target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: onIncome || pointing || rental?.property ? "center" : "nearest" });
+      const center = !settingUp && (onIncome || pointing || rental?.property);
+      target.scrollIntoView({ block: center ? "center" : "nearest" });
     } else if (!onIncome && !menu) window.scrollTo(0, 0);
   }, [activeStep, settingUp, phase, page, tab, onIncome, wrongCurrency, reportBlocked, foundReceipt, recording, menu, action, rental?.property, rental?.room, filters.property]);
   const totalsScope = converted ? [{ currency: target }] :
@@ -1034,8 +1035,8 @@ function Portfolio({
       "Deposits",
     ].includes(page);
   const steps = ["Property", "Room", "Rent out"];
-  const pendingMoveIn = showingOverview && !filters.property && !exitDemo &&
-    agreements.length === 1 && agreementStatus(agreements[0], today) !== "Ended" &&
+  const pendingMoveIn = !exitDemo && agreements.length === 1 &&
+    agreementStatus(agreements[0], today) !== "Ended" &&
     moveInBalance(agreements[0], accounts).total > 0;
   const emptySections = {
     Agreements: "An agreement connects a tenant to a room and sets the rent and dates.",
@@ -1044,6 +1045,11 @@ function Portfolio({
     Deposits: "Set a deposit in an agreement to track how much you hold and what to return.",
   };
   const step = !available.length ? 0 : !live.length ? 1 : 2;
+  const setupCard = settingUp || (dashboard && needsSetup && !welcome);
+  const firstProperty = settingUp && step === 0;
+  const setupForm = settingUp && action?.kind === rentalKind && !action.item?.id;
+  const moveInForm = pendingMoveIn && page === "Agreements" &&
+    ["Payment", "Deposit", "Record both payments"].includes(action?.kind);
   const title = needsSetup ? steps[step] : actions[page];
   const openDestination = () => tr("Open {{page}} in the navigation menu.", { page: tr(destination) });
   const practiceText = rental && (!onDestination
@@ -1053,11 +1059,6 @@ function Portfolio({
       : rental.property
         ? tr("Select + Add room on the {{property}} card.", { property: names[rental.property] })
         : tr("Select {{action}}.", { action: tr("Add property") }));
-  const instructions = [
-    "Enter a name you’ll recognize and the street address.",
-    "Name the room or unit you want to rent out.",
-    "Check the room and tenant, set the rent and dates, then choose whether to share bills.",
-  ];
   const practiceHint = practiceForm && {
     Property: tr("Try Sunrise House at 12 Oak Street. Choose Multiple rooms, then select Save."),
     Room: tr("Enter a room name, such as Studio 1, then select Save."),
@@ -1115,8 +1116,7 @@ function Portfolio({
       if (title === "Payment" && !showHistory && filters.category === "Bill")
         defaults.kind = "Bill";
     }
-    open(title, {}, defaults,
-      needsSetup && { step: 1, text: instructions[0] });
+    open(title, {}, defaults, needsSetup);
   }
   const primary = needsSetup && step > 0 ? (
     <button className="primary" onClick={start}>{tr("Open Properties")} <ChevronRight size={16} /></button>
@@ -1293,10 +1293,6 @@ function Portfolio({
             </div>}
           </TourBar>
         )}
-        {settingUp && <div className="practice-instructions setup-guide" role="status">
-          <strong>{tr("Set up your first rental")}</strong>
-          <p>{practiceText}</p>
-        </div>}
         <header className="top">
           <div>
             <h1 ref={heading} tabIndex={-1}>
@@ -1323,7 +1319,7 @@ function Portfolio({
               {properties.map(p => <option key={p.id} value={p.id}>{names[p.id]}{p.archived ? " " + tr("(archived)") : ""}</option>)}
             </select>
           )}
-          {!needsSetup && (!dashboard || (showingOverview && selected.length > 0)) && primary}
+          {!needsSetup && !firstProperty && (!dashboard || (showingOverview && selected.length > 0)) && primary}
           {!needsSetup && reporting && (
             <button className="primary" disabled={conversion.loading} onClick={() => exportDialog.current.showModal()}>
               <Download size={16} /> {tr("Export CSV")}
@@ -1349,18 +1345,21 @@ function Portfolio({
           </div>
         )}
         {welcome && <Welcome go={go} startDemo={startDemo} />}
-        {needsSetup && !welcome && (dashboard ? (
-          <>
-            {available.length > 0 && <PortfolioMetrics properties={properties} summary={summary} />}
-            <SetupProgress step={step} hint={instructions[step]}>{primary}</SetupProgress>
-          </>
-        ) : (
+        {setupCard && <>
+          <SetupProgress step={step} hint={settingUp && step > 0 && practiceText}
+            resume={properties.length > 0 || tenants.length > 0}
+            archived={step === 0 ? properties : []} restore={property => archive("properties", property)}>
+            {(!settingUp || step === 0) && primary}
+          </SetupProgress>
+          {dashboard && available.length > 0 && <PortfolioMetrics properties={properties} summary={summary} />}
+        </>}
+        {needsSetup && !dashboard && (
           <article className="setup">
             <p>{tr(emptySections[page])}</p>
             {primary}
           </article>
-        ))}
-        {pendingMoveIn && <SetupProgress step={3} hint="Record only payments you’ve received.">
+        )}
+        {pendingMoveIn && showingOverview && !filters.property && <SetupProgress step={3} resume>
           <button className="primary" onClick={() => {
             go("Agreements");
             setMoveInView({ id: agreements[0].id });
@@ -1391,11 +1390,11 @@ function Portfolio({
             {...{ today, inventory, names, pointing, overdueFilters,
               go, jump, panel, blank, person, date, chargeList, history, rentOut }} />
         )}
-        {page === "Properties" && (
+        {page === "Properties" && !firstProperty && (
           <Properties practiceProperty={rentalKind === "Room" ? rental.property : null}
             practiceRoom={rental?.room}
             deleteProperty={shared ? undefined : deleteProperty}
-            {...{ properties, inventory, summary, names, filters, setFilters,
+            {...{ properties, inventory, summary, names, filters, setFilters, settingUp,
             open, go, archive, rentOut, date }} />
         )}
         {page === "Tenants" && (
@@ -1410,6 +1409,7 @@ function Portfolio({
             />
           )}
         {page === "Agreements" && !needsSetup && <Agreements
+          pendingMoveIn={pendingMoveIn}
           selected={featured ? [featured, ...selected.filter(a => a !== featured)] : selected}
           usdOnly={properties.every(p => p.currency === "USD")}
           {...{ accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide }} />}
@@ -1504,7 +1504,7 @@ function Portfolio({
         <Editor
           key={action.kind}
           {...{ action, db, today, names, accounts, horizon, practiceHint, progress, defaultCurrency, reportingCurrency }}
-          setupHint={settingUp && rentalForm && instructions[step]}
+          setupStep={action.guide ? 0 : setupForm ? step : moveInForm ? 3 : null}
           skipAgreement={practiceForm && action.kind === "Agreement" ? skipStep : undefined}
           guidedPayment={action.kind === "Payment" && expectedCharge}
           save={async (data, allocation) => {

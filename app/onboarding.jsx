@@ -63,21 +63,55 @@ export function Welcome({ go, startDemo }) {
   );
 }
 
-export function SetupProgress({ step, hint, children }) {
-  const labels = ["Add your first property", "Add a room or unit", "Add a tenant and agreement", "Move-in payments"];
+const labels = ["Property", "Room", "Agreement", "Payments"];
+
+export function SetupSteps({ step, title }) {
+  const count = tr("Step {{step}} of {{total}}", { step: step + 1, total: labels.length });
   return (
-    <article className="setup-progress">
-      <h2>{tr("Set up your first rental")}</h2>
-      <ol className="setup-steps">
+    <div className="setup-track">
+      {title && <div className="setup-heading">
+        <h2>{title}</h2>
+        <span>{count}</span>
+      </div>}
+      <ol className="setup-steps" aria-label={count}>
         {labels.map((label, i) => (
-          <li key={label} aria-current={i === step ? "step" : undefined}>
-            <span>{i < step ? <Check size={16} aria-label={tr("Completed")} /> : i + 1}</span>
+          <li key={label} aria-current={i === step ? "step" : undefined} data-complete={i < step || undefined}>
+            <span>{i < step ? <Check size={15} strokeWidth={3} role="img" aria-label={tr("Completed")} /> : i + 1}</span>
             {tr(label)}
           </li>
         ))}
       </ol>
-      <p>{tr(hint)}</p>
-      {children}
+    </div>
+  );
+}
+
+export function SetupProgress({ step, hint, resume, archived = [], restore, children }) {
+  const tasks = ["Add a property", "Add a room or unit", "Add a tenant and agreement"];
+  const hints = [
+    archived.length ? "Restore an archived property or add a new one to start renting."
+      : "Start with the house, apartment, or building you rent out. You can add tenants later.",
+    "Choose a property and add the room or unit you want to rent out.",
+    "Choose a vacant unit to set the rent and move-in date.",
+    "Record only payments you’ve received.",
+  ];
+  return (
+    <article className="setup-progress">
+      <SetupSteps step={step} title={resume
+        ? tr("Continue setting up your rental") : tr("Set up your first rental")} />
+      <div className="setup-body">
+        <div>
+          {step !== 3 && <strong>{tr(tasks[step])}</strong>}
+          <p>{hint || tr(hints[step])}</p>
+        </div>
+        {children}
+      </div>
+      {archived.length > 0 && <details className="setup-archived">
+        <summary>{tr("View archived properties")}</summary>
+        {archived.map(property => <div key={property.id}>
+          <div><strong>{property.name}</strong><small>{property.address}</small></div>
+          <button onClick={() => restore(property)}>{tr("Restore property")}</button>
+        </div>)}
+      </details>}
     </article>
   );
 }
