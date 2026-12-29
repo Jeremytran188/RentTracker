@@ -1023,6 +1023,8 @@
     "day_other": "{{count}} days",
     "day late_one": "{{count}} day late",
     "day late_other": "{{count}} days late",
+    "Due in days_one": "Due in {{count}} day",
+    "Due in days_other": "Due in {{count}} days",
     "day left_one": "{{count}} day left",
     "day left_other": "{{count}} days left"
   },

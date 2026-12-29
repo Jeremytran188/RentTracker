@@ -1023,6 +1023,8 @@
     "day_other": "{{count}} 日",
     "day late_one": "{{count}} 日遅延",
     "day late_other": "{{count}} 日遅延",
+    "Due in days_one": "期日まであと{{count}}日",
+    "Due in days_other": "期日まであと{{count}}日",
     "day left_one": "{{count}} 日で終了",
     "day left_other": "{{count}} 日で終了"
   },

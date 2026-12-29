@@ -1023,6 +1023,8 @@
     "day_other": "{{count}} ngày",
     "day late_one": "{{count}} ngày trễ",
     "day late_other": "{{count}} ngày trễ",
+    "Due in days_one": "Còn {{count}} ngày",
+    "Due in days_other": "Còn {{count}} ngày",
     "day left_one": "{{count}} ngày còn lại",
     "day left_other": "{{count}} ngày còn lại"
   },

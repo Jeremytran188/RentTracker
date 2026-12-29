@@ -208,6 +208,7 @@ async function run() {
     await button(/^Due today/);
     assert.equal(await p.locator("article h2").innerText(), "AUD\u00a00.00 · USD\u00a0480.00 outstanding");
     await button(/^Overdue/);
+    assert.deepEqual(await p.locator(".line b.Overdue").allTextContents(), ["6 days late", "2 days late"]);
     await p.locator(".line .icon").first().click();
     await button("Save");
     await button("Payment history");
@@ -245,6 +246,10 @@ async function run() {
     for (const [label, count] of [["Overdue", 2], ["Due today", 1], ["Upcoming", 6], ["All", 6]]) {
       await p.locator(".overview-tabs button").filter({ hasText: label }).click();
       assert.equal(await p.locator(".list .line").count(), count);
+      if (label === "Upcoming") {
+        assert.deepEqual(await p.locator(".line b.Upcoming").allTextContents(),
+          [2, 3, 3, 4, 4, 6].map(days => "Due in " + days + " days"));
+      }
     }
     const dashboardProperty = p.locator(".dashboard-property");
     await dashboardProperty.selectOption("p0");
@@ -1107,7 +1112,7 @@ async function run() {
     assert.equal(portfolio.tenants[1].occupation, "Designer");
     assert.equal(portfolio.agreements[1].tenant, portfolio.tenants[1].id);
     assert.deepEqual(portfolio.entries.map(e => e.amount), [40000, 70000]);
-    assert.match(await moveIn.innerText(), /Upcoming/);
+    assert.match(await moveIn.locator('[data-status="Upcoming"]').innerText(), /Due in \d+ days/);
     await moveIn.locator(".move-in-toggle").click();
     assert.equal(await p.locator("article h2").first().innerText(), "Taylor");
     await pending.locator(".move-in-toggle").click();
@@ -1118,7 +1123,7 @@ async function run() {
     await p.reload();
     await pending.waitFor();
     assert.equal(await pending.count(), 1);
-    assert.match(await pending.innerText(), /\$475\.00 remaining.*Remaining.*125.00.*Partially paid.*Upcoming/s);
+    assert.match(await pending.innerText(), /\$475\.00 remaining.*Remaining.*125.00.*Partially paid.*Due in \d+ days/s);
     await check();
     await button("Record both payments");
     assert.match(await p.locator("dialog").innerText(), /Taylor · Villa · Annex/);

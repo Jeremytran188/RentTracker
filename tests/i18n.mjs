@@ -100,6 +100,8 @@ test("localization preserves amounts, dates, custom labels and variables", async
   activate("en");
   assert.equal(tr("payment", { count: 1 }), "1 payment");
   assert.equal(tr("payment", { count: 3 }), "3 payments");
+  assert.equal(tr("Due in days", { count: 1 }), "Due in 1 day");
+  assert.equal(tr("Due in days", { count: 3 }), "Due in 3 days");
   activate("fr");
   assert.equal(tr("day late", { count: 2 }), "2 days late");
   activate("en");

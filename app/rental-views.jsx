@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { calendarDate, tr } from "./i18n.mjs";
 import { scale, groupedMoney } from "./currency.mjs";
 import { add, money, sum } from "./ledger.mjs";
+import { dayGap } from "./dashboard-data.mjs";
 import { Actions } from "./properties";
 import { SetupSteps } from "./onboarding";
 import { HandoverActions } from "./handover.jsx";
@@ -55,7 +56,8 @@ function MoveInPayments({ agreement, balance, view, guide, pendingMoveIn, today,
           {left > 0 && left < amount && <small>{tr("Remaining")} · {format(left)}</small>}
         </span>
         <span className="move-in-status" data-status={status}>
-          {!left && <Check size={15} />}{tr(status)}
+          {!left && <Check size={15} />}
+          {status === "Upcoming" ? tr("Due in days", { count: dayGap(today, due) }) : tr(status)}
         </span>
         {left > 0 && button}
       </div>

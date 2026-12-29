@@ -884,7 +884,11 @@ function Portfolio({
               : c.due === asAt
                 ? "Due today"
                 : "Upcoming";
-          const lateDays = dashboard && status === "Overdue" && dayGap(c.due, asAt);
+          let statusLabel = tr(status);
+          if (status === "Upcoming") statusLabel = tr("Due in days", { count: dayGap(asAt, c.due) });
+          else if (status === "Overdue" && (dashboard || page === "Payments")) {
+            statusLabel = tr("day late", { count: dayGap(c.due, asAt) });
+          } else if (asAt < today && status === "Due today") statusLabel = tr("Due");
           return (
             <div className={page === "Bills" ? "line bill-share" : "line"} key={c.id}>
               {person(c.agreement)}
@@ -900,11 +904,7 @@ function Portfolio({
                 )}
               </span>
               <span>
-                <b className={status.split(" ")[0]}>
-                  {lateDays
-                    ? tr("day late", { count: lateDays })
-                    : asAt < today && status === "Due today" ? tr("Due") : tr(status)}
-                </b>
+                <b className={status.split(" ")[0]}>{statusLabel}</b>
                 {c.left > 0 && c.left < c.amount && <small className="part-paid">{tr("Part paid")}</small>}
               </span>
               {c.left && asAt === today ? (

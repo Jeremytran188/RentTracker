@@ -1023,6 +1023,8 @@
     "day_other": "{{count}} 일",
     "day late_one": "{{count}} 일 연체",
     "day late_other": "{{count}} 일 연체",
+    "Due in days_one": "{{count}}일 후 납부",
+    "Due in days_other": "{{count}}일 후 납부",
     "day left_one": "{{count}} 일 남음",
     "day left_other": "{{count}} 일 남음"
   },

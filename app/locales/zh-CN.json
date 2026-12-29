@@ -1023,6 +1023,8 @@
     "day_other": "{{count}} 天",
     "day late_one": "{{count}} 天逾期",
     "day late_other": "{{count}} 天逾期",
+    "Due in days_one": "{{count}} 天后到期",
+    "Due in days_other": "{{count}} 天后到期",
     "day left_one": "{{count}} 天后结束",
     "day left_other": "{{count}} 天后结束"
   },
