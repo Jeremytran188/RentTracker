@@ -90,7 +90,7 @@ export async function manage(request, env, http = fetch, send = sendNotification
       if (!data) return status(429);
       const t = await translator(preference(user.user_metadata?.language, row.language));
       const sent = await deliver(cloud, env, row, {
-        title: "PropManage", body: t("Reminders are working on this device."), target: "test", tag: "test",
+        title: "RentTracker", body: t("Reminders are working on this device."), target: "test", tag: "test",
       }, send);
       return status(sent ? 204 : 410);
     }

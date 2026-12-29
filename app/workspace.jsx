@@ -473,7 +473,7 @@ function Portfolio({
   const sidebar = useRef(null);
   const menuButton = useRef(null);
   useEffect(() => {
-    document.title = tr(page) + " | PropManage";
+    document.title = tr(page) + " | RentTracker";
   }, [page, locale()]);
   useEffect(() => {
     heading.current.focus({ preventScroll: true });

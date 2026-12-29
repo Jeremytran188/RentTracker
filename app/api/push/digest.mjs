@@ -74,7 +74,7 @@ export async function digest({ data, today, language, options, pending = [], sch
   if (!parts.length) return null;
   const target = parts.length === 1 ? parts[0].key : "summary";
   return {
-    title: "PropManage", body: parts.map(p => p.line).join("\n").slice(0, 560),
+    title: "RentTracker", body: parts.map(p => p.line).join("\n").slice(0, 560),
     badge, target, tag: target === "manager" ? "manager" : "daily",
   };
 }

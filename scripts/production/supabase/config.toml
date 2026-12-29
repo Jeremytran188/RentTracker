@@ -10,23 +10,23 @@ enable_confirmations = true
 double_confirm_changes = true
 
 [auth.email.template.confirmation]
-subject = "Verify your PropManage email"
+subject = "Verify your RentTracker email"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]
-subject = "Reset your PropManage password"
+subject = "Reset your RentTracker password"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Confirm your PropManage email change"
+subject = "Confirm your RentTracker email change"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.notification.password_changed]
 enabled = true
-subject = "Your PropManage password changed"
+subject = "Your RentTracker password changed"
 content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.email.notification.email_changed]
 enabled = true
-subject = "Your PropManage email changed"
+subject = "Your RentTracker email changed"
 content_path = "./supabase/templates/email_changed_notification.html"

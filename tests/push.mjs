@@ -37,7 +37,7 @@ test("service worker shows a push, sets and clears the badge, and opens a privat
   const alert = await message(rental(add(today, -1)), { overdue: true, details: true });
   handlers.push({ data: { json: () => alert }, waitUntil });
   await pending;
-  assert.equal(notification.title, "PropManage");
+  assert.equal(notification.title, "RentTracker");
   assert.match(notification.body, /Chris/);
   assert.equal(badge, 1);
   handlers.notificationclick({ notification: { ...notification, close() {} }, waitUntil });

@@ -26,7 +26,7 @@ const description = "Get one daily alert for rent, bills and agreement dates. No
 function registrationHelp(error) {
   if (Notification.permission === "denied") return explanations.blocked;
   if (error.name === "NotAllowedError" && Notification.permission === "default")
-    return "Allow notifications for PropManage when your browser asks, then try again.";
+    return "Allow notifications for RentTracker when your browser asks, then try again.";
   if (navigator.brave?.isBrave && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent))
     return "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.";
   return "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.";
@@ -155,7 +155,7 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
     change("save", { hour: 9, options: defaults })}>{tr("Turn on reminders")}</button>;
   const install = <div className={styles.install}>
     <p><Share size={16} aria-hidden="true" /> {tr("In Safari, tap Share, then Add to Home Screen.")}</p>
-    <p>{tr("Enable Open as Web App and tap Add. Open PropManage from your Home Screen, then turn on reminders in Settings.")}</p>
+    <p>{tr("Enable Open as Web App and tap Add. Open RentTracker from your Home Screen, then turn on reminders in Settings.")}</p>
   </div>;
   return <article className={settings ? styles.panel : styles.prompt}>
     <header><h2><Bell size={18} aria-hidden="true" /> {tr(settings ? "Notifications" : "Stay on top of rent")}</h2></header>

@@ -43,7 +43,7 @@
     "Check the decimal places for this currency.": "Kiểm tra số chữ số thập phân của loại tiền này."
   },
   "push": {
-    "Allow notifications for PropManage when your browser asks, then try again.": "Khi trình duyệt hỏi, hãy cho phép PropManage gửi thông báo rồi thử lại.",
+    "Allow notifications for RentTracker when your browser asks, then try again.": "Khi trình duyệt hỏi, hãy cho phép RentTracker gửi thông báo rồi thử lại.",
     "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave không thể đăng ký thiết bị này. Kiểm tra mục “Sử dụng các dịch vụ của Google để nhắn tin đẩy” tại brave://settings/privacy. Nếu bật tùy chọn này, hãy khởi động lại Brave rồi thử lại.",
     "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "Trình duyệt không thể đăng ký thiết bị này. Kiểm tra quyền gửi thông báo và kết nối mạng rồi thử lại.",
     "Notifications": "Thông báo",
@@ -69,7 +69,7 @@
     "Could not load reminders.": "Không thể tải cài đặt nhắc nhở.",
     "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.": "Nhận một thông báo tổng hợp mỗi ngày về tiền thuê, hóa đơn và lịch hợp đồng khi có việc cần xử lý.",
     "In Safari, tap Share, then Add to Home Screen.": "Trong Safari, chạm vào Chia sẻ rồi chọn Thêm vào MH chính.",
-    "Enable Open as Web App and tap Add. Open PropManage from your Home Screen, then turn on reminders in Settings.": "Bật Mở dưới dạng ứng dụng web và chạm vào Thêm. Mở PropManage từ màn hình chính, rồi bật nhắc nhở trong Cài đặt.",
+    "Enable Open as Web App and tap Add. Open RentTracker from your Home Screen, then turn on reminders in Settings.": "Bật Mở dưới dạng ứng dụng web và chạm vào Thêm. Mở RentTracker từ màn hình chính, rồi bật nhắc nhở trong Cài đặt.",
     "To install, open your browser menu and choose Add to Home screen.": "Để cài đặt, mở trình đơn trình duyệt và chọn Thêm vào màn hình chính.",
     "These settings apply to your portfolio on this device. Manager payment alerts arrive immediately.": "Cài đặt áp dụng cho danh mục của bạn trên thiết bị này. Khoản thu do người quản lý ghi nhận sẽ được báo ngay nếu bật."
   },
@@ -619,7 +619,7 @@
     "Practice with temporary data. Your records stay unchanged.": "Thực hành với dữ liệu tạm thời. Dữ liệu của bạn được giữ nguyên.",
     "Add a room or unit": "Thêm phòng hoặc căn hộ",
     "Add a tenant and agreement": "Thêm người thuê và hợp đồng",
-    "Welcome to PropManage": "Chào mừng đến với PropManage",
+    "Welcome to RentTracker": "Chào mừng đến với RentTracker",
     "Set up my first rental": "Thiết lập lần cho thuê đầu tiên",
     "Explore with demo data": "Khám phá với dữ liệu mẫu",
     "Set up your first rental": "Thiết lập lần cho thuê đầu tiên",
@@ -855,13 +855,13 @@
     "View dashboard": "Xem bảng điều khiển",
     "Invitations expire in 7 days.": "Lời mời hết hạn sau 7 ngày.",
     "Invitation to manage a portfolio": "Lời mời quản lý danh mục bất động sản",
-    "{{owner}} invited you to manage their PropManage portfolio.": "{{owner}} mời bạn quản lý danh mục bất động sản trên PropManage.",
+    "{{owner}} invited you to manage their RentTracker portfolio.": "{{owner}} mời bạn quản lý danh mục bất động sản trên RentTracker.",
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "Đăng nhập hoặc đăng ký bằng địa chỉ email này. Trong Cài đặt, mở mục Chia sẻ với tôi và chọn Chấp nhận lời mời.",
-    "Open PropManage": "Mở PropManage",
+    "Open RentTracker": "Mở RentTracker",
     "If you don’t recognize the sender, ignore this invitation.": "Nếu không biết người gửi, hãy bỏ qua lời mời này.",
     "Send invitation email": "Gửi email mời",
     "Invitation saved. Email is not configured on this server.": "Đã lưu lời mời. Máy chủ chưa được cấu hình để gửi email.",
     "Invitation emailed to {{email}}.": "Đã gửi lời mời đến {{email}}.",
-    "Email delivery unconfirmed. Ask {{email}} to open Settings in PropManage.": "Chưa xác nhận được việc gửi email. Hãy nhờ {{email}} mở Cài đặt trong PropManage."
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "Chưa xác nhận được việc gửi email. Hãy nhờ {{email}} mở Cài đặt trong RentTracker."
   }
 }

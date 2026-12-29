@@ -7,13 +7,13 @@ export async function invitation(owner, language, url) {
   const code = preference(language);
   const t = await translator(code);
   const title = t("Invitation to manage a portfolio");
-  const intro = t("{{owner}} invited you to manage their PropManage portfolio.", { owner });
+  const intro = t("{{owner}} invited you to manage their RentTracker portfolio.", { owner });
   const steps = t("Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.");
   const expiry = t("Invitations expire in 7 days.");
   const action = t("Accept invitation");
   const footer = t("If you don’t recognize the sender, ignore this invitation.");
   return {
-    subject: `PropManage · ${title}`,
+    subject: `RentTracker · ${title}`,
     text: [intro, steps, expiry, action, url, footer].join("\n\n"),
     html: layout(code, title, intro, [[expiry, [steps]]], action, url, footer),
   };

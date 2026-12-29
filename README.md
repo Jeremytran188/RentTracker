@@ -1,4 +1,4 @@
-# PropManage
+# RentTracker
 
 A Next.js landlord dashboard for recording manual transactions. No payment processing or tenant accounts.
 
@@ -89,7 +89,7 @@ New properties default to the currency of the last property you created. The das
 Keep email confirmation enabled in Supabase Auth. Invitations rely on verified addresses. Sharing applies to the entire portfolio, including future properties, tenant details and financial history. Managers can edit and export records. Only the owner can invite or revoke managers.
 
 1. Open **Settings → Shared access**, enter the manager's email and select **Send invitation email**. You can invite a manager before adding your first property.
-2. PropManage emails new invitations in the owner’s language using the configured mail provider. Apply [004_invitation_mail.sql](supabase/migrations/004_invitation_mail.sql) and configure the provider, Supabase server credentials and RENTTRACKER_URL below. No cron job is needed for invitations. Each verified owner can trigger up to 10 emails per hour, once per invitation within its first hour. If delivery is unconfirmed, tell the manager directly. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
+2. RentTracker emails new invitations in the owner’s language using the configured mail provider. Apply [004_invitation_mail.sql](supabase/migrations/004_invitation_mail.sql) and configure the provider, Supabase server credentials and RENTTRACKER_URL below. No cron job is needed for invitations. Each verified owner can trigger up to 10 emails per hour, once per invitation within its first hour. If delivery is unconfirmed, tell the manager directly. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
 3. **Return to my portfolio** or reload to switch back. The manager can **Leave** from their own Settings. The owner can remove a pending or expired invitation or **Revoke access**. Access follows the accepting account even if its email changes. The owner sees the original invitation address.
 
 Revocation blocks subsequent database reads and writes. It cannot recall records already displayed or exported. To check a hosted setup, use two test accounts, confirm a shared edit appears after reloading as the owner, then revoke access and confirm the manager can no longer save or reopen the portfolio.
@@ -102,7 +102,7 @@ Run `node tests/live/sharing-browser.mjs` against a Supabase-configured local se
 
 Run `npm run test:recovery` in Edge against a local Supabase-configured build at `http://localhost:3000` or set `RENTTRACKER_TEST_URL`. The test intercepts Supabase requests and sends no email.
 
-PropManage has no daily email schedule. Legacy email preferences remain inactive and never opt anyone into Web Push.
+RentTracker has no daily email schedule. Legacy email preferences remain inactive and never opt anyone into Web Push.
 
 Supabase Auth handles registration, password resets, email change confirmations and notices after password or email changes. **Settings → Account → Change email** requests confirmation in both inboxes. The final notice goes to the previous address. The [Auth configuration](scripts/production/supabase/config.toml) enables both security notifications and double confirmation. The shared header draws the house with inline CSS borders so it can render when remote images are disabled. Review and apply the Supabase configuration as described in the release steps. Check [Supabase email template requirements](https://supabase.com/docs/guides/auth/auth-email-templates) and configure custom SMTP if required by your project.
 
@@ -136,7 +136,7 @@ Apply migration 004 and set the server variables below. Choose Gmail or Resend. 
 | `GMAIL_USER` | Gmail option. Dedicated sender address ending in @gmail.com. |
 | `GMAIL_APP_PASSWORD` | Gmail option. A 16-character [Google app password](https://myaccount.google.com/apppasswords). Spaces are stripped. |
 | `RESEND_API_KEY` | Resend option. A sending key for a [verified domain](https://resend.com/docs/dashboard/domains/introduction). |
-| `REMINDER_FROM` | Resend option. Existing variable for the invitation sender, for example `PropManage <accounts@example.org>`. |
+| `REMINDER_FROM` | Resend option. Existing variable for the invitation sender, for example `RentTracker <accounts@example.org>`. |
 
 ## First-release decisions
 

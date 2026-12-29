@@ -64,7 +64,7 @@ async function run() {
     const page = await device();
     const tagline = "All your properties, rent, bills, and income in one place. Wherever they are, whatever the currency.";
     await page.getByText(tagline, { exact: true }).waitFor();
-    assert.equal(await page.locator(".brand").innerText(), "PropManage");
+    assert.equal(await page.locator(".brand").innerText(), "RentTracker");
     assert.equal(await page.locator('meta[name="description"]').getAttribute("content"), tagline);
     await page.locator('.auth [name="email"]').fill("draft@example.com");
     await page.locator(".auth select").selectOption("vi");

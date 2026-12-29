@@ -28,7 +28,7 @@ export function Welcome({ go, startDemo }) {
     <article className="welcome">
       <div className="welcome-intro">
         <div>
-          <h2>{tr("Welcome to PropManage")}</h2>
+          <h2>{tr("Welcome to RentTracker")}</h2>
           <p>{tr(tagline)}</p>
         </div>
         <Street />

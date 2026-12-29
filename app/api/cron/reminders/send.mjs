@@ -34,7 +34,7 @@ export async function digest(db, today, language, url) {
   const footer = t("To stop these emails, turn off email reminders in Settings.");
   const action = t("View dashboard");
   return {
-    subject: `PropManage · ${t("Daily summary")} · ${today}`,
+    subject: `RentTracker · ${t("Daily summary")} · ${today}`,
     html: layout(code, t("Daily summary"), today, sections, action, url, footer),
     text: [...sections.map(([label, rows]) => [label, ...rows].join("\n")), action, url, footer].join("\n\n"),
   };

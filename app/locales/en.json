@@ -43,7 +43,7 @@
     "Check the decimal places for this currency.": "Check the decimal places for this currency."
   },
   "push": {
-    "Allow notifications for PropManage when your browser asks, then try again.": "Allow notifications for PropManage when your browser asks, then try again.",
+    "Allow notifications for RentTracker when your browser asks, then try again.": "Allow notifications for RentTracker when your browser asks, then try again.",
     "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.": "Brave couldn’t register this device. Check “Use Google services for push messaging” at brave://settings/privacy. If you enable it, relaunch Brave and try again.",
     "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.": "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.",
     "Notifications": "Notifications",
@@ -69,7 +69,7 @@
     "Could not load reminders.": "Could not load reminders.",
     "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.": "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.",
     "In Safari, tap Share, then Add to Home Screen.": "In Safari, tap Share, then Add to Home Screen.",
-    "Enable Open as Web App and tap Add. Open PropManage from your Home Screen, then turn on reminders in Settings.": "Enable Open as Web App and tap Add. Open PropManage from your Home Screen, then turn on reminders in Settings.",
+    "Enable Open as Web App and tap Add. Open RentTracker from your Home Screen, then turn on reminders in Settings.": "Enable Open as Web App and tap Add. Open RentTracker from your Home Screen, then turn on reminders in Settings.",
     "To install, open your browser menu and choose Add to Home screen.": "To install, open your browser menu and choose Add to Home screen.",
     "These settings apply to your portfolio on this device. Manager payment alerts arrive immediately.": "These settings apply to your portfolio on this device. Manager payment alerts arrive immediately."
   },
@@ -619,7 +619,7 @@
     "Practice with temporary data. Your records stay unchanged.": "Practice with temporary data. Your records stay unchanged.",
     "Add a room or unit": "Add a room or unit",
     "Add a tenant and agreement": "Add a tenant and agreement",
-    "Welcome to PropManage": "Welcome to PropManage",
+    "Welcome to RentTracker": "Welcome to RentTracker",
     "Set up my first rental": "Set up my first rental",
     "Explore with demo data": "Explore with demo data",
     "Set up your first rental": "Set up your first rental",
@@ -855,13 +855,13 @@
     "View dashboard": "View dashboard",
     "Invitations expire in 7 days.": "Invitations expire in 7 days.",
     "Invitation to manage a portfolio": "Invitation to manage a portfolio",
-    "{{owner}} invited you to manage their PropManage portfolio.": "{{owner}} invited you to manage their PropManage portfolio.",
+    "{{owner}} invited you to manage their RentTracker portfolio.": "{{owner}} invited you to manage their RentTracker portfolio.",
     "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.": "Sign in or register with this email address. In Settings, open Shared with me and choose Accept invitation.",
-    "Open PropManage": "Open PropManage",
+    "Open RentTracker": "Open RentTracker",
     "If you don’t recognize the sender, ignore this invitation.": "If you don’t recognize the sender, ignore this invitation.",
     "Send invitation email": "Send invitation email",
     "Invitation saved. Email is not configured on this server.": "Invitation saved. Email is not configured on this server.",
     "Invitation emailed to {{email}}.": "Invitation emailed to {{email}}.",
-    "Email delivery unconfirmed. Ask {{email}} to open Settings in PropManage.": "Email delivery unconfirmed. Ask {{email}} to open Settings in PropManage."
+    "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker."
   }
 }
