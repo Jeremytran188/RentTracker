@@ -5,7 +5,7 @@ import { validationMessage, LanguageSelector, LanguageContext, useLanguage } fro
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
-import NewPasswordFields, { validateNewPassword } from "./new-password-fields";
+import NewPasswordFields, { PasswordField, validateNewPassword } from "./new-password-fields";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
 import { clearDevice, pushRequest } from "./notification-client.mjs";
@@ -354,10 +354,7 @@ export default function Page() {
             </label>
           )}
           {mode === "Sign in" ? (
-            <label>
-              {tr("Password")}
-              <input required name="password" minLength={8} type="password" autoComplete="current-password" />
-            </label>
+            <PasswordField name="password" label={tr("Password")} minLength={8} autoComplete="current-password" />
           ) : (
             <NewPasswordFields label={mode === "Register" ? tr("Password") : tr("New password")} />
           )}

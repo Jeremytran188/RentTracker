@@ -18,7 +18,7 @@ export function validateNewPassword(form) {
   return false;
 }
 
-function PasswordField({ name, label, ...props }) {
+export function PasswordField({ name, label, ...props }) {
   const [visible, setVisible] = useState(false);
   const Icon = visible ? EyeOff : Eye;
   return (
