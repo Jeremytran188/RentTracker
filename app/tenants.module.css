@@ -1,3 +1,4 @@
+.remove { color: #ad2525; }
 .tools {
   display: grid;
   grid-template-columns: minmax(0, 2.3fr) repeat(3, minmax(132px, 1fr));

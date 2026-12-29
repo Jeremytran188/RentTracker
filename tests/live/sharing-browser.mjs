@@ -5,7 +5,7 @@ import { empty } from "../../app/ledger.mjs";
 // Run against a Supabase-configured build. Intercept all external requests.
 const browser = await chromium.launch({ channel: "msedge" });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: "en-US", serviceWorkers: "block" });
   page.setDefaultTimeout(6000);
   const url = process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000";
   const user = { id: "personal", email: "manager@example.org", email_confirmed_at: "2026-01-01" };
@@ -61,7 +61,7 @@ try {
   const click = (name) => page.getByRole("button", { name, exact: true }).click();
   await page.goto(url);
   await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill("test-only");
+  await page.locator('[name="password"]').fill("test-only");
   await click("Sign in");
   await click("Settings");
   await page.getByText("You have no invitations to manage other portfolios.").waitFor();
@@ -99,6 +99,9 @@ try {
   await page.getByText(/Managing owner@example.org/).waitFor();
   await click("Properties");
   await page.getByText("shared house", { exact: true }).filter({ visible: true }).first().waitFor();
+  await click("Actions for shared house");
+  assert.equal(await page.getByRole("button", { name: "Delete property" }).count(), 0);
+  await page.keyboard.press("Escape");
   await click("Settings");
   assert.equal(await page.getByLabel("Manager email").count(), 0);
   assert.equal(await page.getByRole("heading", { name: "Email reminders" }).count(), 0);

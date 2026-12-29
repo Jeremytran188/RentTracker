@@ -4,6 +4,7 @@ export function roomStatuses(db, today) {
   const archived = new Set(db.properties.filter(p => p.archived).map(p => p.id));
   const current = new Map(), next = new Map();
   for (const a of db.agreements) {
+    if (a.cancelled) continue;
     if (active(a, today)) current.set(a.room, a);
     if (a.start > today && (!next.has(a.room) || a.start < next.get(a.room).start))
       next.set(a.room, a);

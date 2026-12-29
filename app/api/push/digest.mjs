@@ -5,12 +5,14 @@ import { periods, reportTotals, snapshot } from "../../report-data.mjs";
 import { moveInBalance } from "../../rental-workflows.mjs";
 import { preference, translator } from "../../i18n.mjs";
 import { topics } from "../../notifications.mjs";
+import { deadline } from "../../work.mjs";
 
 export async function digest({ data, today, language, options, pending = [], scheduled }) {
   const code = preference(language);
   const t = await translator(code);
   const db = withCurrencies(data);
   const accounts = ledger(db, add(today, 365));
+  const rentals = db.agreements.filter(a => !a.cancelled);
   const open = accounts.charges.filter(c => c.left > 0);
   const badge = open.filter(c => c.due < today).length;
   const parts = [];
@@ -34,6 +36,8 @@ export async function digest({ data, today, language, options, pending = [], sch
 
   if (pending.length) include("manager", accounts.entries.filter(e => pending.includes(e.id) && !e.voided), "amount");
   if (scheduled) {
+    include("requests", db.requests.filter(r => deadline(r, today) &&
+      (r.due <= today || r.due === add(today, 3))));
     const rent = open.filter(c => c.type === "Rent");
     include("overdue", rent.filter(c => {
       const late = dayGap(c.due, today);
@@ -42,10 +46,10 @@ export async function digest({ data, today, language, options, pending = [], sch
     include("today", rent.filter(c => c.due === today), "left");
     include("upcoming", rent.filter(c => dayGap(today, c.due) === 3), "left");
     include("bills", open.filter(c => c.type === "Bill" && [0, 3].includes(dayGap(c.due, today))), "left");
-    include("ending", db.agreements.filter(a => a.end && [7, 30].includes(dayGap(today, a.end))));
-    include("moveIn", db.agreements.filter(a => a.start === add(today, 1)));
-    include("moveOut", db.agreements.filter(a => a.end === add(today, 1)));
-    include("deposit", db.agreements.filter(a => a.start === today)
+    include("ending", rentals.filter(a => a.end && [7, 30].includes(dayGap(today, a.end))));
+    include("moveIn", rentals.filter(a => a.start === add(today, 1)));
+    include("moveOut", rentals.filter(a => a.end === add(today, 1)));
+    include("deposit", rentals.filter(a => a.start === today)
       .map(a => ({ ...a, missing: moveInBalance(a, accounts).deposit })).filter(a => a.missing), "missing");
 
     // Use the same cutoff and coverage calculation as Income, excluding today's receipts.

@@ -4,6 +4,7 @@ import { ChevronDown, Ellipsis, Search, Building2 } from "lucide-react";
 import { money } from "./ledger.mjs";
 import { occupancy } from "./room-status.mjs";
 import styles from "./properties.module.css";
+import { ArchiveTabs } from "./record-controls";
 
 export function Actions({ name, children }) {
   const id = useId();
@@ -45,7 +46,7 @@ function Counts({ rows }) {
   );
 }
 
-function Room({ row, property, names, open, go, archive, rentOut, date, practiceRoom }) {
+function Room({ row, property, names, open, go, archive, remove, rentOut, date, practiceRoom }) {
   const { room, status, agreement, rent } = row;
   const view = () => go("Agreements", { agreement: agreement.id });
   const history = () => go("Agreements", { room: room.id });
@@ -68,6 +69,10 @@ function Room({ row, property, names, open, go, archive, rentOut, date, practice
         {agreement ? tr("View agreement") : vacant ? tr("Rent out") : tr("History")}
       </button>
       <Actions name={names[room.id]}>
+        {status !== "Archived" && <button onClick={() => open("Request", {}, { room: room.id, agreement: agreement?.id })}>{tr("Add request")}</button>}
+        <button onClick={() => go("Requests", { property: property.id, room: room.id })}>{tr("Requests")}</button>
+        <button onClick={() => open("Expense", {}, { room: room.id })}>{tr("Add expense")}</button>
+        <button onClick={() => go("Expenses", { property: property.id, room: room.id })}>{tr("Expenses")}</button>
         {!property.archived && !room.archived &&
           <button onClick={() => open("Room", room)}>{tr("Edit room")}</button>}
         {status !== "Archived" && <button onClick={history}>{tr("Rental history")}</button>}
@@ -75,12 +80,14 @@ function Room({ row, property, names, open, go, archive, rentOut, date, practice
         {!property.archived && !agreement &&
           <button onClick={() => archive("rooms", room)}>{room.archived ? tr("Restore room") : tr("Archive room")}</button>}
         {property.archived && <button onClick={() => archive("properties", property)}>{tr("Restore property")}</button>}
+        {!property.archived && remove?.allowed("rooms", room.id) &&
+          <button className={styles.remove} onClick={() => remove.ask("rooms", room)}>{tr("Delete room")}</button>}
       </Actions>
     </div>
   );
 }
 
-function PropertyCard({ property, rows, visible, open, archive, deleteProperty, practiceProperty, ...actions }) {
+function PropertyCard({ property, rows, visible, open, archive, practiceProperty, ...actions }) {
   const [expanded, setExpanded] = useState(true);
   const canArchive = !rows.some(row => row.agreement);
   return (
@@ -102,11 +109,15 @@ function PropertyCard({ property, rows, visible, open, archive, deleteProperty, 
             open("Room", {}, { property: property.id });
           }}>{tr("+ Add room")}</button>}
         <Actions name={property.name}>
+          <button onClick={() => open("Expense", {}, { property: property.id })}>{tr("Add expense")}</button>
+          <button onClick={() => actions.go("Expenses", { property: property.id })}>{tr("Expenses")}</button>
+          <button onClick={() => open("Request", {}, { property: property.id })}>{tr("Add request")}</button>
+          <button onClick={() => actions.go("Requests", { property: property.id })}>{tr("Requests")}</button>
           {!property.archived && <button onClick={() => open("Property", property)}>{tr("Edit property")}</button>}
           {canArchive && <button onClick={() => archive("properties", property)}>
             {property.archived ? tr("Restore property") : tr("Archive property")}
           </button>}
-          {deleteProperty && <button className={styles.remove} onClick={() => deleteProperty(property)}>
+          {actions.remove?.allowed("properties", property.id) && <button className={styles.remove} onClick={() => actions.remove.ask("properties", property)}>
             {tr("Delete property")}
           </button>}
         </Actions>
@@ -179,6 +190,9 @@ export default function Properties({ properties, inventory, summary, filters, se
   return (
     <>
       {!singleRental && <PortfolioMetrics properties={properties} summary={summary} />}
+      {!singleRental && <ArchiveTabs active={properties.filter(p => !p.archived).length}
+        archived={properties.filter(p => p.archived || groups.get(p.id).some(row => row.status === "Archived")).length}
+        {...{ filters, setFilters }} />}
       {room && <button className="link" onClick={() => change({})}>{tr("Show all rooms at")} {actions.names[property]}</button>}
       {!singleRental && <div className={styles.tools}>
         <div>

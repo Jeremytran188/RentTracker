@@ -1,4 +1,4 @@
--- Run as postgres after 001–003. Missing objects also fail the check.
+-- Run as postgres after migration 007. Missing objects also fail the check.
 do $$
 declare
   target regclass;
@@ -31,6 +31,18 @@ begin
       raise exception 'Check client grants on %', target;
     end if;
   end loop;
+  if not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
+      and tgname='guard_portfolio_records' and tgenabled in ('O','A'))
+    or has_function_privilege('authenticated','public.purge_recycle_bin()','EXECUTE')
+    or has_function_privilege('anon','public.purge_recycle_bin()','EXECUTE')
+    or not has_function_privilege('service_role','public.purge_recycle_bin()','EXECUTE')
+  then raise exception 'Check record protection and recycle bin grants'; end if;
+  if not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
+      and tgname='guard_work' and tgenabled in ('O','A'))
+    or has_function_privilege('anon','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
+    or has_function_privilege('authenticated','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
+    or not has_function_privilege('service_role','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
+  then raise exception 'Check request protection and tenant link grants'; end if;
   if has_function_privilege('anon','public.shared_portfolios()','EXECUTE')
      or has_function_privilege('anon','public.accept_portfolio(uuid)','EXECUTE')
      or has_function_privilege('anon','public.reminder_recipients(uuid)','EXECUTE')

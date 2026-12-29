@@ -76,7 +76,7 @@ export async function manage(request, env, http = fetch, send = sendNotification
     if (row && (row.subscription.keys.auth !== subscription.keys.auth ||
         row.subscription.keys.p256dh !== subscription.keys.p256dh)) return status(403);
     if (body.action === "read") {
-      return Response.json(row ? { options: row.options, hour: row.send_hour, timeZone: row.time_zone } : null);
+      return Response.json(row ? { options: { requests: false, ...row.options }, hour: row.send_hour, timeZone: row.time_zone } : null);
     }
     if (body.action === "remove") {
       await owned(devices().delete()).throwOnError();

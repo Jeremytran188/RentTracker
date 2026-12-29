@@ -21,7 +21,7 @@ const explanations = {
   failed: "Could not load reminders.",
   loading: "Loading…",
 };
-const description = "Get one daily alert for rent, bills and agreement dates. No alerts on quiet days.";
+const description = "Get one daily alert for rent, bills, requests and agreement dates. No alerts on quiet days.";
 
 function registrationHelp(error) {
   if (Notification.permission === "denied") return explanations.blocked;

@@ -9,6 +9,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     const a = "11111111-1111-1111-1111-111111111111",
       b = "22222222-2222-2222-2222-222222222222";
     await pg.exec(`create role anon; create role authenticated;create schema auth;
+ grant usage on schema auth to authenticated;
  create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
  insert into auth.users values ('${a}','owner@example.org',now()),('${b}','Manager@example.org',null);
  create function auth.uid() returns uuid language sql stable as $$select current_setting('app.uid')::uuid$$;`);
@@ -21,6 +22,8 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/004_invitation_mail.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/005_currency.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/006_web_push.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/007_record_lifecycle.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/008_requests.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -31,14 +34,15 @@ test("Postgres policies isolate two owners and validate links", async () => {
       pg.query("insert into portfolios(data) values($1)", [
         JSON.stringify(data),
       ]);
-    await insert({
+    const initial = {
       ...empty(),
       properties: [{ id: "house" }, { id: "second" }],
       rooms: [
         { id: "r", property: "house" },
         { id: "r2", property: "second" },
       ],
-    });
+    };
+    await insert(initial);
     await pg.exec(`set app.uid='${b}'`);
     assert.equal(
       (await pg.query("select * from portfolios where owner=$1", [a])).rows
@@ -79,7 +83,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     const list = async () => (await pg.query("select * from shared_portfolios()")).rows;
     const edit = async () => (await pg.query(
       "update portfolios set data=$1, revision=revision+1 where owner=$2 and revision=1 returning owner",
-      [JSON.stringify(empty()), a],
+      [JSON.stringify({ ...initial, tenants: [{ id: "new" }] }), a],
     )).rows;
     await pg.exec(`set app.uid='${a}'`);
     await subscribe(a);
@@ -105,6 +109,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     assert.equal((await pg.query("select * from portfolios")).rows.length, 1);
     await accept();
     assert.equal((await list())[0].accepted, true);
+    await assert.rejects(pg.query("update portfolios set data=$1 where owner=$2", [JSON.stringify(empty()), a]), /owners/);
     const due = async (hour, manager = null) => (await pg.query(
       "select * from push_recipients('', $1, $2)", [manager, "2026-05-01T" + hour + ":00:00Z"],
     )).rows;
@@ -119,7 +124,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec("update push_devices set last_sent = '2026-05-01'; set role authenticated");
     // Actor is the accepted manager. A manager edit may queue a payment but never read a device.
     await pg.query("update portfolios set data=$1 where owner=$2", [JSON.stringify({
-      ...empty(), properties: [{ id: "p" }], rooms: [{ id: "r", property: "p" }],
+      ...initial,
       tenants: [{ id: "t" }], agreements: [{ id: "lease", start: "2026-01-01", room: "r", tenant: "t" }],
       entries: [{ id: "rent", agreement: "lease", kind: "Rent" }],
     }), a]);

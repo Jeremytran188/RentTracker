@@ -23,20 +23,8 @@ export function moveInEntries(agreement, accounts, { date, method }) {
   ];
 }
 
-export function withoutProperty(db, id) {
-  const rooms = new Set(db.rooms.filter(r => r.property === id).map(r => r.id));
-  const agreements = new Set(db.agreements.filter(a => rooms.has(a.room)).map(a => a.id));
-  return {
-    ...db,
-    properties: db.properties.filter(p => p.id !== id),
-    rooms: db.rooms.filter(r => !rooms.has(r.id)),
-    agreements: db.agreements.filter(a => !agreements.has(a.id)),
-    bills: db.bills.filter(b => b.property !== id),
-    entries: db.entries.filter(e => !agreements.has(e.agreement)),
-  };
-}
-
 export function agreementStatus(a, today) {
+  if (a.cancelled) return "Cancelled";
   if (a.start > today) return "Upcoming";
   if (a.end && a.end < today) return "Ended";
   return a.end && a.end <= add(today, 30) ? "Ending soon" : "Active";

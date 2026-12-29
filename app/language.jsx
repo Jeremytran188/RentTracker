@@ -80,6 +80,7 @@ export function validationMessage(event) {
     : issue.tooShort ? "Use at least 8 characters."
     : issue.rangeOverflow ? "Maximum allowed: {{limit}}"
     : issue.rangeUnderflow ? "Minimum allowed: {{limit}}"
+    : input.hasAttribute("data-quantity") ? "Check item quantities. Use whole numbers within the available quantity."
     : input.type === "number" ? "Check the decimal places for this currency."
     : "Check this value.";
   input.setCustomValidity(tr(key, { limit: issue.rangeOverflow ? input.max : input.min }));

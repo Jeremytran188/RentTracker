@@ -1,0 +1,54 @@
+.editor, .list, .item { min-width: 0; overflow-wrap: anywhere; }
+.tools, .bar, .photos, .photos > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tools { margin-block: 6px; }
+.suggestion { background: #edf7f4; padding: 14px; border-radius: 10px; }
+.suggestion .tools { margin: 10px 0 0; }
+.suggestion .tools button { padding: 9px 12px; }
+.resets { display: flex; flex-wrap: wrap; border-top: 1px solid var(--border); margin-top: 6px; font-size: 13px; }
+.resets button { padding-inline: 6px; }
+.clear { margin-inline-start: auto; color: #982f14; }
+.bar strong { flex: 1; }
+.item {
+  margin-block: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  background: #f7faf9;
+  border-radius: 12px;
+}
+.item label { margin-block: 8px; min-width: 0; }
+.item button, .tools button { padding: 7px; }
+.bar button:last-child { color: #982f14; }
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 10px;
+  align-items: end;
+}
+.notes { color: var(--muted); font-size: 13px; }
+.list li { padding: 10px 0; border-bottom: 1px solid var(--border); break-inside: avoid; }
+.result { color: var(--green); font-weight: 600; margin-top: 5px; }
+.result[data-issue="true"] { color: #982f14; }
+.photos { margin-top: 6px; }
+.photos > div { position: relative; }
+.photos > div > button { padding: 0; }
+.photos > div > button + button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: white;
+  border: 1px solid var(--border);
+  padding: 3px;
+}
+.photos > div img { width: 72px; height: 60px; object-fit: cover; border-radius: 6px; }
+.photos > img { width: 30%; max-height: 48mm; object-fit: contain; }
+.photos input[hidden] { display: none; }
+.viewer { width: min(94vw, 960px); }
+.viewer img { margin: auto; max-height: 72dvh; }
+.viewer button { margin-left: auto; }
+.signatures { display: flex; gap: 12%; padding-top: 24mm; break-inside: avoid; }
+.signatures div { border-top: 1px solid; flex: 1; padding-top: 8px; }

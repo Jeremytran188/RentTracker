@@ -6,6 +6,7 @@ export function tenantDirectory(db, accounts, today) {
   }]));
   const byAgreement = new Map();
   for (const a of db.agreements) {
+    if (a.cancelled) continue;
     const row = rows.get(a.tenant);
     row.agreements.push(a);
     const currency = a.currency || "USD";

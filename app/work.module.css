@@ -1,0 +1,52 @@
+.card, .filters, .metrics button, .portal {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: clamp(14px, 2vw, 22px);
+  overflow-wrap: anywhere;
+}
+.card h2, .line, .actions, .filters, .figures {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.card h2 { font-size: 17px; gap: 9px; }
+.card h2 svg { color: var(--green); }
+.card p, .dialog p, .portal p { color: var(--muted); margin: 7px 0; }
+.card .description { white-space: pre-wrap; color: var(--ink); }
+.line { justify-content: space-between; padding-block: 3px; }
+.line[data-selected=true] { background: #edf7f4; }
+.actions { margin-inline: -9px; gap: 4px; }
+.actions button { font-size: 13px; }
+.filters { align-items: end; }
+.filters label { flex: 1 1 135px; min-width: 0; margin: 0; }
+.filters select, .filters input { font-size: 14px; }
+.metrics, .grid, .comparison { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+.metrics button { display: grid; text-align: left; color: var(--muted); font-weight: 500; padding: 15px; gap: 2px; }
+.metrics strong { font-size: 23px; color: var(--ink); }
+.metrics button:hover, .metrics button[aria-pressed=true] { background: #edf7f4; border-color: #149478; }
+.card .metrics { margin: 8px 0 0; }
+.card .metrics button { padding: 8px 12px; }
+.figures { background: #f5f8f8; border-radius: 10px; padding: 12px 15px; margin-block: 12px; gap: 14px 28px; }
+.figures div { font-size: 13px; color: var(--muted); flex: 1 1 112px; }
+.figures strong { display: block; font-size: 15px; color: var(--ink); }
+.card [data-alert=true], .metrics [data-alert=true], .dialog [role=alert], .portal [role=alert] { color: #b23825; }
+.badge { background: #dff5ec; color: #086753; border-radius: 14px; padding: 4px 12px; font-weight: 600; font-size: 13px; }
+.badge[data-closed=true] { color: #526166; background: #eef2f3; }
+.card details, .expense, .event { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+.card summary { font-weight: 600; color: var(--green); padding-block: 5px; }
+.comparison { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-top: 15px; }
+.grid { gap: 6px 12px; }
+.grid label { margin: 4px 0; min-width: 0; }
+.dialog textarea, .portal textarea { display: block; width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #cbd6d4; border-radius: 8px; font-size: 15px; font-weight: 400; min-height: 72px; }
+.portal { max-width: 580px; margin: 5vh auto; width: 94%; }
+.portal h1 { font-size: 23px; }
+.portal h2 { margin: 12px 0; }
+@media(max-width: 650px) {
+  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .filters label { flex-basis: 42%; }
+  .grid { grid-template-columns: minmax(0,1fr); }
+  .dialog input,.dialog select,.filters input,.filters select { font-size: 16px; }
+}

@@ -5,6 +5,7 @@ import { groupedMoney } from "./currency.mjs";
 import { money } from "./ledger.mjs";
 import { tenantDirectory, matchesTenant } from "./tenant-directory.mjs";
 import { Actions } from "./properties";
+import { ArchiveTabs } from "./record-controls";
 import styles from "./tenants.module.css";
 
 function Contact({ tenant }) {
@@ -90,7 +91,7 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
   );
 }
 
-export default function Tenants({ db, accounts, names, today, filters, setFilters, open, go, archive, date, live, assignTenant }) {
+export default function Tenants({ db, accounts, names, today, filters, setFilters, open, go, archive, remove, date, live, assignTenant }) {
   const [selected, select] = useState(null);
   const rows = tenantDirectory(db, accounts, today);
   const visible = rows.filter(row => matchesTenant(row, filters, names));
@@ -107,6 +108,8 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
   if (!rows.length) return <article className="empty">{tr("Add a tenant to create an agreement.")}</article>;
   return (
     <>
+      <ArchiveTabs active={rows.filter(r => !r.tenant.archived).length}
+        archived={rows.filter(r => r.tenant.archived).length} {...{ filters, setFilters }} />
       <div className={styles.tools}>
         <div>
           <Search size={17} />
@@ -154,6 +157,8 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
               <div className={styles.buttons}>
                 <button onClick={view} aria-label={tr("View details for") + " " + tenant.name}>{tr("View")}</button>
                 <Actions name={tenant.name}>
+                  <button onClick={() => open("Request", {}, { tenant: tenant.id, agreement: agreements.length === 1 && !agreements[0].cancelled ? agreements[0].id : "" })}>{tr("Add request")}</button>
+                  <button onClick={() => go("Requests", { tenant: tenant.id })}>{tr("Requests")}</button>
                   <button onClick={() => open("Tenant", tenant)}>{tr("Edit tenant")}</button>
                   {!tenant.archived && <button onClick={() => create(tenant)}>{tr(createLabel)}</button>}
                   {!!agreements.length && <>
@@ -162,8 +167,10 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
                     <button onClick={() => go("Payments", { tenant: tenant.id, view: "history" })}>{tr("Payment history")}</button>
                     <button onClick={() => go("Agreements", { tenant: tenant.id })}>{tr("Agreements")}</button>
                   </>}
-                  {!["Active", "Upcoming"].includes(row.status) &&
+                  {(tenant.archived || !["Active", "Upcoming"].includes(row.status)) &&
                     <button onClick={() => archive("tenants", tenant)}>{tenant.archived ? tr("Restore tenant") : tr("Archive tenant")}</button>}
+                  {remove?.allowed("tenants", tenant.id) &&
+                    <button className={styles.remove} onClick={() => remove.ask("tenants", tenant)}>{tr("Delete tenant")}</button>}
                 </Actions>
               </div>
             </div>

@@ -5,6 +5,8 @@ import { scale, groupedMoney } from "./currency.mjs";
 import { add, money, sum } from "./ledger.mjs";
 import { Actions } from "./properties";
 import { SetupSteps } from "./onboarding";
+import { HandoverActions } from "./handover.jsx";
+import { isOpen } from "./work.mjs";
 import { moveInBalance, agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
 import styles from "./rental-views.module.css";
 
@@ -107,10 +109,21 @@ function MoveInPayments({ agreement, balance, view, guide, pendingMoveIn, today,
 
 const rentLabels = { Weekly: "Weekly rent", Fortnightly: "Fortnightly rent", Monthly: "Monthly rent", Quarterly: "Quarterly rent" };
 
-export function Agreements({ selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide, pendingMoveIn }) {
+export function Agreements({ requests, go, canShare, selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide, pendingMoveIn }) {
   if (!selected.length) return blank("No agreements match these filters.");
   return selected.map(a => {
     const status = agreementStatus(a, today);
+    if (a.cancelled) return <article key={a.id} className={styles.card}>
+      <header><h2>{names[a.id]}</h2><Status value={status} /></header>
+      <div className={styles.note}>
+        <p>{tr("Move-in")} · {date(a.start)}</p>
+        <p>{tr("Cancelled")} · {date(a.cancelled)} · {a.cancelReason}</p>
+      </div>
+    </article>;
+    const room = index[a.room];
+    const work = requests.filter(r => r.agreement === a.id);
+    const pending = work.filter(isOpen).length;
+    const archived = room.archived || index[room.property].archived || index[a.tenant].archived;
     const view = moveInView?.id === a.id ? moveInView : null;
     const format = amount => money(amount, a.currency, undefined, usdOnly ? "symbol" : "code");
     const term = a.terms.findLast(t => t.start <= today) || a.terms[0];
@@ -119,7 +132,7 @@ export function Agreements({ selected, usdOnly, accounts, today, names, index, d
     const balance = sum(unpaid.filter(c => c.due <= today), "left");
     const last = a.terms.at(-1);
     const renew = () => open("Agreement", {}, {
-      renewal: true, tenant: a.tenant, property: index[a.room].property, room: a.room,
+      renewal: true, renewalId: a.id, tenant: a.tenant, property: index[a.room].property, room: a.room,
       start: add(a.end, 1), amount: last.amount / scale(a.currency), frequency: last.frequency,
       timing: a.advance ? "In advance" : "In arrears", deposit: a.deposit / scale(a.currency),
       depositType: a.depositType, ...a.arrangements,
@@ -130,11 +143,19 @@ export function Agreements({ selected, usdOnly, accounts, today, names, index, d
         <div className={styles.tenant}><h2>{names[a.tenant]}</h2><small>{names[a.room]}</small></div>
         <Status value={status} />
         <Actions name={names[a.id]}>
+          <button onClick={() => open("Request", {}, { agreement: a.id })}>{tr("Add request")}</button>
+          <button onClick={() => go("Requests", { agreement: a.id })}>{tr("Requests")} ({work.length})</button>
+          {canShare && status !== "Ended" && <button onClick={() => open("Tenant link", a)}>{tr("Tenant link")}</button>}
           {!view && status !== "Ended" &&
             <button onClick={() => setMoveInView({ id: a.id, review: true })}>{tr("Move-in payments")}</button>}
           {status !== "Ended" && <button onClick={() => open("Change rent", a)}>{tr("Change rent")}</button>}
+          {status !== "Ended" && !a.inventory?.some(item => item.check) &&
+            <button onClick={() => open("Manage inventory", a)}>{tr("Manage inventory")}</button>}
+          {!!a.inventory?.length && a.end &&
+            <button onClick={() => open("Check returns", a)}>{tr("Check returns")}</button>}
           <button onClick={() => open("End agreement", a)}>{a.end ? tr("Edit end date") : tr("End agreement")}</button>
-          {a.end && <button onClick={renew}>{tr("Renew agreement")}</button>}
+          {a.end && !archived && <button onClick={renew}>{tr("Renew agreement")}</button>}
+          {status === "Upcoming" && <button onClick={() => open("Cancel agreement", a)}>{tr("Cancel agreement")}</button>}
         </Actions>
       </header>
       {(view || status !== "Ended") && (
@@ -155,7 +176,15 @@ export function Agreements({ selected, usdOnly, accounts, today, names, index, d
           <button className="link" onClick={() => open("Bill", {}, { property: index[a.room].property })}>{tr("Add bill")}</button>}
         {jump("Payments", { agreement: a.id }, "Schedule")}
         {jump("Deposits", { agreement: a.id }, "Deposit")}
+        {!!pending && <button className="link" onClick={() => go("Requests", { agreement: a.id, status: "Open" })}>
+          {tr("Open requests")} ({pending})</button>}
       </div>
+      {!!a.inventory?.length && <details className={styles.details}>
+        <summary><ChevronRight size={16} />{tr("Handover inventory")} ({a.inventory.length})</summary>
+        <div className={styles.inventory}>
+          <HandoverActions agreement={a} {...{ names, open }} ended={status === "Ended"} held={accounts.held[a.id]} />
+        </div>
+      </details>}
       <details className={styles.details}>
         <summary><ChevronRight size={16} />{tr("Rent terms and bill arrangements")}</summary>
         <p>{a.advance ? tr("Rent paid in advance") : tr("Rent paid in arrears")} · {describeBills(a.arrangements)}</p>
@@ -190,7 +219,7 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
         <Actions name={title}>
           <button onClick={() => open("Bill", {}, { ...billDefaults(b, true), duplicate: true })}>{tr("Duplicate bill")}</button>
           {!b.cancelled && <>
-            <button disabled={locked} onClick={() => open("Bill", b)}>{tr("Edit bill")}</button>
+            <button disabled={locked || !!b.expense} onClick={() => open("Bill", b)}>{tr("Edit bill")}</button>
             <button disabled={locked} onClick={() => open("Cancel bill", b)}>{tr("Cancel bill")}</button>
           </>}
         </Actions>
@@ -199,6 +228,7 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
         <span>{date(b.start)} – {date(b.end)} · {tr("Due")} {date(b.due)}</span>
         {(scoped || b.cancelled) && <strong>{tr("Full bill")} {money(b.amount, b.currency)}</strong>}
       </div>
+      {b.expense && <p className={styles.note}>{tr("Expense reimbursement")}</p>}
       {b.cancelled ? <p className={styles.note}>{tr("Cancelled")} {date(b.cancelled)} · {b.cancelReason}</p> : <>
         {scoped && <p className={styles.note}>{tr("Status, collections and remaining balance apply to the selected shares.")}</p>}
         <div className={styles.facts}>
@@ -252,6 +282,8 @@ export function Deposits({ selected, accounts, today, person, open, history, dep
             </div>
             {!exempt && <div><strong>{tr("Held")} {money(held, a.currency)}</strong>{!!missing && <small>{tr("Remaining")} {money(missing, a.currency)}</small>}</div>}
             {!exempt && <div className={styles.buttons}>
+              {pending && !!a.inventory?.length &&
+                <button onClick={() => open("Check returns", a)}>{tr("Check returns")}</button>}
               {pending && <button onClick={() => open("Settle deposit", a)}>{tr("Settle deposit")}</button>}
               {status === "Settled" ? <button onClick={() => update({ ...filters, agreement: a.id, view: "history", from: "", to: "" })}>{tr("View history")}</button>
                 : <button onClick={record}>{missing ? held ? tr("Receive remaining") : tr("Receive deposit") : tr("Manage deposit")}</button>}

@@ -3,9 +3,13 @@ import { validationMessage, LanguageSelector } from "./language";
 import { CurrencyPicker } from "./currency-controls";
 import { CurrencyInput } from "./currency-input";
 import { SetupSteps } from "./onboarding";
+import { ItemEditor, ItemList, ReturnEditor, SettlementInventory } from "./handover.jsx";
+import { initialHandover, previousInventory, validateItems } from "./handover.mjs";
 import { useState, useRef, useLayoutEffect } from "react";
 import { moveInBalance, moveInEntries, allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
+import { cancelAgreement, validateAgreement } from "./record-lifecycle.mjs";
+import { viewingRequests, acceptViewing, isOpen } from "./work.mjs";
 import {
   types,
   frequencies,
@@ -21,6 +25,7 @@ import {
 import { currencyLocked, currencies, countryCurrencies, choices as currencyChoices, scale, minorUnits, decimal } from "./currency.mjs";
 
 export default function Editor({
+  actor,
   defaultCurrency,
   reportingCurrency,
   action,
@@ -38,6 +43,7 @@ export default function Editor({
   horizon,
 }) {
   const { kind: k, item: x = {}, defaults = {} } = action;
+  const [processing, setProcessing] = useState(false);
   const [v, setValues] = useState(() => {
       if (k === "Record both payments") return {};
       if (k === "Property") return { currency: defaultCurrency, ...x };
@@ -61,7 +67,9 @@ export default function Editor({
           ...defaults,
           room: defaults.room || onlyRoom(defaults.property, defaults.start || today),
           tenant: defaults.tenant || (db.tenants.some(t => !t.archived) ? "" : "new"),
-          sharing: defaults.renewal ? "yes" : "",
+          sharing: !defaults.renewal ? ""
+            : types.every(t => defaults[t] === "Included") ? "included"
+            : types.every(t => defaults[t] === "Not applicable") ? "no" : "yes",
           start: defaults.start || today,
         };
       return { ...defaults, ...x };
@@ -70,6 +78,25 @@ export default function Editor({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState(null);
+  // Keep each room's in-progress handover separate when the selection changes.
+  const draftKey = k === "Agreement" ? v.room : k;
+  const renewal = defaults.renewalId && db.agreements.find(a => a.id === defaults.renewalId && !a.cancelled);
+  const roomById = id => db.rooms.find(room => room.id === id);
+  const [drafts, setDrafts] = useState(() => new Map([[draftKey, k === "Agreement"
+    ? initialHandover(roomById(v.room), renewal)
+    : { items: (k === "Room" ? x.inventoryTemplate : x.inventory) ?? [] }]]));
+  const { items, source, edited } = drafts.get(draftKey);
+  function setItems(change, source) {
+    setDrafts(current => {
+      const before = current.get(draftKey).items;
+      const next = typeof change === "function" ? change(before) : change;
+      return new Map(current).set(draftKey, { items: next, source, edited: true });
+    });
+  }
+  const handover = useRef(null);
+  useLayoutEffect(() => {
+    if (handover.current && items.length) handover.current.open = true;
+  }, [draftKey]);
   const ref = useRef();
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -121,6 +148,10 @@ export default function Editor({
     }
     if (k === "Agreement" && name === "property")
       next.room = onlyRoom(value, next.start, next.end);
+    if (k === "Agreement" && next.room !== v.room && !drafts.has(next.room)) {
+      const draft = initialHandover(roomById(next.room), renewal);
+      setDrafts(current => new Map(current).set(next.room, draft));
+    }
     if (transactionForm && ["agreement", "kind"].includes(name)) {
       delete next.target;
       delete next.amount;
@@ -218,8 +249,8 @@ export default function Editor({
     "agreement",
     "Tenant and room",
     db.agreements
-      .filter(a => k !== "Payment" || !defaults.property ||
-        db.rooms.some(r => r.id === a.room && r.property === defaults.property))
+      .filter(a => !a.cancelled && (k !== "Payment" || !defaults.property ||
+        db.rooms.some(r => r.id === a.room && r.property === defaults.property)))
       .map(a => [a.id, names[a.id] + " · " + tr("From") + " " + date(a.start)]),
   );
   const quote = v.quote || (reportingCurrency !== currency && reportingCurrency
@@ -265,7 +296,7 @@ export default function Editor({
     ]);
   const eligible = db.agreements.filter(
     (a) =>
-      db.rooms.some((r) => r.id === a.room && r.property === v.property) &&
+      !a.cancelled && db.rooms.some((r) => r.id === a.room && r.property === v.property) &&
       a.arrangements[v.kind] === "Shared" &&
       (!v.start || !v.end || overlaps(a, v)),
   );
@@ -303,6 +334,13 @@ export default function Editor({
     review: tr("Select {{action}}.", { action: tr("Review") }),
   };
   const both = k === "Record both payments" && moveInBalance(x, accounts);
+  const template = (k === "Agreement" || k === "Manage inventory") && roomById(v.room)?.inventoryTemplate;
+  const canReuse = !edited && !items.length && !template?.length && (k === "Agreement" || k === "Manage inventory");
+  const itemEditor = <ItemEditor key={draftKey} {...{ items, setItems, processing, setProcessing, template, source }}
+    roomMode={k === "Room"}
+    previous={canReuse && previousInventory(db.agreements.filter(a => !a.cancelled), v.room, v.start)} />;
+  const viewing = k === "Agreement" ? viewingRequests(db, v.room, v.tenant) : [];
+  const outstandingWork = db.requests.filter(r => r.agreement === x.id && isOpen(r));
   const forms = {
     "Record both payments": both && <>
       <p><strong>{names[x.id]}</strong></p>
@@ -314,6 +352,8 @@ export default function Editor({
     </>,
     "Settle deposit": <>
       <p>{tr("Held")} {money(accounts.held[x.id] || 0)} {tr("· Settlement date")} {date(today)}</p>
+      <SettlementInventory items={x.inventory} useReason={Number(v.deduction) > 0 && !v.reason
+        ? reason => setValues({ ...v, reason }) : null} />
       {unsettled > 0 && <p className="demo-tip">{tr("Unpaid charges of {{amount}} will remain after settlement. To cover them, close this form and choose Manage deposit → Applied.", { amount: money(unsettled) })}</p>}
       <p className="hint">{tr("Apply any amount toward unpaid charges before settling. Confirm only after returning the remaining funds.")}</p>
       {field("deduction", "Deduction ({{currency}})", "number", "0", true)}
@@ -322,6 +362,11 @@ export default function Editor({
       {field("reference", "Reference (optional)", "text", "", true)}
       {refund < 0 ? <p role="alert">{tr("Deduction exceeds the held balance.")}</p> :
         <p>{tr("Return")} {money(refund)} {tr("· Remaining held")} {money(0)}</p>}
+    </>,
+    "Cancel agreement": <>
+      <p>{names[x.id]} · {date(x.start)}</p>
+      <p>{tr("This releases the room and removes scheduled charges. The agreement stays in history.")}</p>
+      {field("reason", "Cancellation reason")}
     </>,
     "Cancel bill": <>
       <p>{x.label || tr(x.kind)} · {names[x.property]} · {money(x.amount || 0)}</p>
@@ -335,7 +380,7 @@ export default function Editor({
         {field("address", "Address")}
         {k === "Property" && <>
           {field("country", "Country (optional)", currencyChoices("region"), "", true)}
-          {locked ? <p className="hint">{tr("Currency")} · {x.currency} · {tr("Locked after the first agreement or bill.")}</p>
+          {locked ? <p className="hint">{tr("Currency")} · {x.currency} · {tr("Locked after the first agreement, bill, request or expense.")}</p>
             : <CurrencyPicker name="currency" label={tr("Currency")} value={v.currency}
                 onSelect={value => updateField({ name: "currency", value })} />}
         </>}
@@ -351,6 +396,10 @@ export default function Editor({
       <>
         {x.id ? null : property}
         {field("name", "Room name")}
+        <details className="arrangements">
+          <summary>{tr("Room inventory template")} ({items.length})</summary>
+          {itemEditor}
+        </details>
       </>
     ),
     Tenant: contact,
@@ -368,6 +417,13 @@ export default function Editor({
         {v.tenant === "new" && <div className="new-contact">
           {contact}
           <p className="hint">{tr("This contact will be saved when you confirm the agreement.")}</p>
+        </div>}
+        {!!viewing.length && <div className="new-contact">
+          <h3>{tr("Link viewing requests")}</h3>
+          {viewing.map(r => <label key={r.id + v.tenant} className="check">
+            <input type="checkbox" name={"work-" + r.id} defaultChecked={!!r.tenant && r.tenant === v.tenant}/>
+            {r.title} · {r.contact || names[r.tenant]} {r.conditional && tr("Conditional on renting")}
+          </label>)}
         </div>}
         <h3>{tr("Rental terms")}</h3>
         <div className="pair">
@@ -398,8 +454,14 @@ export default function Editor({
           <p className="hint">{tr("Only shared bills can be split with this tenant. Check each selection before confirming.")}</p>
           {types.map(t => field(t, t, ["Shared", "Included", "Not applicable"], "Shared"))}
         </>}
+        <details className="arrangements" ref={handover}>
+          <summary>{tr("Handover inventory")} · {items.length || tr("Optional")}</summary>
+          {v.room ? itemEditor : <p className="hint">{tr("Select a room first.")}</p>}
+        </details>
       </>
     ),
+    "Manage inventory": itemEditor,
+    "Check returns": <ReturnEditor {...{ items, setItems }} />,
     "Change rent": (
       <>
         {field("start", "Effective date", "date", today)}
@@ -408,8 +470,12 @@ export default function Editor({
     ),
     "End agreement": (
       <>
+        {!!outstandingWork.length && <div className="demo-tip"><strong>{tr("Open requests")}</strong>
+          {outstandingWork.map(r => <p key={r.id}>{r.title} · {tr(r.status)} {date(r.due)}</p>)}
+        </div>}
         {field("end", "Last occupied day", "date", x.end || today)}
         {override}
+        <ReturnEditor {...{ items, setItems }} />
       </>
     ),
     Bill: (
@@ -532,6 +598,7 @@ export default function Editor({
   };
   async function submit(e) {
     e.preventDefault();
+    if (processing || busy) return;
     const f = Object.fromEntries(new FormData(e.target));
     if (f.occupation) f.occupation = f.occupation.trim();
     for (const input of e.target.querySelectorAll("input[data-amount]")) {
@@ -544,6 +611,13 @@ export default function Editor({
         setBusy(true);
         await save(preview.data, preview.allocation);
         close();
+        return;
+      }
+      if (k === "Cancel agreement") {
+        const row = cancelAgreement(db, x.id, f.reason, today);
+        const data = { ...db, agreements: db.agreements.map(a => a.id === x.id ? row : a) };
+        ledger(data, horizon);
+        setPreview({ data, summary: () => [tr("Cancel agreement"), names[x.id], date(x.start), row.cancelReason] });
         return;
       }
       if (both) {
@@ -566,6 +640,8 @@ export default function Editor({
         Deposit: "entries",
         "Change rent": "agreements",
         "End agreement": "agreements",
+        "Manage inventory": "agreements",
+        "Check returns": "agreements",
         "Void transaction": "entries",
         "Edit conversion": "entries",
       }[k];
@@ -586,6 +662,7 @@ export default function Editor({
       let row = { ...x, ...f, id },
         summary = null;
       if (k === "Room") {
+        row.inventoryTemplate = validateItems(items);
         row.name = row.name.trim();
         if (v.wholeProperty) row.name = x.name;
         else delete row.wholeProperty;
@@ -605,6 +682,7 @@ export default function Editor({
         if (k === "Agreement")
           row = {
             id,
+            inventory: validateItems(items),
             room: f.room,
             tenant: newTenant?.id || f.tenant,
             start: f.start,
@@ -637,7 +715,10 @@ export default function Editor({
           throw Error("End cannot precede the latest term.");
         row.override = f.override === "" ? null : parseAmount(f.override);
       }
-      if (table === "agreements") {
+      const inventoryOnly = k === "Manage inventory" || k === "Check returns";
+      if (inventoryOnly || k === "End agreement") row.inventory = validateItems(items);
+      if (table === "agreements" && !inventoryOnly) {
+        validateAgreement(newTenant ? { ...db, tenants: [...db.tenants, newTenant] } : db, row, today);
         row.currency = currency;
         if (
           db.agreements.some(
@@ -747,6 +828,10 @@ export default function Editor({
           : [...db[table], row],
       };
       if (newTenant) data.tenants = [...db.tenants, newTenant];
+      if (k === "Agreement" && viewing.length) {
+        const ids = viewing.filter(r => f["work-" + r.id]).map(r => r.id);
+        data.requests = acceptViewing(data, row, ids, actor).requests;
+      }
       if (k === "Property" && f.layout === "whole")
         data.rooms = [...db.rooms, { id: crypto.randomUUID(), property: id, name: "Whole property", wholeProperty: true }];
       const result = ledger(data, horizon);
@@ -765,11 +850,12 @@ export default function Editor({
       const intent = e.nativeEvent.submitter?.value;
       await save(data, entry);
       if (intent === "another") {
+        setDrafts(new Map([[draftKey, { items: [] }]]));
         setValues({ property: row.property });
         ref.current.querySelector('[name="name"]').focus();
       } else close(data, intent);
     } catch (err) {
-      setError(err.message);
+      setError(err.name === "QuotaExceededError" ? "Storage full. Remove photos and try again." : err.message);
     } finally {
       setBusy(false);
     }
@@ -858,12 +944,22 @@ export default function Editor({
                       rule === "Shared" ? tr("All bills ·") + " " + tr("Shared") : tr("No shared bills")}</p>;
                   return items.length > 0 && <p key={rule}>{tr(rule)} · {items.map(item => tr(item)).join(", ")}</p>;
                 })}
+                {preview.data.requests.filter(r => r.agreement === preview.row.id).map(r =>
+                  <p key={r.id}>{tr("Request")} · {r.title} · {tr(r.status)}</p>)}
+                {!!preview.row.inventory.length && <>
+                  <h3>{tr("Handover inventory")}</h3>
+                  <ItemList items={preview.row.inventory} />
+                </>}
                 <details className="arrangements">
                   <summary>{tr("Rent schedule ·")} {tr("period", { count: lines.length })}</summary>
                   {lines.map((line, i) => <p key={i}>{line}</p>)}
                 </details>
               </>
             )}
+            {k === "End agreement" && !!items.length && <>
+              <h3>{tr("Move-out checklist")}</h3>
+              <ItemList items={preview.row.inventory} returns />
+            </>}
             {k === "Bill" && (
               <p>
                 <strong>
@@ -893,7 +989,7 @@ export default function Editor({
               {tr("Edit")}
             </button>
           )}
-          <button disabled={busy || unavailable || !!noTargets || (k === "Settle deposit" && refund < 0)} className="primary">
+          <button disabled={busy || processing || unavailable || !!noTargets || (k === "Settle deposit" && refund < 0)} className="primary">
             {busy
               ? tr("Saving…")
               : preview || both
@@ -903,6 +999,7 @@ export default function Editor({
                   : [
                         "Bill",
                         "Cancel bill",
+                        "Cancel agreement",
                         "Settle deposit",
                         "Agreement",
                         "Change rent",

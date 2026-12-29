@@ -52,7 +52,7 @@ export function withCurrencies(db) {
   const rooms = new Map(db.rooms.map(r => [r.id, units.get(r.property)]));
   const agreements = db.agreements.map(a => a.currency ? a : { ...a, currency: rooms.get(a.room) });
   const rentals = new Map(agreements.map(a => [a.id, a.currency]));
-  return { ...db, properties, agreements,
+  return { requests: [], expenses: [], ...db, properties, agreements,
     bills: db.bills.map(b => b.currency ? b : { ...b, currency: units.get(b.property) }),
     entries: db.entries.map(e => e.currency ? e : { ...e, currency: rentals.get(e.agreement) }),
   };
@@ -60,7 +60,8 @@ export function withCurrencies(db) {
 
 export function currencyLocked(db, id) {
   const rooms = new Set(db.rooms.filter(r => r.property === id).map(r => r.id));
-  return db.agreements.some(a => rooms.has(a.room)) || db.bills.some(b => b.property === id);
+  return db.agreements.some(a => rooms.has(a.room)) || db.bills.some(b => b.property === id) ||
+    [...(db.requests || []), ...(db.expenses || [])].some(r => r.property === id);
 }
 
 // Country is an optional suggestion. Leases may use a different currency.

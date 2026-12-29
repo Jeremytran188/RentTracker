@@ -17,7 +17,7 @@ export function dashboardData(charges, payments, agreements, today) {
     rentSoon: due.filter(c => c.type === "Rent" && c.due >= today),
     bills: open.filter(c => c.type === "Bill"),
     collected: recent.filter(e => collectedRent(e) && e.date >= monthStart),
-    ending: agreements.filter(a => a.end >= today && a.end <= endLimit)
+    ending: agreements.filter(a => !a.cancelled && a.end >= today && a.end <= endLimit)
       .sort((a, b) => a.end.localeCompare(b.end)),
     groups: {
       All: due,

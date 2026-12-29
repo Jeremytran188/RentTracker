@@ -55,11 +55,50 @@ Payments opens on unpaid charges through seven days from today, including overdu
 
 Use Payment history to inspect allocations, export payments or void a mistake before entering its replacement. Dashboard transaction exports include deposit transactions.
 
+### Requests and property expenses
+
+Use **Expenses → Add expense** to record landlord spending, including repairs to vacant rooms, insurance and maintenance of common areas. Choose just the property for an expense that covers the whole building. Room, tenant, agreement and request links are optional. The actions menus in **Properties** also start an expense for a property or room. Receipts use the same compressed photo storage as handover photos.
+
+Use **Requests** to track work. During a viewing, open the room's actions and choose **Add request**. Select a contact or enter the prospective tenant's name. Select **Conditional on renting** to pause deadline reminders until the request is linked to an agreement. When renting out that room, check which viewing requests to carry forward. If the prospect declines, cancel the request or change its stage to **Property maintenance**. Each request has its own status, notes, cost estimate and timeline. Completing a request leaves unpaid expenses unpaid.
+
+Use **Add expense** on a request for each invoice. Choose **Shared** to enter the tenant share, or **Tenant** for the full amount. Record a tenant's direct payment to a supplier separately from landlord spending. For reimbursement, choose **Create tenant bill**, check the agreement, amount and due date, then confirm. This creates one custom bill, independently of utility arrangements. No deposit deduction is made. Cancel an incorrect bill before changing the share. For purchases and replacements, **Add to inventory** adds an item to the linked handover or the room template.
+
+**Expenses** compares properties and shows cash flow in each property's own currency. Rent and bill receipts count when received. Paid landlord outlays count in full on the payment date, including costs awaiting reimbursement. Deposits, unpaid invoices, estimates, voided payments and direct tenant spending are excluded from cash flow. A room filter excludes building-wide costs. Category filters narrow the expense list and CSV. The list uses the incurred date for unpaid items. Dashboard shows this month's results and upcoming or overdue requests.
+
+For cloud portfolios, apply [008_requests.sql](supabase/migrations/008_requests.sql) after 007 and run [check-access.sql](supabase/check-access.sql) before release. Refresh existing clients. Configure the server-only `SUPABASE_SECRET_KEY` and `NEXT_PUBLIC_SUPABASE_URL`. In **Agreements → Actions → Tenant link**, create a link and copy it before closing. Share privately. Anyone with the link can submit up to ten requests per agreement per rolling day and view the original titles, submission times and current statuses for that link. Only the token digest is stored. Replace or revoke a link from the same menu. It expires after 90 days or when the agreement ends or is cancelled. Reload the portfolio to see submissions from another device. A concurrent submission increments the portfolio revision and prevents stale saves.
+
+Daily email summaries include overdue requests and deadlines within seven days. Push reminders cover three days ahead, today and overdue items. Existing subscribers can enable **Request deadlines** under **Settings → Notifications**.
+
+### Archive, delete and recover records
+
+- Choose **Active** or **Archived** on Properties and Tenants. Each count shows the number of cards in that view. A property with an individually archived room can appear in both views. Archiving a property hides all its rooms. Restoring it preserves any separate room archives.
+- Owners and managers can archive records once all current and upcoming agreements are ended or cancelled. The last occupied day still counts as occupied. Review unpaid charges, deposits and credits in the confirmation. They stay in the ledger. Restore archived records before renewing or extending an agreement into the present or future.
+- For a mistaken future booking choose **Agreements → Actions → Cancel agreement** and enter a reason. First void any active transactions and cancel any linked bills. Cancelling a shared bill affects everyone on it. Cancelled bookings release the room and stop charges and reminders. Find them under **Filters → Agreement status → Cancelled**.
+- Owners can delete unused properties, rooms and tenants. Any agreement history, including cancelled bookings, prevents deletion. Bills also protect a property. Deleting an unused property moves its rooms with it. Use **Undo** immediately after archiving or deleting. For later recovery use **Settings → Recycle bin** within 30 days. Restore a deleted parent property first. Rename a conflicting room before restoring its namesake.
+- **Settings → Activity history** shows changes recorded by the app since this feature was installed. Events refer to record IDs, so deleting a contact does not copy their details into the log. Shared managers have read access to the portfolio document, including its history and recycle bin data. Only the owner can move records into or out of the bin.
+
+### Enable database protection and expiry
+
+Apply [007_record_lifecycle.sql](supabase/migrations/007_record_lifecycle.sql) after the earlier migrations and before releasing the updated client. Refresh older sessions. The migration protects rental links and stored history, validates archive and cancellation changes, and restricts recycling and restoration to owners. The 30-day window starts at deletion. The daily Vercel job at 00:35 UTC removes expired snapshots from cloud portfolios and increments their revisions. Configure `CRON_SECRET`, `NEXT_PUBLIC_SUPABASE_URL` and the server-only `SUPABASE_SECRET_KEY` for `/api/cron/recycle-bin`. Monitor the job for unsuccessful responses. Local demo storage drops expired snapshots on load or save. Backups have their own retention schedule.
+
+### Handover inventory
+
+In **Add agreement**, find **Handover inventory** below **Utilities and bills**. Add, edit or remove items as needed. Enter a name and quantity for each item and optionally record condition, notes and up to three photos. Select **Review** to check the list before confirming.
+
+- Set a standard list in **Edit room → Room inventory template**. Selecting that room for a new agreement opens the inventory and fills it from the template. **Reset to template** restores the room's saved list and **Clear all** empties the draft. Neither changes the template.
+- Renewals start with the inventory of the agreement being renewed, or the room template if that agreement has no items. Photos and return checks stay with the original agreement.
+- Without a template, a repeat rental offers **Use previous inventory** or **Start empty** if the most recent stay before move-in had a list. Otherwise, add items directly or leave the list empty.
+- On the agreement card, expand **Handover inventory** to view photos or **Print handover** with spaces for signatures. In the actions menu, **Manage inventory** lets you add or correct items before the agreement ends and before return checks are recorded.
+- In **End agreement**, mark the items you have inspected. Enter how many were returned and how many of those were damaged. Leave uninspected items unchecked. For agreements with an end date, use **Check returns** to finish or correct the inspection later. Clearing a check removes its return details on save.
+- After move-out, **Settle deposit** shows missing, damaged and unchecked items. Enter any deduction yourself. You can use the inventory details as the reason and edit it before confirming.
+
+Photos are compressed JPEG copies stored in the portfolio. Anyone with portfolio access can view them. Upload JPEG, PNG or WebP files up to 12 MB each. Keep originals separately if needed. Photo-heavy portfolios take more space to save and sync, especially in local browser storage.
+
 ## Private accounts
 
 These setup steps are for a separate development checkout. This workspace's existing `.env.local` points to the selected production project. See [Production release](#production-release) before running any write tests.
 
-1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [001_portfolios.sql](supabase/migrations/001_portfolios.sql) and then [002_shared_access.sql](supabase/migrations/002_shared_access.sql) once each. Apply [005_currency.sql](supabase/migrations/005_currency.sql) after the portfolio migrations for currency validation and exchange-rate storage. Migration 003 preserves the legacy reminder schema for backup and isolation tests. Migration 004 enables manager invitation delivery.
+1. [Create a Supabase development project](https://supabase.com/dashboard/new). In the SQL editor, apply [migrations 001 through 008](supabase/migrations) in numeric order once each. Run [check-access.sql](supabase/check-access.sql) to check permissions and the record protection triggers.
 2. Copy .env.example to .env.local. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to the project URL and public anon or publishable key. Never use a service role key. Restart Next.js.
 3. Enable email and password registration, email confirmations and password recovery. Set the development site URL to http://127.0.0.1:3000. Allow both http://127.0.0.1:3000/ and http://127.0.0.1:3000/reset-password as redirects. Use separate browser profiles to register two test accounts.
 4. Run the [hosted isolation test](#hosted-isolation-test) before adding records. In the browser, create a property as A and confirm B cannot see it. Test sign-out, reset links and password changes.
@@ -68,7 +107,7 @@ Each account owns one JSONB portfolio. Database policies restrict access to the 
 
 ### Property currencies and financial reports
 
-New properties default to the currency of the last property you created. The dashboard and reports share a separate display currency preference. Cloud users save these in their own Auth metadata. Local workspaces use browser storage. A manager's preferences are independent of the owner's. On the property form, selecting a country suggests a currency. The currency remains editable until the first agreement or bill. Existing records without a code retain their USD values and gain explicit codes on the next normal save.
+New properties default to the currency of the last property you created. The dashboard and income reports share a separate display currency preference. Cloud users save these in their own Auth metadata. Local workspaces use browser storage. A manager's preferences are independent of the owner's. On the property form, selecting a country suggests a currency. The currency remains editable until the first agreement, bill, request or expense. Existing records without a code retain their USD values and gain explicit codes on the next normal save.
 
 **Dashboard → Income → Display amounts in → Original currencies** groups totals by currency. Use the Currency selector or a currency in the comparison table to inspect one group. On phones the table shows the selected currency. Income links to the matching payment history. Outstanding lists currencies with unpaid rent or bills and opens the selected tenant's charges in that currency. **Overview → Current balances** groups prepaid rent, unallocated credit and deposits by currency and keeps occupancy across matching rooms. CSV exports still include all matching currencies. Selecting a reporting currency consolidates totals and charts across properties and updates Dashboard. Filtering to one property, room or agreement uses original amounts. The ledger and payment allocations always use original units.
 
@@ -162,6 +201,7 @@ Apply migration 004 and set the server variables below. Choose Gmail or Resend. 
 npm test
 npm run build
 npm run test:browser
+npm run test:handover-browser
 npm run test:currency-browser
 ```
 

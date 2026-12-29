@@ -6,6 +6,7 @@ export const topics = {
   today: "Rent due today",
   overdue: "Overdue rent",
   bills: "Unpaid bills",
+  requests: "Request deadlines",
   ending: "Agreements ending soon",
   moveIn: "Move-in tomorrow",
   moveOut: "Move-out tomorrow",
@@ -23,6 +24,7 @@ export function reminderLocation(target, today) {
   const payments = filters => ({ page: "Payments", filters });
   const agreements = status => ({ page: "Agreements", filters: { status } });
   switch (target) {
+    case "requests": return { page: "Requests", filters: { status: "Deadlines" } };
     case "today": return payments({ window: "Due today", category: "Rent" });
     case "upcoming": return payments({ window: "Next 7 days", category: "Rent" });
     case "overdue": return payments({ window: "Overdue", category: "Rent" });

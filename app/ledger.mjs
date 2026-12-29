@@ -24,10 +24,11 @@ export function advance(s, f, n) {
   return iso(d);
 }
 export const sum = (xs, key = "amount") => xs.reduce((v, x) => v + x[key], 0);
-export const active = (a, date) => a.start <= date && (!a.end || a.end >= date);
+export const active = (a, date) => !a.cancelled && a.start <= date && (!a.end || a.end >= date);
 export const overlaps = (a, b) =>
-  (!a.end || a.end >= b.start) && (!b.end || b.end >= a.start);
+  !a.cancelled && !b.cancelled && (!a.end || a.end >= b.start) && (!b.end || b.end >= a.start);
 export function schedule(a, horizon) {
+  if (a.cancelled) return [];
   const rows = [];
   a.terms.forEach((t, i) => {
     const limit = a.terms[i + 1] ? add(a.terms[i + 1].start, -1) : a.end;

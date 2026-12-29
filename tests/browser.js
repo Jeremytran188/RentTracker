@@ -494,7 +494,7 @@ async function run() {
     await search.fill("555123");
     await p.getByLabel("Tenant status").selectOption("No agreement");
     await button("Actions for Test tenant");
-    p.once("dialog", d => d.accept());
+    await button("Archive tenant");
     await button("Archive tenant");
     await p.getByLabel("Tenant status").selectOption("Archived");
     await button("Actions for Test tenant");
@@ -830,6 +830,7 @@ async function run() {
     await field("sharing").selectOption("yes");
     await field("Water").selectOption("Included");
     await button("Review");
+    assert.deepEqual(await p.locator('dialog [role="alert"]').allTextContents(), []);
     assert.match(await p.locator("dialog .demo-tip").innerText(), /Check the agreement details, then select Confirm/);
     assert.match(await p.locator(".preview").innerText(), /Included · Water/);
     await button("Confirm");
@@ -898,7 +899,7 @@ async function run() {
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data.tenants.length), 0);
     await button("Clear filters");
     await button("Actions for Vacant house · Left");
-    p.once("dialog", d => d.accept());
+    await button("Archive room");
     await button("Archive room");
     await p.locator('article [data-status="Vacant"]').first().waitFor();
     const status = p.getByRole("combobox", { name: "Room status" });
@@ -926,7 +927,7 @@ async function run() {
     assert.equal(await setup.locator("[data-complete]").count(), 2);
     assert.equal(await p.locator("[data-practice-room]").innerText(), "Rent out");
     await button("Actions for Entire rental");
-    p.once("dialog", d => d.accept());
+    await button("Archive property");
     await button("Archive property");
     await button("Menu");
     await button("Dashboard");

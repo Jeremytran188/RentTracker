@@ -22,6 +22,16 @@ function rental(due = today) {
 const message = (data, options = defaults) => digest({ today, scheduled: true, data, options });
 const payment = { id: "receipt", kind: "Rent", date: start, amount: 40000, agreement: "a" };
 
+test("a cancelled booking sends no rent, move, deposit or end-date alerts", async () => {
+  const db = rental();
+  const options = { ...defaults, monthly: false, weekly: false, moveIn: true, moveOut: true, ending: true, deposit: true };
+  for (const days of [0, 1, 7]) {
+    Object.assign(db.agreements[0], { start: add(today, days), end: add(today, days), deposit: 15000,
+      cancelled: add(today, -1), cancelReason: "Duplicate" });
+    assert.equal(await message(db, options), null);
+  }
+});
+
 test("service worker shows a push, sets and clears the badge, and opens a private local link", async () => {
   const handlers = {};
   let notification, badge, opened, pending;

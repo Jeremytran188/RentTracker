@@ -25,6 +25,7 @@
 .links, .tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .links span { margin-right:auto; }
 .details, .deposit { border-top:1px solid var(--border); }
+.inventory { padding: 0 18px 14px; }
 .details summary { color:var(--green); font-weight:600; }
 .agreement header { flex-wrap: nowrap; padding-block: 14px; }
 .tenant { flex: 1; min-width: 0; }

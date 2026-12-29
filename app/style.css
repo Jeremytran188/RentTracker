@@ -1,4 +1,11 @@
 @import "tailwindcss";
+.handover-print { display: none; }
+@media print {
+  body:has(> .handover-print) > :not(.handover-print) { display: none !important; }
+  body:has(> .handover-print) { background: white; color: black; }
+  .handover-print { display: block; overflow-wrap: anywhere; }
+  .handover-print h1 { margin-bottom: 12px; font-size: 22pt; }
+}
 :root {
   --ink: #182e32;
   --green: #096e5c;
@@ -546,6 +553,30 @@ article:has([data-guided]) {
   text-decoration: underline;
 }
 .toast button:hover { background: #ffffff1c; }
+.archive-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  background: #e8efed;
+  padding: 4px;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.archive-tabs button { font-size: 14px; color: var(--muted); min-width: 0; }
+.archive-tabs [aria-pressed="true"] { background: white; color: var(--green); box-shadow: 0 1px 4px #102f321a; }
+.record-dialog p { margin-block: 12px; }
+.record-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.record-warning { background: #fff2d7; color: #754500; padding: 14px; border-radius: 10px; }
+.record-warning p { margin: 4px 0 0; }
+.record-dialog button.record-delete { color: white; background: #ac3328; }
+.record-history { overflow-wrap: anywhere; }
+.record-history h2, .record-row { display: flex; align-items: center; gap: 10px; }
+.record-history > .hint, .record-history > [role="alert"] { margin: 0 20px 16px; }
+.record-row { justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--border); }
+.record-row small { display: block; color: var(--muted); margin-top: 5px; }
+.record-row button { flex-shrink: 0; }
+.record-history > button { margin: 8px; }
+.toast { overflow-wrap: anywhere; }
 .history-row:focus { background: #edf7f4; }
 .filter-toggle,
 .switcher {

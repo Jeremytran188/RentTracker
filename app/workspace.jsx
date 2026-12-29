@@ -10,6 +10,8 @@ import { TourBar, PracticeInvitation } from "./tour";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
+  Wrench,
+  Banknote,
   Building2,
   Users,
   ScrollText,
@@ -28,9 +30,13 @@ import {
   Check,
 } from "lucide-react";
 import { Agreements, Payments, Bills, Deposits } from "./rental-views";
-import { moveInBalance, agreementStatus, matchesWindow, withoutProperty } from "./rental-workflows.mjs";
-import { empty, add, ledger, money, types } from "./ledger.mjs";
+import { moveInBalance, agreementStatus, matchesWindow } from "./rental-workflows.mjs";
+import { empty, add, ledger, money, types, tables } from "./ledger.mjs";
+import { archiveWarnings, canDelete, logChange, logEdits, recover, recycle, setArchived } from "./record-lifecycle.mjs";
+import { RecordDialog, RecordHistory } from "./record-controls";
 import Dashboard from "./dashboard";
+import Work, { WorkOverview } from "./work.jsx";
+import WorkForm from "./work-form";
 import { collectedRent, dashboardData, dayGap } from "./dashboard-data.mjs";
 import Editor from "./editor";
 import Tenants from "./tenants";
@@ -44,6 +50,8 @@ const nav = {
   Properties: Building2,
   Tenants: Users,
   Agreements: ScrollText,
+  Requests: Wrench,
+  Expenses: Banknote,
   Payments: Wallet,
   Bills: ReceiptText,
   Deposits: ShieldCheck,
@@ -54,6 +62,8 @@ const actions = {
   Properties: "Property",
   Tenants: "Tenant",
   Agreements: "Agreement",
+  Requests: "Request",
+  Expenses: "Expense",
   Payments: "Payment",
   Bills: "Bill",
   Deposits: "Deposit",
@@ -182,6 +192,7 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
     .join(" · ");
   function change(key, value) {
     const next = changeLocationFilter(filters, key, value, agreements, index);
+    if (page === "Bills") delete next.bill;
     if (presets && (key === "from" || key === "to")) {
       next.custom = true;
       delete next.asOf;
@@ -256,7 +267,7 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
           {page === "Agreements" && <label>{tr("Agreement status")}
             <select value={filters.status || ""} onChange={e => change("status", e.target.value)}>
               <option value="">{tr("All")}</option>
-              {["Active", "Upcoming", "Ending soon", "Ended"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
+              {["Active", "Upcoming", "Ending soon", "Ended", "Cancelled"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
             </select>
           </label>}
           {page === "Bills" && <>
@@ -397,6 +408,7 @@ function DemoTask({ children, dismiss }) {
 }
 
 function Portfolio({
+  refresh,
   startDemo,
   exitDemo,
   db: raw,
@@ -434,8 +446,11 @@ function Portfolio({
     [review, setReview] = useState(null),
     [menu, setMenu] = useState(false),
     [notice, setNotice] = useState(""),
+    [request, setRequest] = useState(null),
+    [undo, setUndo] = useState(null),
     [error, setError] = useState("");
   const { page, filters: savedFilters } = location;
+  const workForm = ["Request", "Expense", "Tenant link", "Reimbursement", "Add to inventory"].includes(action?.kind);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!exitDemo && !shared && cloud && url.searchParams.has("reminder")) {
@@ -500,10 +515,10 @@ function Portfolio({
     return () => window.removeEventListener("popstate", restore);
   }, [workspaceId]);
   useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), notice === "Payment recorded" ? 9000 : 3500);
+    if (!notice) { setUndo(null); return; }
+    const timer = setTimeout(() => setNotice(""), undo || notice === "Payment recorded" ? 9000 : 3500);
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [notice, undo]);
   useEffect(() => {
     if (!menu) return;
     sidebar.current.querySelector("[aria-current]").focus();
@@ -551,8 +566,7 @@ function Portfolio({
   }
   const { properties, rooms, tenants, agreements, bills } = db;
   const index = Object.fromEntries(
-    Object.values(db)
-      .flat()
+    tables.flatMap(table => db[table])
       .map((x) => [x.id, x]),
   );
   const names = {};
@@ -589,7 +603,7 @@ function Portfolio({
     (!filters.agreement || a.id === filters.agreement);
   const inRange = (d) =>
     (!filters.from || d >= filters.from) && (!filters.to || d <= filters.to);
-  const selected = agreements.filter(match);
+  const selected = agreements.filter(a => match(a) && (!a.cancelled || page === "Agreements"));
   const scopedCharges = reportAccounts.charges.filter(c => match(index[c.agreement]));
   const filtered = scopedCharges.filter(c => inRange(c.due));
   const balances = reporting ? outstanding(filtered, asOf) : [];
@@ -605,7 +619,7 @@ function Portfolio({
     : transactions;
   const dep = transactions.filter((e) => !["Rent", "Bill"].includes(e.kind));
   const matchingBills = bills.filter(
-    (b) => (!filters.billType || filters.billType === b.kind) && inRange(b.due) && b.shares.some((s) => match(index[s.agreement])),
+    (b) => (!filters.bill || filters.bill === b.id) && (!filters.billType || filters.billType === b.kind) && inRange(b.due) && b.shares.some((s) => match(index[s.agreement])),
   );
   const showHistory = filters.view === "history";
   const visibleCharges = filtered.filter(c => {
@@ -751,62 +765,48 @@ function Portfolio({
         ];
       }),
     ]);
-  async function deleteProperty(property) {
-    if (shared) return;
-    const next = withoutProperty(db, property.id);
-    if (!confirm([
-      tr("Permanently delete {{name}}?", { name: property.name }),
-      property.address,
-      "",
-      tr("This deletes all rooms, agreements (including active and future ones), bills, payments and deposit history for this property. Tenant profiles are kept. This cannot be undone."),
-    ].join("\n"))) return;
-    try {
-      await save(next);
-      if (tour?.rental?.property === property.id || (tour?.agreement && !next.agreements.some(a => a.id === tour.agreement)) ||
-          (tour?.receipt && !next.entries.some(e => e.id === tour.receipt.id))) {
-        changeTour({ phase: "setup", rental: {} });
-      }
-      setFilters({});
-      setNotice(tr("Deleted {{name}}", { name: property.name }));
-      setError("");
-    } catch (e) {
-      setError(e.message);
-    }
+  const remove = shared ? null : {
+    allowed: (table, id) => canDelete(db, table, id),
+    ask: (table, row) => askRecord(table, row, true),
+  };
+  function askRecord(table, row, removing) {
+    setNotice("");
+    setError("");
+    setRequest({ table, id: row.id, name: names[row.id], removing,
+      detail: table === "properties" ? row.address : row.email || row.phone,
+      roomCount: rooms.filter(r => r.property === row.id).length,
+      warnings: removing ? [] : archiveWarnings(db, accounts, table, row.id),
+    });
   }
-  async function archive(table, x) {
-    if (
-      !x.archived &&
-      agreements.some(
-        (a) =>
-          (table === "tenants" ? a.tenant === x.id : table === "rooms"
-            ? a.room === x.id
-            : index[a.room].property === x.id) &&
-          (!a.end || a.end >= today),
-      )
-    )
-      return setError("End current and future agreements before archiving.");
-    if (!x.archived && !confirm(
-      tr("Archive {{name}}?", { name: x.name }) + " " +
-      (table === "properties" ? tr("Its rooms will also be hidden.") + " " : "") +
-      tr("Rental and payment history will be preserved. You can restore it later.")
-    )) return;
-    try {
-      await save({
-        ...db,
-        [table]: db[table].map((r) =>
-          r === x ? { ...x, archived: !x.archived } : r,
-        ),
-      });
-      if (practiceRental && !x.archived) {
-        if (practiceRental.property === x.id) changeTour({ phase: "setup", rental: {} });
-        if (practiceRental.room === x.id) changeTour({ phase: "setup", rental: { property: x.property } });
-      }
-      if (table === "properties" && filters.property === x.id) setFilters({});
-      setNotice(tr(x.archived ? "{{name}} restored" : "{{name}} archived", { name: x.name }));
-      setError("");
-    } catch (e) {
-      setError(e.message);
-    }
+  async function commitRecord() {
+    const { table, id, name, removing } = request;
+    const next = removing ? recycle(db, table, id, shared) : setArchived(db, table, id, true, today);
+    await save(logChange(next, table, id, removing ? "Moved to recycle bin" : "Archived", user.id));
+    if (practiceRental?.property === id) changeTour({ phase: "setup", rental: {} });
+    if (practiceRental?.room === id) changeTour({ phase: "setup", rental: { property: index[id].property } });
+    if (filters.property === id || filters.room === id || filters.tenant === id) setFilters({});
+    setUndo({ table, id, removing });
+    setNotice(tr(removing ? "Deleted {{name}}" : "{{name}} archived", { name }));
+  }
+  async function restoreDeleted(id) {
+    const next = recover(db, id, shared);
+    const { table, record } = db.trash.find(i => i.record.id === id);
+    await save(logChange(next, table, id, "Restored", user.id));
+    setUndo(null);
+    setError("");
+    setNotice(tr("{{name}} restored", { name: record.name }));
+  }
+  async function restoreArchived(table, row) {
+    const next = setArchived(db, table, row.id, false, today);
+    await save(logChange(next, table, row.id, "Restored", user.id));
+    if (table === "properties" && filters.property === row.id) setFilters({});
+    setUndo(null);
+    setError("");
+    setNotice(tr("{{name}} restored", { name: names[row.id] }));
+  }
+  function archive(table, row) {
+    if (!row.archived) return askRecord(table, row, false);
+    restoreArchived(table, row).catch(e => setError(e.message));
   }
   function rentOut(room) {
     open("Agreement", {}, { property: room.property, room: room.id });
@@ -1036,7 +1036,7 @@ function Portfolio({
       "Deposits",
     ].includes(page);
   const steps = ["Property", "Room", "Rent out"];
-  const pendingMoveIn = !exitDemo && agreements.length === 1 &&
+  const pendingMoveIn = !exitDemo && agreements.length === 1 && !agreements[0].cancelled &&
     agreementStatus(agreements[0], today) !== "Ended" &&
     moveInBalance(agreements[0], accounts).total > 0;
   const emptySections = {
@@ -1097,6 +1097,10 @@ function Portfolio({
     } else changeTour({ phase: "manager" });
   }
   function start() {
+    if (page === "Requests" || page === "Expenses") {
+      if (!properties.length) return open("Property", {});
+      return open(title, {}, filters);
+    }
     if (needsSetup && step > 0) return go("Properties", { setup: true });
     const defaults = {};
     if (["Room", "Agreement", "Bill"].includes(title)) {
@@ -1320,7 +1324,8 @@ function Portfolio({
               {properties.map(p => <option key={p.id} value={p.id}>{names[p.id]}{p.archived ? " " + tr("(archived)") : ""}</option>)}
             </select>
           )}
-          {!needsSetup && !firstProperty && (!dashboard || (showingOverview && selected.length > 0)) && primary}
+          {!needsSetup && !firstProperty && (!dashboard || (showingOverview && selected.length > 0)) &&
+            (properties.length > 0 || !["Requests", "Expenses"].includes(page)) && primary}
           {!needsSetup && reporting && (
             <button className="primary" disabled={conversion.loading} onClick={() => exportDialog.current.showModal()}>
               <Download size={16} /> {tr("Export CSV")}
@@ -1337,6 +1342,12 @@ function Portfolio({
           <div role="status" className="toast">
             <Check size={18} />
             {tr(notice)}
+            {undo && <button onClick={async () => {
+              try {
+                if (undo.removing) await restoreDeleted(undo.id);
+                else await restoreArchived(undo.table, index[undo.id]);
+              } catch (e) { setError(e.message); }
+            }}>{tr("Undo")}</button>}
             {notice === "Payment recorded" && savedReceipt && (
               <button onClick={() => {
                 const { id, agreement, date } = savedReceipt;
@@ -1384,6 +1395,8 @@ function Portfolio({
           ) : currencyControl && <div className="dashboard-tools">{currencyControl}</div>}
           <ConversionDetails conversion={conversion} target={target} />
         </>}
+        {showingOverview && <WorkOverview {...{ db, today, go }} property={filters.property} />}
+        {["Requests", "Expenses"].includes(page) && <Work {...{ page, db, names, filters, setFilters, open, go, today, download, refresh }} />}
         {showingOverview && !needsSetup && (
           <Dashboard data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}
             currentBalances={<CurrentBalances property={filters.property}
@@ -1394,12 +1407,12 @@ function Portfolio({
         {page === "Properties" && !firstProperty && (
           <Properties practiceProperty={rentalKind === "Room" ? rental.property : null}
             practiceRoom={rental?.room}
-            deleteProperty={shared ? undefined : deleteProperty}
+            remove={remove}
             {...{ properties, inventory, summary, names, filters, setFilters, settingUp,
             open, go, archive, rentOut, date }} />
         )}
         {page === "Tenants" && (
-          <Tenants {...{ db, accounts, names, today, filters, setFilters, open, go, archive, date, live, assignTenant }} />
+          <Tenants {...{ db, accounts, names, today, filters, setFilters, open, go, archive, remove, date, live, assignTenant }} />
         )}
         {!needsSetup &&
           ["Agreements", "Payments", "Deposits", "Bills"].includes(page) && (
@@ -1410,6 +1423,7 @@ function Portfolio({
             />
           )}
         {page === "Agreements" && !needsSetup && <Agreements
+          requests={db.requests} go={go} canShare={!!cloud && !exitDemo}
           pendingMoveIn={pendingMoveIn}
           selected={featured ? [featured, ...selected.filter(a => a !== featured)] : selected}
           usdOnly={properties.every(p => p.currency === "USD")}
@@ -1497,19 +1511,34 @@ function Portfolio({
             <button onClick={startDemo}>{tr("Explore with demo data")}</button>
           </div>,
         )}
+        {page === "Settings" && <RecordHistory db={db} names={names} actor={user.id}
+          restore={shared ? null : restoreDeleted} />}
         {page === "Settings" && access}
         {exitDemo && phase === "manager" && onDestination &&
           <PracticeInvitation finish={() => changeTour({ phase: "complete", invited: true })} />}
       </main>
-      {action && (
+      {request && <RecordDialog request={request} close={() => setRequest(null)} commit={commitRecord} />}
+      {workForm && <WorkForm key={action.kind} {...{ action, db, names, today }}
+        actor={user.id} owner={shared?.owner || user.id} close={() => setAction(null)}
+        save={async data => {
+          await save(logEdits(db, data, user.id));
+          setNotice("Saved");
+        }} />}
+      {action && !workForm && (
         <Editor
+          actor={user.id}
           key={action.kind}
           {...{ action, db, today, names, accounts, horizon, practiceHint, progress, defaultCurrency, reportingCurrency }}
           setupStep={action.guide ? 0 : setupForm ? step : moveInForm ? 3 : null}
           skipAgreement={practiceForm && action.kind === "Agreement" ? skipStep : undefined}
           guidedPayment={action.kind === "Payment" && expectedCharge}
           save={async (data, allocation) => {
-            await save(data);
+            await save(logEdits(db, data, user.id));
+            if (action.kind === "Cancel agreement") {
+              setMoveInView(null);
+              setFeaturedAgreement(null);
+              setFilters({ status: "Cancelled" });
+            }
             if (action.kind === "Property" && data.properties.length > db.properties.length) {
               const currency = data.properties.at(-1).currency;
               if (currency !== defaultCurrency) await preferences.change({ defaultCurrency: currency });
@@ -1564,6 +1593,7 @@ function Portfolio({
               {
                 "Settle deposit": "Deposit settled",
                 "Cancel bill": "Bill cancelled",
+                "Cancel agreement": "Agreement cancelled",
                 Payment: "Payment recorded",
                 "Record both payments": "Payment recorded",
                 Deposit: "Deposit transaction recorded",
@@ -1571,6 +1601,8 @@ function Portfolio({
                 "Edit conversion": "Exchange rate saved",
                 "Change rent": "Rent updated",
                 "End agreement": "Agreement updated",
+                "Manage inventory": "Inventory saved",
+                "Check returns": "Returns saved",
               }[action.kind] || action.kind + " saved",
             );
           }}

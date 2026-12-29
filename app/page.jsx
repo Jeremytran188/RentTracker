@@ -10,6 +10,8 @@ import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
 import { clearDevice, pushRequest } from "./notification-client.mjs";
 import { empty, add, types } from "./ledger.mjs";
+import { readPortfolio } from "./portfolio-read.mjs";
+import { unexpired } from "./record-lifecycle.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -131,6 +133,7 @@ export default function Page() {
     [resetEmail, setResetEmail] = useState(""),
     [busy, setBusy] = useState(false),
     [msg, setMessage] = useState(""),
+    [attempt, setAttempt] = useState(0),
     [state, setState] = useState(),
     [shared, setShared] = useState(null),
     [today, setToday] = useState("");
@@ -167,31 +170,29 @@ export default function Page() {
   useEffect(() => {
     if (!user || !today) return;
     setMessage("");
-    let alive = true;
+    const controller = new AbortController();
     async function read() {
-      if (local)
-        return setState(
-          JSON.parse(localStorage.getItem("renttracker-v1")) || {
-            data: empty(),
-            revision: 0,
-          },
-        );
-      const { data, error } = await cloud
-        .from("portfolios")
-        .select()
-        .eq("owner", owner)
-        .maybeSingle();
-      if (alive) {
-        if (error) setMessage(serviceError(error));
+      if (local) {
+        const state = JSON.parse(localStorage.getItem("renttracker-v1")) || { data: empty(), revision: 0 };
+        const trash = unexpired(state.data);
+        if (trash.length < state.data.trash?.length) {
+          state.data.trash = trash;
+          localStorage.setItem("renttracker-v1", JSON.stringify(state));
+        }
+        return setState(state);
+      }
+      const { data, error, status } = await readPortfolio(cloud, owner, controller.signal);
+      if (!controller.signal.aborted) {
+        if (error) setMessage(status === 0 || status >= 500
+          ? "Couldn’t load your portfolio. Check your connection and try again."
+          : serviceError(error));
         else if (!data && active) setMessage("This shared portfolio is no longer available.");
         else setState({ data: data?.data ?? empty(), revision: data?.revision ?? 0, owner, viewer: user.id });
       }
     }
     read();
-    return () => {
-      alive = false;
-    };
-  }, [user?.id, owner, !!today]);
+    return () => controller.abort();
+  }, [user?.id, owner, !!today, attempt]);
   function switchPortfolio(portfolio) {
     setState(null);
     setMessage("");
@@ -199,6 +200,7 @@ export default function Page() {
   }
   async function save(data) {
     const revision = state.revision + 1;
+    if (local && data.trash) data = { ...data, trash: unexpired(data) };
     if (local)
       localStorage.setItem(
         "renttracker-v1",
@@ -307,6 +309,10 @@ export default function Page() {
               ensurePortfolio={() => state.revision ? undefined : save(state.data)} />
           )}
           sample={sample}
+          refresh={cloud ? () => {
+            setState(null);
+            setAttempt(n => n + 1);
+          } : undefined}
           cloud={cloud}
           db={state.data}
           save={save}
@@ -339,7 +345,10 @@ export default function Page() {
         <div role="status">
           {tr(msg) || tr("Loading…")}
           {msg && user && (
-            <button onClick={() => window.location.reload()}>{tr("Try again")}</button>
+            <>
+              <button onClick={() => setAttempt(n => n + 1)}>{tr("Try again")}</button>
+              {active && <button onClick={() => switchPortfolio(null)}>{tr("Return to my portfolio")}</button>}
+            </>
           )}
         </div>
       ) : mode === "Reset password" ? (

@@ -145,11 +145,38 @@ async function run() {
     await login(await device(), "new", "ja");
     const owner = await device();
     const blank = { properties: [], rooms: [], tenants: [], agreements: [], bills: [], entries: [] };
+    const disconnected = await device();
+    const offlineOwner = "11111111-2222-3333-4444-555555555555";
+    let direct = 0, relayed = 0;
+    await disconnected.route("**/rest/v1/portfolios?*", route => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204 });
+      direct++;
+      return route.abort("namenotresolved");
+    });
+    await disconnected.route("**/api/portfolio?*", route => {
+      relayed++;
+      assert.equal(route.request().headers().authorization, "Bearer mock-token");
+      assert.equal(new URL(route.request().url()).searchParams.get("owner"), offlineOwner);
+      return relayed === 1 ? route.fulfill({ status: 502 }) :
+        route.fulfill({ json: { revision: 2, data: { ...blank,
+          properties: [{ id: "p", name: "Recovered house", currency: "USD" }] } } });
+    });
+    await disconnected.locator('[name="email"]').fill(offlineOwner + "@example.com");
+    await disconnected.locator('[name="password"]').fill("demo-password");
+    await disconnected.locator("form .primary").click();
+    await disconnected.getByText(/Couldn’t load your portfolio/).waitFor();
+    assert.equal(await disconnected.locator("aside").count(), 0);
+    assert.deepEqual([direct, relayed], [1, 1]);
+    await disconnected.getByRole("button", { name: "Try again" }).click();
+    await disconnected.getByRole("button", { name: "Properties", exact: true }).click();
+    await disconnected.getByRole("button", { name: "Actions for Recovered house" }).waitFor();
+    assert.deepEqual([direct, relayed], [2, 2]);
+    await disconnected.close();
     let portfolio = { revision: 3, data: {
       ...blank,
-      properties: [{ id: "p", name: "Test", address: "test address" }],
-      rooms: [{ id: "r", name: "1", property: "p" }],
-      tenants: [{ id: "t", name: "Test tenant" }],
+      properties: [{ id: "p", name: "Test", address: "test address" }, { id: "x", name: "Unused", address: "empty" }],
+      rooms: [{ id: "r", name: "1", property: "p" }, { id: "y", name: "2", property: "x" }],
+      tenants: [{ id: "t", name: "Test tenant" }, { id: "z", name: "Spare" }],
       agreements: [{ id: "a", tenant: "t", room: "r", arrangements: {}, deposit: 0,
         start: "2026-01-01", end: "", advance: true,
         terms: [{ start: "2026-01-01", due: "2026-01-01", amount: 1200, frequency: "Monthly" }] }],
@@ -161,31 +188,114 @@ async function run() {
       if (request.method() === "PATCH") {
         writes.push(request.postDataJSON());
         if (writes.length === 1) return route.fulfill({ json: [] });
-        portfolio = writes[1];
+        portfolio = writes.at(-1);
       }
       return route.fulfill({ json: [portfolio] });
     });
     await login(owner, "owner", "en");
     const button = name => owner.getByRole("button", { name, exact: true });
     await button("Properties").click();
-    async function remove(accept) {
-      await button("Actions for Test").click();
-      const dialog = owner.waitForEvent("dialog");
-      const click = button("Delete property").click();
-      const prompt = await dialog;
-      assert.match(prompt.message(), /Permanently delete Test\?/);
-      await (accept ? prompt.accept() : prompt.dismiss());
-      await click;
+    await button("Actions for Test").click();
+    assert.equal(await button("Delete property").count(), 0);
+    assert.equal(await button("Archive property").count(), 0);
+    await owner.keyboard.press("Escape");
+    async function remove() {
+      await button("Actions for Unused").click();
+      await button("Delete property").click();
+      await owner.getByText(/You can restore this from Settings/).waitFor();
     }
-    await remove(false);
+    await remove();
+    await button("Cancel").click();
     assert.equal(writes.length, 0);
-    await remove(true);
+    await remove();
+    await button("Move to recycle bin").click();
     await owner.locator("[role=alert]").filter({ hasText: "Records changed or access ended" }).waitFor();
-    await remove(true);
-    await owner.getByText("Add your first property", { exact: true }).first().waitFor();
-    assert.deepEqual(writes, Array(2).fill({ revision: 4, data: {
-      ...blank, tenants: [{ id: "t", name: "Test tenant" }],
-    }}));
+    await button("Move to recycle bin").click();
+    await button("Undo").waitFor();
+    assert.deepEqual(writes.map(w => w.revision), [4, 4]);
+    assert.deepEqual(portfolio.data.rooms.map(r => r.id), ["r"]);
+    assert.equal(portfolio.data.trash[0].rooms[0].id, "y");
+    await button("Undo").click();
+    await button("Actions for Unused").click();
+    await button("Archive property").click();
+    await button("Archive property").click();
+    await button("Undo").click();
+    await button("Actions for Unused · 2").click();
+    await button("Delete room").click();
+    await button("Move to recycle bin").click();
+    await button("Undo").waitFor();
+    await button("Tenants").click();
+    await button("Actions for Spare").click();
+    await button("Delete tenant").click();
+    await button("Move to recycle bin").click();
+    await button("Undo").waitFor();
+    await button("Settings").click();
+    await owner.reload();
+    await owner.getByRole("heading", { name: "Recycle bin (2)" }).waitFor();
+    await owner.setViewportSize({ width: 360, height: 740 });
+    assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await button("Restore").first().click();
+    await owner.getByRole("heading", { name: "Recycle bin (1)" }).waitFor();
+    await button("Restore").click();
+    await owner.getByRole("heading", { name: "Recycle bin (0)" }).waitFor();
+    assert.equal(portfolio.data.activity.length, 8);
+    assert.equal(portfolio.data.agreements.length, 1);
+    assert.equal(portfolio.data.rooms.length, 2);
+    assert.equal(portfolio.data.tenants.length, 2);
+    await owner.setViewportSize({ width: 1280, height: 800 });
+    await button("Agreements").click();
+    const leaseActions = button("Actions for Test tenant · Test · 1");
+    await leaseActions.click();
+    await button("End agreement").click();
+    await owner.locator('dialog [name="end"]').fill("2026-01-31");
+    await button("Review").click();
+    await button("Confirm").click();
+    await button("Properties").click();
+    await button("Actions for Test").click();
+    assert.equal(await button("Delete property").count(), 0);
+    await button("Archive property").click();
+    await owner.getByText("These balances will remain open.").waitFor();
+    await button("Archive property").click();
+    await button("Undo").waitFor();
+    await button("Agreements").click();
+    await leaseActions.click();
+    assert.equal(await button("Renew agreement").count(), 0);
+    await button("Edit end date").click();
+    await owner.locator('dialog [name="end"]').fill("2099-01-01");
+    await button("Review").click();
+    await owner.getByText(/Restore the property, room and tenant/).waitFor();
+    await owner.keyboard.press("Escape");
+    await button("Properties").click();
+    await button("Archived (1)").click();
+    await button("Actions for Test").click();
+    await button("Restore property").click();
+    await owner.getByText("Test restored").waitFor();
+    await button("Tenants").click();
+    await button("Actions for Test tenant").click();
+    await button("Archive tenant").click();
+    await button("Archive tenant").click();
+    await button("Undo").waitFor();
+    await button("Archived (1)").click();
+    await button("Actions for Test tenant").click();
+    await button("Restore tenant").click();
+    await owner.getByText("Test tenant restored").waitFor();
+    portfolio.data.agreements.push({ ...portfolio.data.agreements[0], id: "future", start: "2098-01-01", end: "",
+      terms: [{ start: "2098-01-01", due: "2098-01-01", amount: 2400, frequency: "Monthly" }] });
+    await owner.reload();
+    await button("Agreements").click();
+    await button("Filters").click();
+    await owner.getByLabel("Agreement status").selectOption("Upcoming");
+    await leaseActions.click();
+    await button("Cancel agreement").click();
+    await owner.locator('dialog [name="reason"]').fill("Duplicate booking");
+    await button("Review").click();
+    await button("Confirm").click();
+    await owner.locator("article").filter({ hasText: "Duplicate booking" }).waitFor();
+    assert.equal(portfolio.data.agreements[1].cancelReason, "Duplicate booking");
+    await button("Properties").click();
+    await button("Actions for Test").click();
+    assert.equal(await button("Delete property").count(), 0);
+    await button("Archive property").waitFor();
     assert.deepEqual(errors, []);
     console.log("Mocked account isolation and sync checks passed");
   } finally {

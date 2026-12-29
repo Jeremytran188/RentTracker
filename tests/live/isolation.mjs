@@ -106,7 +106,8 @@ test(readOnly ? "hosted read isolation and schema" : "two hosted Supabase logins
   for (const account of accounts) {
     const { label, owner, table, original } = account;
     const data = empty();
-    data.properties.push({ id: randomUUID(), name: `Test house ${label}`, address: "Test" });
+    // Use temporary metadata so cleanup never has to delete a property or bypass retention.
+    data.isolationTest = randomUUID();
     const revision = (original?.revision ?? 0) + 1;
     const write = original
       ? table().update({ data, revision }).eq("owner", owner).eq("revision", original.revision)
