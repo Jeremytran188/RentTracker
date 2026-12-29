@@ -26,6 +26,13 @@ async function run() {
       assert.ok(await cutoff.isVisible());
     };
     const field = (k) => p.locator('dialog [name="' + k + '"]');
+    const dismissOutside = async () => {
+      const dialog = p.locator("dialog[open]");
+      await dialog.locator("h2").first().click();
+      assert.ok(await dialog.isVisible());
+      await p.mouse.click(5, 5);
+      await dialog.waitFor({ state: "hidden" });
+    };
     const check = async () =>
       assert.ok(
         await p.evaluate(
@@ -157,7 +164,7 @@ async function run() {
       }));
     };
     await checkCentered();
-    await button("End tour");
+    await dismissOutside();
     assert.equal(await guide.count(), 0);
     await button("Properties");
     await p.getByLabel("Room status").selectOption("Occupied");
@@ -183,7 +190,7 @@ async function run() {
     await button("Maya Chen");
     await p.getByRole("button", { name: /Record Rent payment for Maya Chen/i }).click();
     await field("amount").waitFor();
-    await p.keyboard.press("Escape");
+    await dismissOutside();
     await button("View unpaid charges for Maya Chen");
     assert.equal(await p.locator(".line").count(), 1);
     assert.match(await p.locator(".line").innerText(), /Maya Chen[\s\S]*520.00/);
@@ -388,6 +395,8 @@ async function run() {
     await button("Clear filters");
     await p.locator("article li button").first().click();
     await p.getByRole("heading", { name: /Unpaid charges/ }).waitFor();
+    await button("Export CSV");
+    await dismissOutside();
     for (const [name, filename] of [[/^Outstanding balances/, "outstanding-balances.csv"], [/^Transactions/, "transactions.csv"]]) {
       await button("Export CSV");
       const download = p.waitForEvent("download");
@@ -470,6 +479,8 @@ async function run() {
     await propertyFilter.selectOption("p0");
     await p.getByLabel("Tenant status").selectOption("Active");
     await button("View details for Maya Chen");
+    await dismissOutside();
+    await button("View details for Maya Chen");
     assert.match(await p.locator("dialog").innerText(), /USD\s200\.00/);
     await button("Record payment");
     assert.equal(await field("agreement").inputValue(), "a0");
@@ -478,6 +489,7 @@ async function run() {
     await button("Add tenant");
     await field("name").fill("Test tenant");
     await field("phone").fill("+1 (555) 123-4567");
+    await p.getByLabel("Occupation (optional)").fill(" Student ");
     await button("Save tenant");
     await search.fill("555123");
     await p.getByLabel("Tenant status").selectOption("No agreement");
@@ -491,6 +503,8 @@ async function run() {
     await p.setViewportSize({ width: 320, height: 740 });
     await button("Actions for Test tenant");
     await button("Edit tenant");
+    assert.equal(await field("occupation").inputValue(), "Student");
+    await field("occupation").fill("Teacher");
     const longEmail = "long.tenant.contact.address@example.org";
     await field("email").fill(longEmail);
     await button("Save");
@@ -498,6 +512,7 @@ async function run() {
     await p.getByText(longEmail, { exact: true }).waitFor();
     await check();
     await button("Test tenant");
+    await p.locator("dialog").getByText("Teacher", { exact: true }).waitFor();
     assert.ok(await p.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
     await button("Create agreement");
     assert.equal(await field("tenant").locator("option:checked").innerText(), "Test tenant");
@@ -1073,6 +1088,7 @@ async function run() {
     await button("Rent out");
     await field("tenant").selectOption("new");
     await field("name").fill("Taylor");
+    await field("occupation").fill("Designer");
     assert.equal(await field("room").locator("option:checked").innerText(), "Annex");
     assert.equal(await field("room").locator("option:disabled").filter({hasText: "Whole property"}).count(), 1);
     await field("amount").fill("350");
@@ -1087,6 +1103,7 @@ async function run() {
     await p.getByRole("heading", { name: /Taylor/ }).waitFor();
     const portfolio = await p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data);
     assert.equal(portfolio.tenants.length, 2);
+    assert.equal(portfolio.tenants[1].occupation, "Designer");
     assert.equal(portfolio.agreements[1].tenant, portfolio.tenants[1].id);
     assert.deepEqual(portfolio.entries.map(e => e.amount), [40000, 70000]);
     assert.match(await moveIn.innerText(), /Upcoming/);

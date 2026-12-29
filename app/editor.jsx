@@ -283,9 +283,10 @@ export default function Editor({
   const rooms = k === "Agreement" ? roomOptions(db, v.property, v.start, v.end) : [];
   const unavailable = rooms.some(([id, , blocked]) => id === v.room && blocked);
   const contact = <>
-    {field("name", "Full name")}
+    {field("name", "Tenant's full name")}
     {field("email", "Email (optional)", "email", v.email, true)}
     {field("phone", "Phone (optional)", "tel", v.phone, true)}
+    {field("occupation", "Occupation (optional)", "text", v.occupation, true)}
   </>;
   const target = compact && accounts.charges.find((c) => c.id === v.target);
   const held = accounts.held[v.agreement] || 0;
@@ -532,6 +533,7 @@ export default function Editor({
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
+    if (f.occupation) f.occupation = f.occupation.trim();
     for (const input of e.target.querySelectorAll("input[data-amount]")) {
       f[input.name] = input.dataset.amount;
     }
@@ -580,7 +582,7 @@ export default function Editor({
       if (table === "bills" && x.id) checkBillChange(x, db.entries);
       const id = x.id || crypto.randomUUID();
       const newTenant = k === "Agreement" && f.tenant === "new"
-        ? { id: crypto.randomUUID(), name: f.name.trim(), phone: f.phone, email: f.email } : null;
+        ? { id: crypto.randomUUID(), name: f.name.trim(), phone: f.phone, email: f.email, occupation: f.occupation } : null;
       let row = { ...x, ...f, id },
         summary = null;
       if (k === "Room") {
@@ -777,6 +779,7 @@ export default function Editor({
   return (
     <dialog
       ref={ref}
+      closedby="any"
       aria-labelledby="editor-title"
       onCancel={(e) => {
         e.preventDefault();

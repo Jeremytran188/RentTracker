@@ -383,6 +383,7 @@ function DemoTask({ children, dismiss }) {
   return (
     <dialog
       ref={ref}
+      closedby="any"
       className="demo-guide"
       aria-labelledby="task-title"
       onCancel={(event) => {
@@ -1421,7 +1422,7 @@ function Portfolio({
           {...{ filters, today, scopedCharges, visibleCharges, selected, accounts, historyRows, history, exportButton, panel, chargeList }} />}
         {reporting && !needsSetup && (
           <>
-            <dialog ref={exportDialog} aria-label={tr("Export CSV")}>
+            <dialog ref={exportDialog} closedby="any" aria-label={tr("Export CSV")}>
               <header>
                 <h2>{tr("Export CSV")}</h2>
                 <button aria-label={tr("Close export")} onClick={() => exportDialog.current.close()}><X /></button>

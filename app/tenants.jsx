@@ -44,11 +44,12 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
     )) : <p>{tr("No transactions yet.")}</p>;
   }
   return (
-    <dialog className={styles.drawer} ref={dialog} aria-labelledby="tenant-name" onCancel={close}>
+    <dialog className={styles.drawer} ref={dialog} closedby="any" aria-labelledby="tenant-name" onCancel={close}>
       <header>
         <h2 id="tenant-name">{tenant.name}</h2>
         <button onClick={close} aria-label={tr("Close tenant details")}><X size={20} /></button>
       </header>
+      {tenant.occupation && <p>{tenant.occupation}</p>}
       <Status row={row} />
       <Contact tenant={tenant} />
       <div className={styles.buttons}>
