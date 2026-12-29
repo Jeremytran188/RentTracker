@@ -4,10 +4,12 @@ import { decimal, money } from "./currency.mjs";
 import { CurrencyInput } from "./currency-input";
 import { Photos } from "./handover.jsx";
 import { tr, calendarDate } from "./i18n.mjs";
-import { activeBill, categories, inventoryPurchase, reimbursement, statuses, workRecord } from "./work.mjs";
+import { activeBill, categories, expenseCategories, inventoryPurchase, reimbursement, repeats, statuses, voidExpense, workRecord } from "./work.mjs";
 import styles from "./work.module.css";
 
-function initial({ item = {}, defaults = {}, kind }, db, today) {
+function initial({ item: saved = {}, defaults = {}, kind }, db, today) {
+  // A provider bill or repeating expense fills in a new record that hasn't been saved yet.
+  const item = defaults.prefill || saved;
   const source = db.requests.find(r => r.id === (defaults.request || item.request));
   const lease = db.agreements.find(a => a.id === (item.agreement || defaults.agreement || source?.agreement));
   const room = db.rooms.find(r => r.id === (item.room || defaults.room || lease?.room || source?.room));
@@ -21,7 +23,7 @@ function initial({ item = {}, defaults = {}, kind }, db, today) {
     estimate: item.estimate == null ? "" : decimal(item.estimate, item.currency),
     amount: item.amount ? decimal(item.amount, item.currency) : "",
     share: item.share ? decimal(item.share, item.currency) : "",
-    paid: item.id ? !!item.paid : true, date: item.paid || today,
+    paid: item.id ? !!item.paid : item.paid ?? true, date: (item.id ? item.paid : item.date) || today, reason: "",
     due: kind === "Reimbursement" ? today : item.due || "",
   };
 }
@@ -41,7 +43,7 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
   const update = delta => set(prev => ({ ...prev, ...delta }));
   const currency = db.properties.find(p => p.id === v.property)?.currency || "USD";
   const linked = request && item.id && db.expenses.some(e => e.request === item.id);
-  const fixed = expense && (v.request || activeBill(db, item)) || item.source || item.inventoryItem;
+  const fixed = expense && (v.request || v.bill || activeBill(db, item)) || item.source || item.inventoryItem;
   const showRental = request || v.tenant || v.agreement || v.responsibility !== "Landlord";
   const rooms = db.rooms.filter(r => !v.property || r.property === v.property);
   const leases = db.agreements.filter(a => a.id === v.agreement || (!a.cancelled &&
@@ -105,7 +107,8 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
           return;
         }
       } else {
-        const data = kind === "Reimbursement" ? reimbursement(db, item, v.agreement, v.due)
+        const data = kind === "Reimbursement" ? reimbursement(db, item, v.agreement, v.due, actor)
+          : kind === "Void expense" ? voidExpense(db, item.id, v.reason, actor, today)
           : kind === "Add to inventory" ? inventoryPurchase(db, item, v.title, today, actor)
           : workRecord(db, kind, item, v, actor, today);
         await save(data);
@@ -130,11 +133,16 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
         {select("agreement", "Agreement", leases, false, item.agreement)}
         {input("due", "Due date", "date", true)}
         <p>{tr("Confirm to charge this tenant a separate bill.")}</p>
+      </> : kind === "Void expense" ? <>
+        <p>{item.title} · <strong>{money(item.amount, item.currency)}</strong></p>
+        <p>{tr("Voiding removes this expense from all totals. The record stays in the list.")}</p>
+        {input("reason", "Correction reason", "text", true)}
       </> : kind === "Add to inventory" ? <>
         <p>{tr(item.agreement ? "Handover inventory" : "Room inventory template")} · {names[item.agreement || item.room]}</p>
         {input("title", "Item name", "text", true)}
       </> : <>
         {input("title", "Title", "text", true)}
+        {v.bill && <p className="hint">{tr("This is the provider’s invoice for a bill you split between tenants.")}</p>}
         <div className={styles.grid}>
           {select("property", "Property", db.properties, false, fixed || linked)}
           {select("room", "Room", rooms, true, fixed || linked)}
@@ -143,7 +151,7 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
         </div>
         {request && !v.tenant && v.stage === "Viewing" && input("contact", "Prospective tenant")}
         <div className={styles.grid}>
-          {select("category", "Category", categories)}
+          {select("category", "Category", request ? categories : expenseCategories)}
           {request && select("stage", "Stage", ["Viewing", "During tenancy", "Property maintenance"])}
           {request && select("status", "Status", statuses)}
           {request && select("priority", "Priority", ["Low", "Normal", "High", "Urgent"])}
@@ -156,14 +164,18 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
           onChange={e => update({ description: e.target.value })} /></label>
         <div className={styles.grid}>
           {request ? amount("estimate", "Estimated cost") : amount("amount", "Amount")}
-          {select("responsibility", "Responsible party", ["Landlord", "Tenant", "Shared"])}
+          {select("responsibility", "Responsible party", ["Landlord", "Tenant", "Shared"], false, v.bill)}
           {expense && v.responsibility === "Shared" && amount("share", "Tenant share")}
           {expense && input("incurred", "Expense date", "date", true)}
         </div>
         {expense && <>
           {v.responsibility === "Tenant" && check("direct", "Tenant pays supplier directly")}
           {check("paid", "Paid")}
-          {v.paid && input("date", "Payment date", "date", true)}
+          <div className={styles.grid}>
+            {v.paid ? input("date", "Payment date", "date", true) : input("due", "Invoice due date (optional)", "date")}
+            {!v.request && !v.bill && select("repeat", "Repeats (optional)", repeats, true)}
+          </div>
+          {v.repeat && <p className="hint">{tr("You’ll be reminded to record the next one. Nothing is added automatically.")}</p>}
           {v.responsibility !== "Landlord" && <p className="hint">{tr("Saving an expense does not bill the tenant.")}</p>}
         </>}
         {request && input("note", "Add note")}
@@ -175,7 +187,7 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
         {sharing && item.portal && !url && <button disabled={busy} value="revoke">{tr("Revoke link")}</button>}
         <button type="button" disabled={busy} onClick={close}>{tr(url ? "Done" : "Cancel")}</button>
         {!url && <button className="primary" disabled={busy || processing || (kind === "Reimbursement" && !leases.length)}>{tr(sharing
-          ? item.portal ? "Replace link" : "Create link" : kind === "Reimbursement" ? "Confirm" : "Save")}</button>}
+          ? item.portal ? "Replace link" : "Create link" : kind === "Reimbursement" ? "Confirm" : kind === "Void expense" ? kind : "Save")}</button>}
       </footer>
     </form>
   </dialog>;

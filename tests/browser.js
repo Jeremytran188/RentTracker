@@ -10,9 +10,13 @@ async function run() {
     await p.goto(process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000", { timeout: 30000 });
     const charts = p.getByRole("region", { name: "Report charts" });
     const checkCharts = async () => {
-      assert.equal(await charts.locator("article").count(), 3);
+      const cards = (await charts.locator("article h2").allInnerTexts()).map(title => title.split(" · ")[0]);
+      // Months are compared when there is more than one, and categories need a paid expense.
+      assert.deepEqual(cards.filter(title => !["By month", "Expenses by category"].includes(title)),
+        ["Rent expected vs. covered", cards[1], "By property"]);
+      assert.match(cards[1], /rent received/i);
       assert.equal(await charts.locator("polyline").count(), 1);
-      assert.match(await charts.innerText(), /Rent received by property/);
+      assert.match(await charts.innerText(), /By property/);
       assert.ok(await charts.locator("article").evaluateAll((cards) =>
         cards.every((card) => card.scrollWidth <= card.clientWidth)));
     };
@@ -121,8 +125,8 @@ async function run() {
         if (p.viewportSize().width <= 960) await follow("Menu");
         await follow("Dashboard");
       }
-      assert.match(await instructions.innerText(), /You recorded [\d,]+\.\d{2} USD in rent\. Open Income/);
-      await follow("Income");
+      assert.match(await instructions.innerText(), /You recorded [\d,]+\.\d{2} USD in rent\. Open Income & expenses/);
+      await follow("Income & expenses");
       await p.locator('button[aria-describedby="income-hint"][data-practice]:focus').waitFor();
       assert.equal(await p.locator(".filters").count(), 0);
       if (name === "Practice tenant") {
@@ -139,16 +143,17 @@ async function run() {
       }
       const hint = await instructions.innerText();
       assert.match(hint, /Step 6 of 10/);
-      const totals = p.locator('tr[data-selected="true"] strong');
-      assert.equal(await totals.count(), 4);
-      const received = await totals.nth(1).innerText();
+      const totals = p.locator('tr[data-selected="true"]').first().locator("strong");
+      assert.equal(await totals.count(), 5);
+      const received = await totals.first().innerText();
       assert.ok(hint.includes("Rent received is " + received + ", including the " + amount + " you just recorded."));
-      assert.match(await p.locator("main thead").innerText(), /Collection rate/);
-      assert.doesNotMatch(await p.locator("main thead").innerText(), /Rent due & overdue|Bills due & unpaid|Rent covered/);
+      const headings = (await p.locator("main thead").allInnerTexts()).join("|");
+      assert.match(headings, /Net cash flow[\s\S]*Collection rate/i);
+      assert.doesNotMatch(headings, /Rent due & overdue|Bills due & unpaid|Rent covered/);
       assert.ok(hint.includes("Select Payment history to find the payment from " + name));
       await checkCharts();
       await check();
-      assert.deepEqual(await p.locator(".dashboard-tabs button").allTextContents(), ["Overview", "Income", "Outstanding"]);
+      assert.deepEqual(await p.locator(".dashboard-tabs button").allTextContents(), ["Overview", "Income & expenses", "Outstanding"]);
       await follow("Payment history");
       assert.ok(await p.locator(".history-row").count() >= 1);
       assert.ok(!await p.evaluate(() => history.state.rental.filters.tenant));
@@ -195,7 +200,7 @@ async function run() {
     assert.equal(await p.locator(".line").count(), 1);
     assert.match(await p.locator(".line").innerText(), /Maya Chen[\s\S]*520.00/);
     await button("Dashboard");
-    await button("Income");
+    await button("Income & expenses");
     assert.equal(await p.getByLabel("Period", { exact: true }).inputValue(), "This month");
     await p.getByLabel("Period", { exact: true }).selectOption("All dates");
     await button("Filters");
@@ -254,7 +259,7 @@ async function run() {
     const dashboardProperty = p.locator(".dashboard-property");
     await dashboardProperty.selectOption("p0");
     assert.equal(await breakdown.count(), 0);
-    await button("Income");
+    await button("Income & expenses");
     await button("Filters");
     assert.equal(await p.getByLabel("Property", { exact: true }).count(), 1);
     await p.getByLabel("Tenant", { exact: true }).selectOption("t0");
@@ -270,7 +275,8 @@ async function run() {
     assert.equal(await p.locator(".filter-bar").count(), 0);
     assert.equal(await p.getByRole("button", { name: "Export CSV" }).count(), 0);
     assert.deepEqual((await p.locator(".metric strong").allTextContents()).slice(0,3),
-      ["USD\u00a0520.00", "USD\u00a0550.00", "USD\u00a0180.00"]);
+      ["USD\u00a0520.00", "USD\u00a0550.00", "USD\u00a00.00"]);
+    assert.match(await p.locator(".metric").nth(2).innerText(), /USD\s180\.00 due later/);
     assert.match(await p.locator(".occupancy").innerText(), /2 of 3/);
     assert.equal(await p.locator(".move-out-row").count(), 0);
     assert.equal(await p.locator(".recent-payment").count(), 2);
@@ -391,7 +397,7 @@ async function run() {
     await button("Current balances");
     await button("Filters");
     await filter("Tenant").selectOption("t0");
-    await p.getByText("No prepaid rent, unallocated credit or deposits held.").waitFor();
+    await p.getByText("No prepaid rent, advance credit or deposits held.").waitFor();
     await p.getByText(/Room occupancy · 1 of 1/).waitFor();
     await button("Outstanding");
     await button("Filters");
@@ -408,7 +414,7 @@ async function run() {
       await p.locator("dialog[open]").getByRole("button", { name }).click();
       assert.equal((await download).suggestedFilename(), filename);
     }
-    await button("Income");
+    await button("Income & expenses");
     const period = p.getByRole("combobox", { name: "Period", exact: true });
     await period.selectOption({ label: "Last month" });
     assert.equal(await p.getByLabel("To", { exact: true }).count(), 0);
@@ -443,7 +449,10 @@ async function run() {
     for (const k of ["start", "end", "due"]) await field(k).fill(today);
     await field("sharea0").check();
     await field("sharea3").check();
+    await field("provider").selectOption("paid");
+    assert.equal(await field("providerAmount").getAttribute("data-amount"), "180");
     await button("Review");
+    assert.match(await p.locator("dialog[open]").first().innerText(), /Expense · USD\s180\.00 · Paid/);
     await button("Confirm");
     await p.locator(".line .icon").first().click();
     assert.equal(await field("kind").inputValue(), "Bill");
@@ -703,10 +712,15 @@ async function run() {
     await actions();
     await button("Duplicate bill");
     await field("amount").fill("210");
+    await field("provider").selectOption("unpaid");
+    // The provider amount follows the bill until it's changed.
+    await field("amount").fill("210.00");
+    assert.equal(Number(await field("providerAmount").getAttribute("data-amount")), 210);
     await button("Review");
     assert.match(await p.locator(".preview").innerText(), /USD\s210\.00/);
     await button("Confirm");
     await p.getByText("Full bill USD\u00a0210.00").waitFor();
+    await p.getByText("Provider invoice USD\u00a0210.00 · Unpaid").waitFor();
     await actions();
     await button("Cancel bill");
     await field("reason").fill("Incorrect meter reading");
@@ -774,10 +788,10 @@ async function run() {
     await finishTour();
     await p.goBack();
     await button("Filters");
-    await button("Income");
+    await button("Income & expenses");
     await openAdvanced();
     await cutoff.fill("2000-01-01");
-    assert.equal(await p.locator('tr[data-selected="true"] strong').nth(1).innerText(), "USD\u00a00.00");
+    assert.equal(await p.locator('tr[data-selected="true"] strong').first().innerText(), "USD\u00a00.00");
     await button("Overview");
     await p.locator(".occupancy").waitFor();
     await button("Current balances");

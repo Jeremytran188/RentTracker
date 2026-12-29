@@ -1,8 +1,9 @@
 import { tr, locale } from "./i18n.mjs";
 import { useLayoutEffect, useRef, useState } from "react";
-import { scale, groupedMoney } from "./currency.mjs";
+import { scale } from "./currency.mjs";
 import { money as formatAmount } from "./ledger.mjs";
 import { agingTotals, reportData } from "./report-data.mjs";
+import { cashFlow } from "./cash-flow.mjs";
 import styles from "./report-charts.module.css";
 
 function Trend({ rows, currency, line = false, daily = false }) {
@@ -65,7 +66,7 @@ function Trend({ rows, currency, line = false, daily = false }) {
   );
 }
 
-function Ranking({ currency, originals, title, hint, rows, empty, onSelect, selectedId }) {
+function Ranking({ currency, title, hint, rows, empty, onSelect, selectedId }) {
   const max = Math.max(1, ...rows.map(row => row.amount));
   return <article>
     <h2>{title} · {currency}</h2>
@@ -74,10 +75,32 @@ function Ranking({ currency, originals, title, hint, rows, empty, onSelect, sele
     <ul>
       {rows.map(({ id, name, amount }) => <li key={id}>
         <div>{onSelect ? <button className={styles.tenant} aria-expanded={selectedId === id}
-          onClick={() => onSelect(id)}>{name}</button> : name}<strong>{originals?.has(id) && <small>{originals.get(id)} · </small>}{formatAmount(amount, currency)}</strong></div>
+          onClick={() => onSelect(id)}>{name}</button> : name}<strong>{formatAmount(amount, currency)}</strong></div>
         <div className={styles.track}><div style={{ width: amount / max * 100 + "%" }} /></div>
       </li>)}
     </ul>
+  </article>;
+}
+
+function FlowTable({ title, hint, rows, currency, label, originals }) {
+  const columns = [["rent", tr("Rent received")], ["bills", tr("Bills received")], ["deposits", tr("Deposits kept")],
+    ["expenses", tr("Expenses")], ["net", tr("Net cash flow")]];
+  return <article>
+    <h2>{title} · {currency}</h2>
+    <p>{hint}</p>
+    {!rows.length ? <p className={styles.empty}>{tr("No income or expenses in this period.")}</p> :
+      <div className={styles.comparison + " " + styles.flow}>
+        <table>
+          <thead><tr><th scope="col">{label}</th>{columns.map(([key, text]) => <th key={key} scope="col">{text}</th>)}</tr></thead>
+          <tbody>{rows.map(row => <tr key={row.id}>
+            <th scope="row">{row.name || row.label}</th>
+            {columns.map(([key, text]) => <td key={key} data-label={text}>
+              <strong data-negative={row[key] < 0 || undefined}>{formatAmount(row[key], currency)}</strong>
+              {key === "net" && originals?.has(row.id) && <small>{originals.get(row.id)}</small>}
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>}
   </article>;
 }
 
@@ -89,7 +112,7 @@ function metricValue(row, key) {
   }).format(row[key]);
 }
 
-export function ReportSummary({ tab, totals, currency, onSelect, history, guideCurrency, comparison, today, asOf, date, filters }) {
+export function ReportSummary({ tab, totals, currency, onSelect, history, expenseList, guideCurrency, comparison, today, asOf, date, filters }) {
   const tableRef = useRef(null);
   useLayoutEffect(() => {
     const box = tableRef.current;
@@ -103,14 +126,16 @@ export function ReportSummary({ tab, totals, currency, onSelect, history, guideC
     else if (row.bottom > bounds.bottom) box.scrollTop += row.bottom - bounds.bottom;
   }, [currency, totals.length]);
   const columns = tab === "Today" ? [
-    ["prepaid", tr("Prepaid rent")], ["credit", tr("Unallocated credit")], ["held", tr("Deposit held")],
+    ["prepaid", tr("Prepaid rent")], ["credit", tr("Advance credit")], ["held", tr("Deposit held")],
   ] : tab === "Outstanding" ? [
     ["overdue", tr("Overdue rent")],
     ["due", asOf === today ? tr("Rent due today") : tr("Rent due on {{date}}", { date: date(asOf) })],
     ["bills", tr("Unpaid bills")], ["outstanding", tr("Total outstanding")],
+  ] : tab === "Income" ? [
+    ["received", tr("Rent received")], ["billsReceived", tr("Bills received")], ["kept", tr("Deposits kept")],
+    ["spent", tr("Expenses")], ["net", tr("Net cash flow")],
   ] : [
-    ["expected", tr("Expected rent")], ["received", tr("Rent received")],
-    ["rate", tr("Collection rate")],
+    ["expected", tr("Expected rent")], ["rate", tr("Collection rate")],
     ["change", comparison?.monthly && filters.from.slice(0, 7) === today.slice(0, 7)
       ? tr("Receipts vs. last month") : tr("Receipts vs. previous period")],
   ];
@@ -118,20 +143,22 @@ export function ReportSummary({ tab, totals, currency, onSelect, history, guideC
   if (totals.length === 1 && tab !== "Today") return (
     <div className="summary rent-summary">
       {columns.map(([key, label]) => <span key={key}>{label}
-        <strong>{metricValue(totals[0], key)}</strong>
-        {key === "received" && history}
+        <strong data-negative={(key === "net" && totals[0].net < 0) || undefined}>{metricValue(totals[0], key)}</strong>
+        {key === "received" && history}{key === "spent" && expenseList}
       </span>)}
     </div>
   );
   const multiple = totals.length > 1;
+  // The collection table follows the currency chosen in the cash flow table above it.
+  const selectable = multiple && tab !== "Collection";
   return <div className={styles.summary}>
     <div className={styles.toolbar}>
-      {multiple && <label>{tr("Currency")}
+      {selectable && <label>{tr("Currency")}
         <select value={currency} data-practice={guideCurrency || undefined} onChange={event => onSelect(event.target.value)}>
           {totals.map(row => <option key={row.currency} value={row.currency}>{row.currency}</option>)}
         </select>
       </label>}
-      {history}
+      {history}{expenseList}
     </div>
     <div className={styles.comparison} ref={tableRef}>
       <table>
@@ -140,10 +167,10 @@ export function ReportSummary({ tab, totals, currency, onSelect, history, guideC
         </tr></thead>
         <tbody>
           {totals.map(row => <tr key={row.currency} data-selected={row.currency === currency}>
-            <th scope="row">{multiple ? <button aria-pressed={row.currency === currency}
+            <th scope="row">{selectable ? <button aria-pressed={row.currency === currency}
               onClick={() => onSelect(row.currency)}>{row.currency}</button> : row.currency}</th>
             {columns.map(([key, label]) => <td key={key} data-label={label}>
-              <strong>{metricValue(row, key)}</strong>
+              <strong data-negative={(key === "net" && row.net < 0) || undefined}>{metricValue(row, key)}</strong>
             </td>)}
           </tr>)}
         </tbody>
@@ -154,16 +181,13 @@ export function ReportSummary({ tab, totals, currency, onSelect, history, guideC
 
 function FinancialCharts(props) {
   const [offset, setOffset] = useState(0);
-  const { rows, daily, earlier, tenants, properties } = reportData(props, offset);
+  const { rows, daily, earlier, tenants, properties, categories } = reportData(props, offset);
   const { tab, balances, index, names, date, asOf, currency } = props;
-  const originals = new Map();
-  for (const e of props.receipts) {
-    if (!e.original || e.original.currency === currency || e.voided || e.kind !== "Rent") continue;
-    const id = index[index[e.agreement].room].property;
-    if (!originals.has(id)) originals.set(id, []);
-    originals.get(id).push(e.original);
-  }
-  for (const [id, items] of originals) originals.set(id, groupedMoney(items));
+  // Converted reports also show each property's result in its own currency.
+  const converted = rows => rows.filter(e => e.original && e.original.currency !== currency).map(e => e.original);
+  const originals = new Map(Array.from(
+    cashFlow(converted(props.receipts), converted(props.expenses), e => e.property || index[index[e.agreement].room].property),
+    ([id, { net }]) => [id, formatAmount(net, index[id].currency)]));
   const [tenant, setTenant] = useState("");
   if (tab === "Outstanding") {
     const labels = [tr("1–7 days"), tr("8–30 days"), tr("31+ days")];
@@ -203,18 +227,30 @@ function FinancialCharts(props) {
       <Trend currency={currency} rows={rows} />
       <Trend currency={currency} rows={daily || rows} line daily={!!daily} />
     </div>}
-    <Ranking currency={currency} originals={originals} title={tr("Rent received by property")} hint={tr("Direct rent receipts for the full selected period.")}
-      rows={properties} empty={tr("No rent received.")} />
+    <div className={styles.trends + " " + styles.tables}>
+      <FlowTable currency={currency} rows={properties} originals={originals} label={tr("Property")}
+        title={tr("By property")} hint={tr("Totals for the full selected period.")} />
+      {rows.length > 1 && <FlowTable currency={currency} rows={rows.toReversed()} label={tr("Month")}
+        title={tr("By month")} hint={tr("Receipts and expenses by payment date.")} />}
+      {!!categories.length && <Ranking currency={currency} title={tr("Expenses by category")}
+        hint={tr("Totals for the full selected period.")} rows={categories} />}
+    </div>
   </section>;
 }
 
 export default function ReportCharts(props) {
-  const { tab, asOf, date, comparison } = props;
+  const { tab, asOf, date, comparison, notices = [] } = props;
   return <>
     <ReportSummary {...props} />
+    {tab === "Income" && <>
+      {notices.map((notice, i) => <p key={i} className="hint">{notice}</p>)}
+      <h2 className={styles.heading}>{tr("Rent collection")}</h2>
+      <ReportSummary {...props} tab="Collection" history={null} expenseList={null} guideCurrency={false} />
+    </>}
     {tab === "Income" && <details className={styles.explanation}>
       <summary>{tr("How totals are calculated")} · {tr("As of")} {date(asOf)}</summary>
       <p>{tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}</p>
+      <p>{tr("Net cash flow is rent, bills and deposits you kept, minus expenses you paid. Deposits you still hold or returned are not included.")}</p>
       <p>{tr("Collection rate is the share of expected rent covered by payments and applied deposits.")}</p>
       <p>{comparison
         ? tr("Rent received is compared with {{from}} – {{to}}.", { from: date(comparison.from), to: date(comparison.to) })

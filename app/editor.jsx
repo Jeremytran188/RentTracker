@@ -9,7 +9,7 @@ import { useState, useRef, useLayoutEffect } from "react";
 import { moveInBalance, moveInEntries, allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
 import { cancelAgreement, validateAgreement } from "./record-lifecycle.mjs";
-import { viewingRequests, acceptViewing, isOpen } from "./work.mjs";
+import { viewingRequests, acceptViewing, isOpen, workRecord } from "./work.mjs";
 import {
   types,
   frequencies,
@@ -44,8 +44,10 @@ export default function Editor({
 }) {
   const { kind: k, item: x = {}, defaults = {} } = action;
   const [processing, setProcessing] = useState(false);
+  const creditAmount = id => id ? decimal(accounts.credits[id], db.agreements.find(a => a.id === id).currency) : "";
   const [v, setValues] = useState(() => {
       if (k === "Record both payments") return {};
+      if (k === "Refund credit") return { ...defaults, amount: creditAmount(defaults.agreement) };
       if (k === "Property") return { currency: defaultCurrency, ...x };
       if (k === "Edit conversion") return {
         conversionMode: x.fx?.actual != null ? "Actual amount" : x.fx ? "Manual rate" : "Automatic",
@@ -116,7 +118,7 @@ export default function Editor({
     first?.focus({ preventScroll: true });
     if (first?.type === "number" || first?.hasAttribute("data-amount")) first.select();
   }, [preview]);
-  const transactionForm = k === "Payment" || k === "Deposit";
+  const transactionForm = ["Payment", "Deposit", "Refund credit"].includes(k);
   const locked = k === "Property" && x.id && currencyLocked(db, x.id);
   const currency = (transactionForm ? db.agreements.find(a => a.id === v.agreement)?.currency
     : db.properties.find(p => p.id === v.property)?.currency || x.currency) || defaultCurrency;
@@ -156,6 +158,7 @@ export default function Editor({
       delete next.target;
       delete next.amount;
     }
+    if (k === "Refund credit" && name === "agreement") next.amount = creditAmount(value);
     if (name === "target" && value !== "auto") {
       const charge = accounts.charges.find((c) => c.id === value);
       next.amount = !charge
@@ -212,7 +215,7 @@ export default function Editor({
             {...props}
             type={type}
             autoFocus={k === "Agreement" && name === "name" && !!v.tenant}
-            {...(name === "date" ? { max: today } : {})}
+            {...(name === "date" || name === "providerDate" ? { max: today } : {})}
           />
         )}
       </label>
@@ -270,6 +273,7 @@ export default function Editor({
         </label>}
     </>}
   </>;
+  const creditors = db.agreements.filter(a => accounts.credits[a.id] > 0);
   const paymentDetails = (
     <>
       {field("date", "Transaction date", "date", today)}
@@ -371,7 +375,16 @@ export default function Editor({
     "Cancel bill": <>
       <p>{x.label || tr(x.kind)} · {names[x.property]} · {money(x.amount || 0)}</p>
       <p>{tr("Cancellation removes the charges from all balances and keeps the bill in the cancelled list.")}</p>
+      {db.expenses.some(e => e.bill === x.id && !e.voided) && <p>{tr("The provider expense stays. Void it in Expenses if you no longer owe it.")}</p>}
       {field("reason", "Cancellation reason")}
+    </>,
+    "Refund credit": <>
+      {field("agreement", "Tenant and room", creditors.map(a => [a.id, names[a.id] + " · " + formatAmount(accounts.credits[a.id], a.currency)]))}
+      <p className="hint">{tr("Record money you returned after a tenant overpaid rent. It lowers rent received on the refund date.")}</p>
+      {amount}
+      {paymentDetails}
+      {field("reference", "Reference (optional)", "text", "", true)}
+      {note}
     </>,
     "Edit conversion": <><p>{names[x.agreement]} · {money(x.amount)} · {date(x.date)}</p>{conversion}</>,
     Property: (
@@ -513,6 +526,18 @@ export default function Editor({
               field("part" + a.id, "Share ({{currency}})", "number")}
           </div>
         ))}
+        {!x.id && <>
+          <h3>{tr("Your payment to the provider")}</h3>
+          <p className="hint">{tr("Money you collect from tenants only covers this cost if the provider’s invoice is recorded as an expense too.")}</p>
+          {field("provider", "Have you paid the provider?", [
+            ["paid", tr("Yes, record it as paid")], ["unpaid", tr("Not yet, record it as unpaid")], ["none", tr("No provider invoice")],
+          ])}
+          {["paid", "unpaid"].includes(v.provider) && <div className="pair">
+            {field("providerAmount", "Provider invoice ({{currency}})", "number", v.amount)}
+            {v.provider === "paid" ? field("providerDate", "Payment date", "date", today)
+              : field("providerDue", "Invoice due date (optional)", "date", "", true)}
+          </div>}
+        </>}
       </>
     ),
     Payment: (
@@ -642,6 +667,7 @@ export default function Editor({
         "End agreement": "agreements",
         "Manage inventory": "agreements",
         "Check returns": "agreements",
+        "Refund credit": "entries",
         "Void transaction": "entries",
         "Edit conversion": "entries",
       }[k];
@@ -785,10 +811,13 @@ export default function Editor({
           split: f.split,
           amount: row.amount,
           shares,
+          ...((x.provider || f.provider === "none") && { provider: "none" }),
         };
-        summary = () => shares.map(
+        const invoice = ["paid", "unpaid"].includes(f.provider) && parseAmount(f.providerAmount);
+        summary = () => [...shares.map(
           (s) => names[s.agreement] + (s.days ? " · " + tr("day", { count: s.days }) : "") + " · " + money(s.amount),
-        );
+        ), invoice && tr("Expense") + " · " + money(invoice) + " · " + (f.provider === "paid"
+          ? tr("Paid") + " " + date(f.providerDate) : tr("Unpaid"))].filter(Boolean);
       }
       if (transactionForm || k === "Edit conversion") {
         if (!transactionForm) row = { ...db.entries.find(e => e.id === x.id) };
@@ -804,6 +833,11 @@ export default function Editor({
         row = { ...x, voided: f.reason.trim(), voidDate: today };
       if (transactionForm) {
         row.created = Date.now();
+        if (k === "Refund credit") {
+          row.kind = "Refund";
+          if (!row.amount || row.amount > accounts.credits[row.agreement])
+            throw Error("The refund exceeds the advance credit. Check dates and amounts.");
+        }
         if (row.target === "auto") row.target = "";
         if (needsTarget && !row.target)
           throw Error("Choose an outstanding charge.");
@@ -827,6 +861,13 @@ export default function Editor({
           ? db[table].map((r) => (r.id === id ? row : r))
           : [...db[table], row],
       };
+      if (k === "Bill" && ["paid", "unpaid"].includes(f.provider)) {
+        data.expenses = workRecord(data, "Expense", {}, {
+          bill: id, property: row.property, title: row.label || tr(row.kind), amount: f.providerAmount,
+          category: row.kind === "Custom" ? "Other" : "Utilities", responsibility: "Landlord",
+          incurred: row.end < today ? row.end : today, paid: f.provider === "paid", date: f.providerDate, due: f.providerDue,
+        }, actor, today).expenses;
+      }
       if (newTenant) data.tenants = [...db.tenants, newTenant];
       if (k === "Agreement" && viewing.length) {
         const ids = viewing.filter(r => f["work-" + r.id]).map(r => r.id);

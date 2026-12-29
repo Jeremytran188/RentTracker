@@ -42,8 +42,8 @@ async function run() {
       await select.selectOption(code);
       await wait(code);
       const dict = Object.assign({}, ...Object.values(require("../app/locales/" + code + ".json")));
-      for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Payments","Bills","Deposits","Settings"].entries()) {
-        await nav.nth(i).click();
+      for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Payments","Bills","Deposits","Requests","Expenses","Settings"].entries()) {
+        await page.locator("nav").getByRole("button", { name: dict[name], exact: true }).click();
         await page.getByRole("heading", { name: dict[name], exact: true, level: 1 }).waitFor();
         if (name === "Settings") {
           assert.equal(await select.count(), 1);
@@ -71,7 +71,7 @@ async function run() {
             assert.ok(await page.locator(".fx-options input").first().evaluate(input =>
               input.scrollWidth <= input.clientWidth));
             const tabs = page.locator(".dashboard-tabs button");
-            assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income", "Outstanding"].map(key => dict[key]));
+            assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income & expenses", "Outstanding"].map(key => dict[key]));
             assert.equal(await tabs.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size), 1);
             for (const tab of [1, 2, 0]) {
               await tabs.nth(tab).click();

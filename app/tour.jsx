@@ -10,8 +10,8 @@ const lessons = [
   ["Properties", "Rent out"],
   ["Tenant", "+ Create new tenant", "Rental terms", "Utilities and bills", "Review", "Confirm"],
   ["Agreements", "Record rent", "Save"],
-  ["Dashboard", "Income", "Rent received", "Payment history"],
-  ["Income", "Payment history", "Details"],
+  ["Dashboard", "Income & expenses", "Rent received", "Payment history"],
+  ["Income & expenses", "Payment history", "Details"],
   ["Dashboard", "Overdue rent", "Record", "Save"],
   ["Settings", "Shared access", "Managers of my portfolio"],
 ];

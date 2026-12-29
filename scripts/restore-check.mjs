@@ -13,12 +13,14 @@ try {
     create schema auth;
     create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;`);
-  for (const name of ["001_portfolios", "002_shared_access", "003_email_reminders", "005_currency", "007_record_lifecycle", "008_requests"]) {
+  for (const name of ["001_portfolios", "002_shared_access", "003_email_reminders", "005_currency", "007_record_lifecycle", "008_requests", "009_expense_records"]) {
     await db.exec(await sql("migrations/" + name + ".sql"));
   }
   // The snapshot already contains historical events and recycle bin timestamps.
   // Only the isolated importer skips transition checks. Link and overlap checks stay on.
-  await db.exec("alter table portfolios disable trigger guard_portfolio_records");
+  const history = action => db.exec(`alter table portfolios ${action} trigger guard_portfolio_records;
+    alter table portfolios ${action} trigger guard_expenses`);
+  await history("disable");
   const counts = {};
   for (const [table, key] of [["auth.users", "id"], ["portfolios", "owner"],
     ["portfolio_managers", "id"], ["email_reminders", "owner"]]) {
@@ -36,7 +38,7 @@ try {
     if (!isDeepStrictEqual(restored, rows)) throw Error();
     counts[table] = rows.length;
   }
-  await db.exec("alter table portfolios enable trigger guard_portfolio_records");
+  await history("enable");
   await db.exec(await sql("check-access.sql"));
   console.log("Isolated restore and policy check passed", counts);
 } catch {

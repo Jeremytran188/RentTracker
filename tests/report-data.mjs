@@ -25,8 +25,26 @@ test("advance rent is received in January and covers February, excluding voids a
   const { rows, properties, tenants } = reportData(data);
   assert.deepEqual(rows.map(r => [r.expected, r.collected, r.received]),
     [[0, 0, 6000], [8000, 6000, 0], [0, 0, 0]]);
-  assert.deepEqual(properties, [{ id: "p", name: "Maple", amount: 6000 }]);
+  assert.deepEqual(properties, [{ id: "p", name: "Maple", rent: 6000, bills: 0, deposits: 0, expenses: 0, net: 6000 }]);
   assert.deepEqual(tenants, [{ id: "t", name: "Ada", amount: 2500 }]);
+});
+
+test("the report nets rent, bills, kept deposits and paid expenses by property, month and currency", () => {
+  const receipt = (kind, amount, date = "2026-03-02") => ({ kind, amount, date, agreement: "a", currency: "USD" });
+  const expense = (amount, more) => ({ property: "p", currency: "USD", category: "Repair", amount, paid: "2026-03-05", ...more });
+  const receipts = [receipt("Rent", 90000), receipt("Bill", 18000), receipt("Received", 50000), receipt("Deducted", 20000),
+    receipt("Returned", 30000), receipt("Refund", 10000), receipt("Rent", 7000, "2026-02-10")];
+  const expenses = [expense(20000), expense(18000, { category: "Utilities" }), expense(500, { paid: "" }),
+    expense(600, { direct: true }), expense(700, { voided: "Duplicate" }), expense(4000, { property: "q", paid: "2026-02-11" })];
+  const index = { ...data.index, q: { name: "Oak" } };
+  const { rows, properties, categories } = reportData({ ...data, index, charges: [], receipts, expenses });
+  assert.deepEqual(rows.map(r => [r.label, r.rent, r.bills, r.deposits, r.expenses, r.net]),
+    [["Feb 2026", 7000, 0, 0, 4000, 3000], ["Mar 2026", 80000, 18000, 20000, 38000, 80000]]);
+  assert.deepEqual(properties.map(p => [p.name, p.net]), [["Maple", 87000], ["Oak", -4000]]);
+  assert.deepEqual(categories.map(c => [c.id, c.amount]), [["Repair", 24000], ["Utilities", 18000]]);
+  const [cad, usd] = reportTotals("Income", ["CAD", "USD"], { charges: [], receipts, expenses });
+  assert.deepEqual([usd.received, usd.billsReceived, usd.kept, usd.spent, usd.net], [87000, 18000, 20000, 42000, 83000]);
+  assert.equal(cad.net, 0);
 });
 
 test("monthly pages include gaps and explicit future dates without double counting", () => {

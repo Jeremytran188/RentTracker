@@ -1,8 +1,9 @@
 import { tr, percentText } from "./i18n.mjs";
 import { useState } from "react";
 import { ArrowUp, ArrowUpRight, CalendarDays, ChevronDown, CircleCheck, ReceiptText, Wallet } from "lucide-react";
-import { codes, currencyTotals, money } from "./currency.mjs";
+import { codes, currencyTotals, groupedMoney, money } from "./currency.mjs";
 import { dayGap } from "./dashboard-data.mjs";
+import { cashFlow } from "./cash-flow.mjs";
 import { occupancy } from "./room-status.mjs";
 
 const count = (rows, noun) => tr(noun, { count: rows.length });
@@ -13,7 +14,7 @@ export default function Dashboard({
 }) {
   const [group, setGroup] = useState("All");
   const [balancesOpen, setBalancesOpen] = useState(false);
-  const { through, monthStart, recent, overdueRent, rentSoon, bills, collected, ending, groups } =
+  const { through, monthStart, recent, overdueRent, rentSoon, bills, laterBills, collected, ending, groups } =
     data;
   const rooms = inventory.filter(row => !property || row.room.property === property);
   const summary = occupancy(rooms);
@@ -30,10 +31,13 @@ export default function Dashboard({
   const propertyNames = new Map(currencies.map(code => [code,
     scope.filter(p => p.currency === code && p.id).map(p => names[p.id]).join(", ")]));
 
+  const shown = items => conversion ? items.map(row => conversion.get(row)) : items;
+  function received(rows) {
+    const flow = cashFlow(rows, [], row => row.currency);
+    return currencies.map(currency => ({ currency, amount: flow.get(currency)?.rent || 0 }));
+  }
   function metric(title, items, detail, filters, Icon, late = false) {
-    const field = items === collected ? "amount" : "left";
-    const rows = conversion ? items.map(row => conversion.get(row)) : items;
-    const totals = currencyTotals(rows, field, scope);
+    const totals = items === collected ? received(shown(items)) : currencyTotals(shown(items), "left", scope);
     return (
       <button className="metric" onClick={() => go("Payments", { ...filters, property })}
         data-guided={pointing && late ? "true" : undefined}>
@@ -72,8 +76,9 @@ export default function Dashboard({
       {metric("Overdue rent", overdueRent, count(overdueRent, "late charge"), overdueFilters, Wallet, true)}
       {metric("Rent due soon", rentSoon, date(today) + " – " + date(through),
         { window: "UpcomingRent", category: "Rent" }, CalendarDays)}
-      {metric("Unpaid bills", bills, count(bills, "unpaid share"),
-        { category: "Bill" }, ReceiptText)}
+      {metric("Unpaid bills", bills, count(bills, "unpaid share") + (laterBills.length
+        ? " · " + tr("{{amount}} due later", { amount: groupedMoney(shown(laterBills), "left") }) : ""),
+        { category: "Bill", ...(bills.length && { to: today }) }, ReceiptText)}
       {metric("Rent received", collected, count(collected, "payment") + " · " + tr("This month"),
         { from: monthStart, to: today, view: "history", collected: true }, CircleCheck)}
     </div>

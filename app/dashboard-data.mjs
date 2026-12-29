@@ -1,7 +1,7 @@
 import { add } from "./ledger.mjs";
+import { collectedRent } from "./cash-flow.mjs";
 
 export const dayGap = (from, to) => (Date.parse(to) - Date.parse(from)) / 86400000;
-export const collectedRent = entry => entry.kind === "Rent" && !entry.voided;
 
 export function dashboardData(charges, payments, agreements, today) {
   const through = add(today, 7);
@@ -15,7 +15,9 @@ export function dashboardData(charges, payments, agreements, today) {
     through, monthStart, recent,
     overdueRent: overdue.filter(c => c.type === "Rent"),
     rentSoon: due.filter(c => c.type === "Rent" && c.due >= today),
-    bills: open.filter(c => c.type === "Bill"),
+    // Same rule as Outstanding: a bill counts as unpaid once it is due.
+    bills: open.filter(c => c.type === "Bill" && c.due <= today),
+    laterBills: open.filter(c => c.type === "Bill" && c.due > today),
     collected: recent.filter(e => collectedRent(e) && e.date >= monthStart),
     ending: agreements.filter(a => !a.cancelled && a.end >= today && a.end <= endLimit)
       .sort((a, b) => a.end.localeCompare(b.end)),

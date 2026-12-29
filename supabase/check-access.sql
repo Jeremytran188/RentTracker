@@ -1,4 +1,4 @@
--- Run as postgres after migration 007. Missing objects also fail the check.
+-- Run as postgres after migration 009. Missing objects also fail the check.
 do $$
 declare
   target regclass;
@@ -43,6 +43,9 @@ begin
     or has_function_privilege('authenticated','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
     or not has_function_privilege('service_role','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
   then raise exception 'Check request protection and tenant link grants'; end if;
+  if not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
+      and tgname='guard_expenses' and tgenabled in ('O','A'))
+  then raise exception 'Check expense protection'; end if;
   if has_function_privilege('anon','public.shared_portfolios()','EXECUTE')
      or has_function_privilege('anon','public.accept_portfolio(uuid)','EXECUTE')
      or has_function_privilege('anon','public.reminder_recipients(uuid)','EXECUTE')

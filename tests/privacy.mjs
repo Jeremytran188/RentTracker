@@ -24,6 +24,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/006_web_push.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/007_record_lifecycle.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/008_requests.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/009_expense_records.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",

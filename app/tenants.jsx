@@ -2,6 +2,7 @@ import { tr, transactionName } from "./i18n.mjs";
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { groupedMoney } from "./currency.mjs";
+import { depositKinds, signedAmount } from "./cash-flow.mjs";
 import { money } from "./ledger.mjs";
 import { tenantDirectory, matchesTenant } from "./tenant-directory.mjs";
 import { Actions } from "./properties";
@@ -33,14 +34,14 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
   const { tenant, agreements, amounts } = row;
   const locations = new Map(agreements.map(a => [a.id, names[a.room]]));
   const entries = accounts.entries.filter(e => locations.has(e.agreement) && !e.voided);
-  const payments = entries.filter(e => ["Rent", "Bill", "Applied"].includes(e.kind));
-  const deposits = entries.filter(e => !["Rent", "Bill"].includes(e.kind));
+  const payments = entries.filter(e => ["Rent", "Bill", "Applied", "Refund"].includes(e.kind));
+  const deposits = entries.filter(e => depositKinds.includes(e.kind));
   const visit = (page, extra) => go(page, { tenant: tenant.id, ...extra });
   function recent(list) {
     return list.length ? list.slice(0, 3).map(e => (
       <div className={styles.line} key={e.id}>
         <span>{transactionName(e)} · {date(e.date)}<small>{locations.get(e.agreement)}</small></span>
-        <strong>{money(e.amount, e.currency)}</strong>
+        <strong>{money(signedAmount(e), e.currency)}</strong>
       </div>
     )) : <p>{tr("No transactions yet.")}</p>;
   }

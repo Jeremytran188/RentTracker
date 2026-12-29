@@ -102,7 +102,7 @@ try {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.reload();
     await click("Dashboard");
-    await click("Income");
+    await click("Income & expenses");
     const received = page.locator(".summary > span").filter({ hasText: "Rent received" }).locator("strong");
     await received.waitFor();
     assert.equal(await received.innerText(), "USD\u00a0520.00");

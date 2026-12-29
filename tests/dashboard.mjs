@@ -10,7 +10,8 @@ test("Dashboard separates rent and bills and includes today plus the next seven 
   const data = dashboardData([late, bill, today, last, charge("2027-01-09"), laterBill,
     charge("2026-12-30", "Rent", 0)], [], [], "2027-01-01");
   assert.deepEqual(data.overdueRent, [late]);
-  assert.deepEqual(data.bills, [bill, laterBill]);
+  assert.deepEqual(data.bills, [bill]);
+  assert.deepEqual(data.laterBills, [laterBill]);
   assert.deepEqual(data.rentSoon, [today, last]);
   assert.deepEqual(data.groups, { All: [late, bill, today, last], Overdue: [late, bill],
     "Due today": [today], Upcoming: [last] });

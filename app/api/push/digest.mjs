@@ -1,6 +1,7 @@
 import { codes, currencyTotals, money, withCurrencies } from "../../currency.mjs";
 import { add, ledger } from "../../ledger.mjs";
-import { collectedRent, dayGap } from "../../dashboard-data.mjs";
+import { dayGap } from "../../dashboard-data.mjs";
+import { collectedRent } from "../../cash-flow.mjs";
 import { periods, reportTotals, snapshot } from "../../report-data.mjs";
 import { moveInBalance } from "../../rental-workflows.mjs";
 import { preference, translator } from "../../i18n.mjs";

@@ -80,6 +80,24 @@ export function split(total, shares) {
     throw Error("Positive shares must add up to the total.");
   return amounts;
 }
+// A refund hands back money from the latest unassigned rent payments. Reserving it before
+// allocation stops rent that falls due later from claiming the same money again.
+function refunds(entries) {
+  const reserved = new Map();
+  for (const refund of entries) {
+    if (refund.voided || refund.kind !== "Refund") continue;
+    let left = refund.amount;
+    for (const e of entries.toReversed()) {
+      if (!left) break;
+      if (e.agreement !== refund.agreement || e.voided || e.kind !== "Rent" || e.target || e.date > refund.date) continue;
+      const amount = Math.min(left, e.amount - (reserved.get(e) || 0));
+      reserved.set(e, (reserved.get(e) || 0) + amount);
+      left -= amount;
+    }
+    if (left) throw Error("The refund exceeds the advance credit. Check dates and amounts.");
+  }
+  return reserved;
+}
 export function ledger(db, horizon) {
   // A date filter must never hide a charge that already has a payment.
   const through = {};
@@ -116,9 +134,11 @@ export function ledger(db, horizon) {
     credits = {},
     entries = [];
   for (const a of db.agreements) held[a.id] = credits[a.id] = 0;
-  for (const e of [...db.entries].sort(
+  const dated = [...db.entries].sort(
     (a, b) => a.date.localeCompare(b.date) || a.created - b.created,
-  )) {
+  );
+  const refunded = refunds(dated);
+  for (const e of dated) {
     const currency = units.get(e.agreement);
     if (e.currency && e.currency !== currency) throw Error("Currency mismatch.");
     const row = { ...e, currency, allocations: [] };
@@ -133,7 +153,7 @@ export function ledger(db, horizon) {
         "Deposit balance would be negative. Check dates and amounts.",
       );
     if (!["Rent", "Bill", "Applied"].includes(e.kind)) continue;
-    let left = e.amount;
+    let left = e.amount - (refunded.get(e) || 0);
     for (const c of charges) {
       if (!left) break;
       if (

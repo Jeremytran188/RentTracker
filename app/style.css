@@ -1240,6 +1240,7 @@ header select {
 }
 .summary:has(.link) { align-items: start; }
 .summary .link { padding-inline: 0; }
+.summary [data-negative] { color: #b23825; }
 .preview {
   max-height: 50vh;
   overflow: auto;
@@ -1750,6 +1751,10 @@ dialog .currency-list { position: static; }
   gap: 16px;
   align-items: start;
   font-variant-numeric: tabular-nums;
+}
+/* Keep the net total on the same line as the amounts it adds up. */
+@media (min-width: 1200px) {
+  .rent-summary:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 .rent-summary > span { min-width: 0; color: var(--muted); font-size: 13px; }
 .rent-summary strong { color: var(--ink); margin-top: 4px; }

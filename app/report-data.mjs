@@ -2,7 +2,8 @@ import { conversionHeaders, conversionCells } from "./exchange.mjs";
 import { decimal } from "./currency.mjs";
 import { tr, locale, calendarDate, chargeName, roomName } from "./i18n.mjs";
 import { add, advance, ledger } from "./ledger.mjs";
-import { collectedRent, dayGap } from "./dashboard-data.mjs";
+import { dayGap } from "./dashboard-data.mjs";
+import { cashFlow, collectedRent, landlordCost, signedAmount } from "./cash-flow.mjs";
 
 export function todayBalances(agreements, { charges, credits, held }, today) {
   const rows = new Map(agreements.map(({ id, currency }) => [id, {
@@ -16,9 +17,9 @@ export function todayBalances(agreements, { charges, credits, held }, today) {
   return [...rows.values()];
 }
 
-export function reportTotals(tab, units, { charges, receipts, balances, current, previous = [], asOf }) {
+export function reportTotals(tab, units, { charges, receipts, expenses = [], balances, current, previous = [], asOf }) {
   const totals = new Map(units.map(currency => [currency, {
-    currency, received: 0, previous: 0, expected: 0, covered: 0, prepaid: 0, credit: 0, held: 0,
+    currency, received: 0, billsReceived: 0, kept: 0, spent: 0, net: 0, previous: 0, expected: 0, covered: 0, prepaid: 0, credit: 0, held: 0,
     overdue: 0, due: 0, bills: 0, outstanding: 0,
   }]));
   if (tab === "Today") {
@@ -29,12 +30,11 @@ export function reportTotals(tab, units, { charges, receipts, balances, current,
       total.held += row.held;
     }
   } else if (tab === "Income") {
-    for (const row of receipts) {
-      if (collectedRent(row)) totals.get(row.currency).received += row.amount;
+    for (const [currency, flow] of cashFlow(receipts, expenses, row => row.currency)) {
+      Object.assign(totals.get(currency), { received: flow.rent, billsReceived: flow.bills,
+        kept: flow.deposits, spent: flow.expenses, net: flow.net });
     }
-    for (const row of previous) {
-      if (collectedRent(row)) totals.get(row.currency).previous += row.amount;
-    }
+    for (const [currency, { rent }] of cashFlow(previous, [], row => row.currency)) totals.get(currency).previous = rent;
     for (const row of charges) {
       const total = totals.get(row.currency);
       total.expected += row.amount;
@@ -119,6 +119,8 @@ export function balanceRows(charges, index, asOf, converted) {
   ];
 }
 
+const noFlow = { received: 0, rent: 0, bills: 0, deposits: 0, expenses: 0, net: 0 };
+
 function monthNumber(date) {
   return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 }
@@ -127,7 +129,7 @@ function monthNumber(date) {
 function dailyReceipts(receipts, from, through) {
   const payments = new Map();
   for (const row of receipts) {
-    if (collectedRent(row)) payments.set(row.date, (payments.get(row.date) || 0) + row.amount);
+    if (collectedRent(row)) payments.set(row.date, (payments.get(row.date) || 0) + signedAmount(row));
   }
   let received = 0;
   return Array.from({ length: dayGap(from, through) + 1 }, (_, i) => {
@@ -137,13 +139,12 @@ function dailyReceipts(receipts, from, through) {
   });
 }
 
-export function reportData({ charges, receipts, index, today, filters, balances = outstanding(charges, today) }, offset = 0) {
+export function reportData({ charges, receipts, expenses = [], index, today, filters, balances = outstanding(charges, today) }, offset = 0) {
   const tenants = new Map();
-  const properties = new Map();
   const months = new Map();
   const month = (date) => {
     const id = monthNumber(date);
-    if (!months.has(id)) months.set(id, { expected: 0, collected: 0, received: 0 });
+    if (!months.has(id)) months.set(id, { expected: 0, collected: 0, ...noFlow });
     return months.get(id);
   };
   for (const c of charges) {
@@ -157,12 +158,15 @@ export function reportData({ charges, receipts, index, today, filters, balances 
     const { tenant } = index[c.agreement];
     tenants.set(tenant, (tenants.get(tenant) || 0) + c.left);
   }
-  for (const e of receipts) {
-    if (e.voided || e.kind !== "Rent") continue;
-    month(e.date).received += e.amount;
-    const { property } = index[index[e.agreement].room];
-    properties.set(property, (properties.get(property) || 0) + e.amount);
-  }
+  for (const [id, flow] of cashFlow(receipts, expenses, row => (row.paid || row.date).slice(0, 7)))
+    Object.assign(month(id), flow, { received: flow.rent });
+  const properties = Array.from(
+    cashFlow(receipts, expenses, row => row.property || index[index[row.agreement].room].property),
+    ([id, flow]) => ({ id, name: index[id].name, ...flow }),
+  ).sort((a, b) => b.net - a.net);
+  const spent = new Map();
+  for (const e of expenses) if (landlordCost(e)) spent.set(e.category, (spent.get(e.category) || 0) + e.amount);
+  const categories = Array.from(spent, ([id, amount]) => ({ id, name: tr(id), amount })).sort((a, b) => b.amount - a.amount);
   const ranked = (totals) => Array.from(totals, ([id, amount]) => ({
     id, amount, name: index[id].name,
   })).sort((a, b) => b.amount - a.amount);
@@ -183,11 +187,11 @@ export function reportData({ charges, receipts, index, today, filters, balances 
         .toLocaleDateString(locale(), { month: "short", timeZone: "UTC" }),
       label: new Date(Date.UTC(Math.floor(id / 12), id % 12, 1))
         .toLocaleDateString(locale(), { month: "short", year: "numeric", timeZone: "UTC" }),
-      expected: 0, collected: 0, received: 0, ...months.get(id),
+      expected: 0, collected: 0, ...noFlow, ...months.get(id),
     });
   }
   const { from, to } = filters;
   const daily = from && to && from <= through && from <= to && start === end
     ? dailyReceipts(receipts, from, to < through ? to : through) : null;
-  return { rows, daily, earlier: first > start, tenants: ranked(tenants), properties: ranked(properties) };
+  return { rows, daily, earlier: first > start, tenants: ranked(tenants), properties, categories };
 }

@@ -7,7 +7,8 @@ import { dayGap } from "./dashboard-data.mjs";
 import { Actions } from "./properties";
 import { SetupSteps } from "./onboarding";
 import { HandoverActions } from "./handover.jsx";
-import { isOpen } from "./work.mjs";
+import { isOpen, missingProvider, providerExpense } from "./work.mjs";
+import { depositKinds } from "./cash-flow.mjs";
 import { moveInBalance, agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
 import styles from "./rental-views.module.css";
 
@@ -197,13 +198,14 @@ export function Agreements({ requests, go, canShare, selected, usdOnly, accounts
   });
 }
 
-export function Bills({ db, accounts, filtered, matchingBills, today, names, date, filters, open, history, chargeList, blank }) {
+export function Bills({ db, accounts, filtered, matchingBills, today, names, date, filters, open, go, history, chargeList, blank, skipProvider }) {
   const rows = matchingBills.map(b => {
     const shares = filtered.filter(c => c.billId === b.id);
     const status = b.cancelled ? "Cancelled" : billStatus(shares, today);
     const entries = accounts.entries.filter(e => e.target === b.id + ":" + e.agreement);
     return { b, shares, status, entries };
-  }).filter(r => filters.billStatus ? r.status === filters.billStatus : !r.b.cancelled)
+  }).filter(r => (filters.billStatus ? r.status === filters.billStatus : !r.b.cancelled) &&
+    (!filters.provider || missingProvider(db, r.b)))
     .sort((a,b) => a.b.due.localeCompare(b.b.due));
   if (!rows.length) return blank(filters.property && !db.bills.some(b => b.property === filters.property)
     ? "Select Add bill, choose a shared bill type and enter the billing dates to see participating tenants."
@@ -216,6 +218,10 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
     const locked = entries.some(e => !e.voided);
     const title = (b.label || tr(b.kind)) + " · " + names[b.property];
     const payments = entries.filter(e => shares.some(c => c.id === e.target));
+    const expense = providerExpense(db, b);
+    const recordProvider = () => open("Expense", {}, { prefill: { bill: b.id, property: b.property, currency: b.currency,
+      title: b.label || tr(b.kind), amount: b.amount, category: b.kind === "Custom" ? "Other" : "Utilities",
+      incurred: b.end < today ? b.end : today } });
     return <article key={b.id} className={styles.card}>
       <header><h2>{title}</h2><Status value={status} />
         <Actions name={title}>
@@ -231,6 +237,15 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
         {(scoped || b.cancelled) && <strong>{tr("Full bill")} {money(b.amount, b.currency)}</strong>}
       </div>
       {b.expense && <p className={styles.note}>{tr("Expense reimbursement")}</p>}
+      {expense && <div className={styles.links}>
+        <span>{tr("Provider invoice")} {money(expense.amount, expense.currency)} · {expense.paid ? tr("Paid") + " " + date(expense.paid) : tr("Unpaid")}</span>
+        <button className="link" onClick={() => go("Expenses", { id: expense.id })}>{tr("View expense")}</button>
+      </div>}
+      {missingProvider(db, b) && <div className={styles.links}>
+        <span>{tr("Your payment to the provider isn’t recorded.")}</span>
+        <button className="link" onClick={recordProvider}>{tr("Record provider expense")}</button>
+        <button className="link" onClick={() => skipProvider(b)}>{tr("No provider invoice")}</button>
+      </div>}
       {b.cancelled ? <p className={styles.note}>{tr("Cancelled")} {date(b.cancelled)} · {b.cancelReason}</p> : <>
         {scoped && <p className={styles.note}>{tr("Status, collections and remaining balance apply to the selected shares.")}</p>}
         <div className={styles.facts}>
@@ -254,7 +269,7 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
 }
 
 export function Deposits({ selected, accounts, today, person, open, history, dep, blank, panel, filters, update }) {
-  const activity = new Set(accounts.entries.filter(e => !["Rent", "Bill"].includes(e.kind)).map(e => e.agreement));
+  const activity = new Set(accounts.entries.filter(e => depositKinds.includes(e.kind)).map(e => e.agreement));
   const rows = selected.map(a => {
     const held = accounts.held[a.id];
     return { a, currency: a.currency, held, ...depositState(a, held, today, activity.has(a.id)) };
@@ -296,9 +311,10 @@ export function Deposits({ selected, accounts, today, person, open, history, dep
   </>;
 }
 
-export function Payments({ filters, update, today, scopedCharges, visibleCharges, selected, accounts, historyRows, history, exportButton, panel, chargeList }) {
+export function Payments({ open, filters, update, today, scopedCharges, visibleCharges, selected, accounts, historyRows, history, exportButton, panel, chargeList }) {
   const showHistory = filters.view === "history";
   const credit = selected.map(a => ({ currency: a.currency, amount: accounts.credits[a.id] }));
+  const creditor = selected.find(a => accounts.credits[a.id] > 0);
   const windows = ["Overdue", "Due today", "Next 7 days"];
   // Quick dates replace the active period, so their totals must do the same.
   const types = scopedCharges.filter(c => !filters.category || filters.category === "Outstanding" || c.type === filters.category);
@@ -316,7 +332,9 @@ export function Payments({ filters, update, today, scopedCharges, visibleCharges
           onClick={() => update({ ...filters, from: "", to: "", custom: false, window: filters.window === label ? "" : label })}>
           {tr(label)}<strong>{groupedMoney(types.filter(c => paymentWindow(c, today) === label), "left", selected)}</strong>
         </button>)}
-        <div>{tr("Advance credit")}<strong>{groupedMoney(credit)}</strong></div>
+        <div>{tr("Advance credit")}<strong>{groupedMoney(credit)}</strong>
+          {credit.some(c => c.amount > 0) && <button className="link" onClick={() => open("Refund credit", {},
+            { agreement: credit.filter(c => c.amount > 0).length === 1 ? creditor.id : "" })}>{tr("Refund credit")}</button>}</div>
       </div>
       <div className={styles.tools}>
         <label>{tr("Filter by")}

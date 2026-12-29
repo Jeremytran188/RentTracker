@@ -126,27 +126,28 @@ async function run() {
     }, db);
     await p.reload();
     await button("Dashboard");
-    await button("Income");
-    assert.equal(await p.locator("main tbody tr").count(), 2);
+    await button("Income & expenses");
+    assert.equal(await p.locator("main table").first().locator("tbody tr").count(), 2);
     const selector = p.getByRole("combobox", { name: "Currency", exact: true });
     const vnd = p.getByRole("button", { name: "VND", exact: true });
     await vnd.click();
     await p.getByRole("heading", { name: "Monthly rent received · VND" }).waitFor();
-    assert.equal(await p.locator("main tbody tr").count(), 2);
+    assert.equal(await p.locator("main table").first().locator("tbody tr").count(), 2);
     await pick(reporting, "USD");
     await p.getByText("USD\u00a0898.25", { exact: true }).first().waitFor();
-    assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["USD\u00a01,500.00", "USD\u00a0898.25", "60%", "—"]);
+    assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["USD\u00a0898.25", "USD\u00a00.00", "USD\u00a00.00", "USD\u00a00.00", "USD\u00a0898.25",
+      "USD\u00a01,500.00", "60%", "—"]);
     assert.equal(await selector.count(), 0);
     await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
     await pick(reporting, "");
     assert.equal(await vnd.getAttribute("aria-pressed"), "true");
     await pick(reporting, "USD");
-    await p.locator(".summary strong").nth(1).getByText("USD\u00a0898.25").waitFor();
+    await p.locator(".summary strong").first().getByText("USD\u00a0898.25").waitFor();
     await button("Export CSV");
     const download = p.waitForEvent("download");
     await button(/^Transactions \(/);
     const csv = require("node:fs").readFileSync(await (await download).path(), "utf8");
-    assert.match(csv, /"10000000".*"VND","398.25","USD".*"Actual amount"/);
+    assert.match(csv, /"10000000".*"Money in","10000000","VND","398.25","USD".*"Actual amount"/);
     await button("Outstanding");
     await p.locator(".rent-summary strong").last().getByText("USD\u00a0600.00").waitFor();
     await p.locator(".line").filter({ hasText: "Saigon" }).getByRole("button", { name: /Record/ }).click();
@@ -165,8 +166,8 @@ async function run() {
     await field("rate").fill("0.00004");
     await button("Save");
     await button("Dashboard");
-    await button("Income");
-    await p.locator(".summary strong").nth(1).getByText("USD\u00a0900.00").waitFor();
+    await button("Income & expenses");
+    await p.locator(".summary strong").first().getByText("USD\u00a0900.00").waitFor();
     assert.equal(await reporting.inputValue(), "USD — US Dollar");
     await pick(reporting, "");
     missing = true;
@@ -176,10 +177,10 @@ async function run() {
     await p.getByRole("option", { name: /JPY/ }).click();
     await p.locator(".fx-warning").waitFor();
     await selector.waitFor();
-    assert.equal(await p.locator("main tbody tr").count(), 2);
+    assert.equal(await p.locator("main table").first().locator("tbody tr").count(), 2);
     await p.setViewportSize({ width: 375, height: 800 });
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.equal(await p.locator("main tbody tr:visible").count(), 1);
+    assert.equal(await p.locator("main table").first().locator("tbody tr:visible").count(), 1);
     await pick(reporting, "");
     await button("Outstanding");
     await selector.selectOption("USD");
@@ -191,7 +192,7 @@ async function run() {
     await button("Overview");
     await button("Current balances");
     await p.getByRole("heading", { name: "Occupancy" }).waitFor();
-    await p.getByText("No prepaid rent, unallocated credit or deposits held.").waitFor();
+    await p.getByText("No prepaid rent, advance credit or deposits held.").waitFor();
     await p.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("renttracker-v1"));
       state.data.entries.find(e => e.id === "e").amount = 270000;

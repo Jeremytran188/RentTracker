@@ -3,7 +3,7 @@ import { Archive, History, RotateCcw, Trash2 } from "lucide-react";
 import { locale, roomName, tr } from "./i18n.mjs";
 import { retention, unexpired } from "./record-lifecycle.mjs";
 
-const labels = { properties: "Property", tenants: "Tenant", rooms: "Room", agreements: "Agreement", bills: "Bill", entries: "Transaction" };
+const labels = { properties: "Property", tenants: "Tenant", rooms: "Room", agreements: "Agreement", bills: "Bill", entries: "Transaction", expenses: "Expense" };
 const timestamp = ms => new Date(ms).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 export function ArchiveTabs({ active, archived, filters, setFilters }) {
@@ -58,7 +58,10 @@ export function RecordHistory({ db, names, restore, actor }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const trash = unexpired(db, now).reverse();
-  const events = (db.activity || []).slice(-limit).reverse();
+  // Expenses keep their own history. Show it alongside the rental records.
+  const all = [...(db.activity || []), ...(db.expenses || []).flatMap(e =>
+    (e.history || []).map(event => ({ ...event, table: "expenses", id: e.id })))].sort((a, b) => a.at - b.at);
+  const events = all.slice(-limit).reverse();
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
@@ -90,14 +93,14 @@ export function RecordHistory({ db, names, restore, actor }) {
       {!events.length && <p className="hint">{tr("No record changes yet.")}</p>}
       {events.map(({ table, id, action, actor: by, at }, i) => {
         const row = db[table]?.find(x => x.id === id);
-        const name = names[id] || deleted.get(id) || names[row?.agreement] || row?.label || tr(row?.kind) || "#" + id.slice(0, 8);
+        const name = names[id] || deleted.get(id) || (table === "expenses" ? row?.title : names[row?.agreement]) || row?.label || tr(row?.kind) || "#" + id.slice(0, 8);
         return <div className="record-row" key={at + "-" + i}>
           <div><strong>{tr(action)} · {tr(labels[table])} · {name}</strong>
             <small>{timestamp(at)} · {by === actor ? tr("You") : by}</small>
           </div>
         </div>;
       })}
-      {db.activity?.length > limit && <button onClick={() => setLimit(limit + 20)}>{tr("Show more")}</button>}
+      {all.length > limit && <button onClick={() => setLimit(limit + 20)}>{tr("Show more")}</button>}
     </article>
   </>;
 }

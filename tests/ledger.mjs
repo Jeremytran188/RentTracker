@@ -50,6 +50,21 @@ test("inclusive move-out, change and override", () => {
   assert.equal(rows[1].end, "2024-03-14");
   assert.equal(rows[2].amount, 60000);
 });
+test("refunds come out of the latest unassigned rent and never reopen paid charges", () => {
+  const end = "2024-03-30";
+  const pay = (entries, horizon = "2024-03-01") => ledger({ ...db, agreements: [{ ...a, end }], entries }, horizon);
+  const paid = entry(134000), refund = { ...entry(30000, "Refund", 1), date: "2024-02-20" };
+  assert.equal(pay([paid]).credits.a, 30000);
+  const after = pay([paid, refund]);
+  assert.equal(after.credits.a, 0);
+  assert.deepEqual(after.charges.map(c => c.left), [0, 0]);
+  assert.equal(pay([paid, { ...refund, voided: "Mistake" }]).credits.a, 30000);
+  assert.throws(() => pay([paid, { ...refund, date: "2024-01-30" }]), /refund exceeds/);
+  assert.throws(() => pay([{ ...paid, voided: "Bounced" }, refund]), /refund exceeds/);
+  // An open lease must not use the returned money for rent that falls due later.
+  const open = ledger({ ...db, entries: [paid, refund] }, "2024-03-31");
+  assert.equal(open.charges.at(-1).left, 52000);
+});
 test("partial, advance, multi-charge allocations, void and credit", () => {
   const pay = (entries) => ledger({ ...db, entries }, "2024-03-01");
   const first = entry(30000),
