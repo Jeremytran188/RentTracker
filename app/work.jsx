@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarClock, Check, Plus, RotateCcw, ArrowUpRight, Wrench, ReceiptText, Repeat, ShoppingCart,
   Hammer, Brush, Shield, FileText, ClipboardList, Package } from "lucide-react";
 import { tr, calendarDate as date, locale } from "./i18n.mjs";
-import { sum } from "./ledger.mjs";
+import { add, sum } from "./ledger.mjs";
 import { money, groupedMoney, decimal, scale } from "./currency.mjs";
 import { periods } from "./report-data.mjs";
 import { Photos } from "./handover.jsx";
@@ -10,7 +10,7 @@ import { Actions } from "./properties";
 import { ButtonTip } from "./onboarding";
 import { landlordCost } from "./cash-flow.mjs";
 import { categories, expenseCategories, statusLabel, matchesWork, sortRequests, isOpen, waiting, deadline, dueLabel, requestLabel, activeBill,
-  expenseStatus, expenseTotals, matchesExpense, sortExpenses, payment, tenantCharges, rentals, toBill, canSplit, repeatsDue, repeatDefaults, changeRepeat, requestDate, requestTimeline } from "./work.mjs";
+  expenseStatus, expenseTotals, matchesExpense, sortExpenses, payment, tenantCharges, rentals, toBill, unpaidInvoice, canSplit, repeatsDue, repeatDefaults, changeRepeat, requestDate, requestTimeline } from "./work.mjs";
 import s from "./work.module.css";
 
 function summary(rows, status, today) {
@@ -19,35 +19,40 @@ function summary(rows, status, today) {
 }
 
 function Metrics({ rows, status, today, choose }) {
-  return <div className={s.metrics}>{["Open", "Overdue", "Due soon", "Completed"].map(key =>
-    <button key={key} aria-pressed={status === key} onClick={() => choose(key === status ? "" : key)}>
+  return <div className={s.metrics}>{["Open", "Overdue", "Due soon", "Completed"].map(key => {
+    const count = summary(rows, key, today).length;
+    return <button key={key} aria-pressed={status === key} onClick={() => choose(key === status ? "" : key)}>
       <span>{tr(requestLabel(key))}</span>
-      <strong data-alert={key === "Overdue"}>{summary(rows, key, today).length}</strong>
-    </button>)}</div>;
+      <strong data-alert={key === "Overdue" && count > 0}>{count}</strong>
+    </button>;
+  })}</div>;
 }
 
-export function WorkOverview({ db, charges, property, today, go }) {
-  const rows = db.requests.filter(r => !property || property === r.property);
-  // Counts only, because amounts here could be in a different currency from the rest of the dashboard.
-  const expenses = db.expenses.filter(e => !property || property === e.property);
-  const count = status => [status, expenses.filter(e => matchesExpense(db, e, status, today, charges)).length, { status }];
-  const costs = [count("Overdue"), count("Due soon"),
-    ["Repeating, to record", repeatsDue(db, today, property).length, {}], count("To bill tenant")];
-  return <>
-    {!!rows.length && <article className={s.card}>
-      <div className={s.line}><h2><CalendarClock size={18} />{tr("Requests")}</h2>
-        <button onClick={() => go("Requests", { property })}>{tr("View all")} <ArrowUpRight size={16}/></button></div>
-      <Metrics {...{ rows, today }} choose={status => go("Requests", { property, status })} />
-    </article>}
-    {costs.some(([, count]) => count) && <article className={s.card}>
-      <div className={s.line}><h2><ReceiptText size={18}/>{tr("Expenses to handle")}</h2>
-        <button onClick={() => go("Expenses", { property })}>{tr("Expenses")} <ArrowUpRight size={16}/></button></div>
-      <div className={s.metrics}>{costs.map(([label, count, filter]) =>
-        <button key={label} onClick={() => go("Expenses", { property, ...filter })}>
-          <span>{tr(label)}</span><strong data-alert={label === "Overdue" && count > 0}>{count}</strong>
-        </button>)}</div>
-    </article>}
-  </>;
+// What the landlord has to act on. Rent and bills that tenants owe are in the amounts above, so they aren't repeated here.
+// Each count opens a list with the same number of records.
+export function NeedsAttention({ db, property, today, go }) {
+  const here = row => !property || property === row.property;
+  const requests = db.requests.filter(here), expenses = db.expenses.filter(here);
+  const invoices = expenses.filter(unpaidInvoice);
+  const late = invoices.filter(e => e.due && e.due < today).length;
+  const soon = invoices.some(e => e.due && e.due <= add(today, 7));
+  const request = (label, status, tone) => [label, summary(requests, status, today).length, "Requests", { status }, tone];
+  const items = [
+    request("Overdue requests", "Overdue", "late"),
+    request("Requests due soon", "Due soon", "soon"),
+    ["Unpaid invoices", invoices.length, "Expenses", { status: "Unpaid invoices" }, late ? "late" : soon ? "soon" : ""],
+    ["To bill tenant", expenses.filter(e => toBill(db, e)).length, "Expenses", { status: "To bill tenant" }],
+    ["Repeating, to record", repeatsDue(db, today, property).length, "Expenses", {}],
+    request("All open requests", "Open"),
+  ].filter(([, count]) => count);
+  return !!items.length && <article className={s.attention}>
+    <h2>{tr("Needs attention")}</h2>
+    {items.map(([label, count, page, filters, tone]) =>
+      <button key={label} data-tone={tone || undefined} onClick={() => go(page, { property, ...filters })}>
+        <span>{tr(label)}{label === "Unpaid invoices" && late > 0 && " · " + tr("{{count}} overdue", { count: late })}</span>
+        <b>{count}</b>
+      </button>)}
+  </article>;
 }
 
 function Filters({ db, names, filters: f, setFilters, requests, today }) {
@@ -71,7 +76,7 @@ function Filters({ db, names, filters: f, setFilters, requests, today }) {
     {select("category", "Category", requests ? categories : expenseCategories)}
     {requests ? select("status", "Status", ["Open", "Overdue", "Due soon", "Deadlines", "Completed",
       ...["Declined", "Cancelled"].filter(status => db.requests.some(r => r.status === status))]) : <>
-      {select("status", "Payment status", ["Paid by landlord", "Paid by tenant", "Unpaid", "Overdue", "Due soon", "To bill tenant", "Voided"])}
+      {select("status", "Payment status", ["Paid by landlord", "Paid by tenant", "Unpaid", "Unpaid invoices", "Overdue", "Due soon", "To bill tenant", "Voided"])}
       <label>{tr("From")}<input type="date" aria-describedby="expense-dates" value={f.from || ""} max={f.to || undefined} onChange={e => set({ from: e.target.value })}/></label>
       <label>{tr("Through")}<input type="date" aria-describedby="expense-dates" min={f.from || undefined} value={f.to || ""} onChange={e => set({ to: e.target.value })}/></label>
       <button onClick={() => set(periods(today)["This month"])}>{tr("This month")}</button>

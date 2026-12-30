@@ -4,7 +4,7 @@ import { empty, ledger } from "../app/ledger.mjs";
 import { reportTotals, todayBalances } from "../app/report-data.mjs";
 import { decimal, groupedMoney, minorUnits, currencyLocked, withCurrencies } from "../app/currency.mjs";
 import { reportLines, conversionCells, convertReport, rateQueries } from "../app/exchange.mjs";
-import { digest } from "../app/api/cron/reminders/send.mjs";
+import { digest } from "../app/api/push/digest.mjs";
 import { lookup, dailyRates } from "../app/api/rates/service.mjs";
 import { tenantDirectory } from "../app/tenant-directory.mjs";
 import { billDefaults, settlement } from "../app/rental-workflows.mjs";
@@ -43,9 +43,9 @@ test("USD legacy data and VND stay separate in tenant balances, ledger and remin
   const accounts = ledger(portfolio, today);
   const [tenant] = tenantDirectory(portfolio, accounts, today);
   assert.equal(groupedMoney(tenant.amounts, "balance").replace(/\s/g, ""), "USD300.00·VND3,000,000");
-  const { text } = await digest(portfolio, today, "en", "https://example.org");
-  assert.match(text, /Rent \(1\) · USD\s300.00/);
-  assert.match(text, /Rent \(1\) · VND\s3,000,000/);
+  // Reminders follow up three days after the due date.
+  const { body } = await digest({ data: portfolio, today: "2026-01-09", language: "en", options: { overdue: true, details: true }, scheduled: true });
+  assert.match(body, /USD\s300.00 · VND\s3,000,000/);
   assert.throws(() => ledger({ ...portfolio, entries: [{ ...portfolio.entries[0], currency: "USD" }] }, today));
 });
 

@@ -234,9 +234,8 @@ Store money in fixed-precision decimal or integer minor units, not floating-poin
 
 ## Later improvements
 
-- [ ] Email or push reminders. *Gmail reminders deployed with migration 003. Production reports reminders available and rejects unauthenticated cron requests. Verify inbox delivery and opt-out with a consenting test account. See [setup](README.md#optional-email-reminders).*
+- [ ] Push reminders. *These replaced the daily Gmail summary, which has been removed. See [setup](README.md#home-screen-app-and-push-notifications).*
 - [x] Automatic bill splitting based on occupancy dates.
-- [ ] Tenant accounts for viewing balances and payment history.
 - [ ] Receipt and contract uploads.
 - [ ] Online payments and bank transaction matching.
 - [x] Shared access for another property manager. *Settings supports in-app invitations, full-portfolio editing, switching and revocation. Embedded PostgreSQL and mocked Edge checks passed. Hosted migration 002 applied. Live invitation and revocation checks remain pending.*

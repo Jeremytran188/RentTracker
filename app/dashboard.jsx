@@ -7,14 +7,16 @@ import { cashFlow } from "./cash-flow.mjs";
 import { occupancy } from "./room-status.mjs";
 
 const count = (rows, noun) => tr(noun, { count: rows.length });
+// A long amount may only wrap after its currency. Split digits read as a different amount.
+const wrapping = text => text.split("\u00a0").flatMap((part, i) => i ? ["\u00a0", <wbr key={i} />, part] : part);
 
 export default function Dashboard({
   today, property, data, scope, conversion, inventory, names, pointing, overdueFilters,
-  go, jump, panel, blank, person, date, chargeList, history, rentOut, currentBalances,
+  go, jump, panel, blank, person, date, chargeList, history, rentOut, currentBalances, attention,
 }) {
   const [group, setGroup] = useState("All");
   const [balancesOpen, setBalancesOpen] = useState(false);
-  const { through, monthStart, recent, overdueRent, rentSoon, bills, laterBills, collected, ending, groups } =
+  const { through, monthStart, recent, overdueRent, rentSoon, bills, lateBills, laterBills, collected, ending, groups } =
     data;
   const rooms = inventory.filter(row => !property || row.room.property === property);
   const summary = occupancy(rooms);
@@ -36,18 +38,18 @@ export default function Dashboard({
     const flow = cashFlow(rows, [], row => row.currency);
     return currencies.map(currency => ({ currency, amount: flow.get(currency)?.rent || 0 }));
   }
-  function metric(title, items, detail, filters, Icon, late = false) {
+  function metric(title, items, detail, filters, Icon, late = false, guided = false) {
     const totals = items === collected ? received(shown(items)) : currencyTotals(shown(items), "left", scope);
     return (
       <button className="metric" onClick={() => go("Payments", { ...filters, property })}
-        data-guided={pointing && late ? "true" : undefined}>
+        data-guided={pointing && guided ? "true" : undefined}>
         <span><Icon />{tr(title)}</span>
-        <strong className={late && items.length ? "late-amount" : undefined}>
+        <strong className={late ? "late-amount" : undefined}>
           {!totals.length && "—"}
           {totals.map(({ currency, amount }) => {
             const formatted = money(amount, currency);
             return <bdi key={currency} className={amount === 0 ? "metric-zero" : undefined}>
-              {totals.length === 1 ? formatted :
+              {totals.length === 1 ? wrapping(formatted) :
                 <bdi className="metric-row" title={propertyNames.get(currency)}>
                   <b>{currency}</b>{" "}{formatted.replace(currency, "").trim()}
                 </bdi>}
@@ -56,7 +58,7 @@ export default function Dashboard({
         </strong>
         <small>{detail}</small>
         <ArrowUpRight size={17} />
-        {pointing && late && (
+        {pointing && guided && (
           <em className="task-pointer" aria-hidden="true">
             <ArrowUp size={20} strokeWidth={3} /> {tr("Select overdue rent")}
           </em>
@@ -64,6 +66,14 @@ export default function Dashboard({
       </button>
     );
   }
+
+  const dueToday = bills.length - lateBills.length;
+  const billDetails = [
+    !bills.length && count(bills, "unpaid share"),
+    lateBills.length > 0 && <b key="late" className="late-amount">{tr("{{count}} overdue", { count: lateBills.length })}</b>,
+    dueToday > 0 && tr("{{count}} due today", { count: dueToday }),
+    laterBills.length > 0 && tr("{{amount}} due later", { amount: groupedMoney(shown(laterBills), "left") }),
+  ].filter(Boolean).flatMap((part, i) => i ? [" · ", part] : part);
 
   return <>
     {currencies.length > 1 && <details className="portfolio-currencies">
@@ -73,15 +83,15 @@ export default function Dashboard({
       {currencies.map(code => <div key={code}><b>{code}</b> {propertyNames.get(code)}</div>)}
     </details>}
     <div className="metrics">
-      {metric("Overdue rent", overdueRent, count(overdueRent, "late charge"), overdueFilters, Wallet, true)}
+      {metric("Overdue rent", overdueRent, count(overdueRent, "late charge"), overdueFilters, Wallet, overdueRent.length > 0, true)}
+      {metric("Unpaid bills", bills, billDetails,
+        { category: "Bill", ...(bills.length && { to: today }) }, ReceiptText, lateBills.length > 0)}
       {metric("Rent due soon", rentSoon, date(today) + " – " + date(through),
         { window: "UpcomingRent", category: "Rent" }, CalendarDays)}
-      {metric("Unpaid bills", bills, count(bills, "unpaid share") + (laterBills.length
-        ? " · " + tr("{{amount}} due later", { amount: groupedMoney(shown(laterBills), "left") }) : ""),
-        { category: "Bill", ...(bills.length && { to: today }) }, ReceiptText)}
       {metric("Rent received", collected, count(collected, "payment") + " · " + tr("This month"),
         { from: monthStart, to: today, view: "history", collected: true }, CircleCheck)}
     </div>
+    {attention}
     <div className="columns">
       <div>
         {panel("Payment overview", <>

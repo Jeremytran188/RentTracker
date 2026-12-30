@@ -1,5 +1,15 @@
 import nodemailer from "nodemailer";
 
+export function mailConfigured(env) {
+  const provider = env.GMAIL_USER || env.GMAIL_APP_PASSWORD
+    ? /^[^\s@,;<>]+@gmail\.com$/i.test(env.GMAIL_USER) &&
+      env.GMAIL_APP_PASSWORD?.replace(/\s/g, "").length === 16
+    : env.RESEND_API_KEY && env.REMINDER_FROM;
+  return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SECRET_KEY &&
+    provider &&
+    URL.canParse(env.RENTTRACKER_URL) && new URL(env.RENTTRACKER_URL).protocol === "https:");
+}
+
 export function gmailTransport(env, createTransport = nodemailer.createTransport) {
   return env.GMAIL_USER && createTransport({
     service: "gmail",
@@ -69,8 +79,8 @@ export function layout(code, title, subtitle, sections, action, url, footer) {
     <tr><td style="padding:28px 24px;overflow-wrap:anywhere;word-break:break-word;font:16px/25px Arial,sans-serif;color:#40575d">
       <h1 style="margin:0 0 12px;color:#182e32;font:bold 25px/32px Arial,sans-serif;letter-spacing:-0.5px">${escape(title)}</h1>
       <p style="margin:0">${escape(subtitle)}</p>
-      ${sections.map(([label, rows, color = "#096e5c"]) => `<div style="margin-top:20px;padding:14px 16px;background:#f0f8f6;border-left:3px solid ${color};border-radius:6px;font-size:15px;line-height:23px">
-        <strong style="color:${color}">${escape(label)}</strong>
+      ${sections.map(([label, rows]) => `<div style="margin-top:20px;padding:14px 16px;background:#f0f8f6;border-left:3px solid #096e5c;border-radius:6px;font-size:15px;line-height:23px">
+        <strong style="color:#096e5c">${escape(label)}</strong>
         ${rows.map(row => `<p style="margin:4px 0 0">${escape(row)}</p>`).join("")}
       </div>`).join("")}${button}
     </td></tr>

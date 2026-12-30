@@ -14,8 +14,6 @@
 .range { margin-bottom: 12px; }
 .charts li strong { margin-left: auto; }
 .actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
-.charts .switch { width: auto; margin: 0; }
-div.switch button { padding: 6px 12px; font-size: 13px; }
 .trends {
   display: grid;
   gap: 16px;
@@ -85,15 +83,6 @@ p.source { color: var(--muted); font-size: 13px; margin: 0 0 14px; overflow-wrap
 .charts li { margin-top: 18px; overflow-wrap: anywhere; }
 .track { margin-top: 6px; background: #edf2f2; border-radius: 5px; }
 .track div { height: 8px; border-radius: inherit; background: var(--green); }
-.charts .tenant {
-  color: var(--green);
-  padding: 6px 0;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-align: left;
-}
-.details header { flex-wrap: wrap; }
-.details header button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
@@ -146,9 +135,10 @@ p.source { color: var(--muted); font-size: 13px; margin: 0 0 14px; overflow-wrap
 }
 .statement dt { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
 .statement button { padding-inline: 0; }
-.statement .unpaid { gap: 2px; margin-block: 4px; padding: 4px 7px 4px 12px; font-size: 13px; text-align: left; color: #6b3d05; background: #fbeed8; border-radius: 14px; }
+.statement dl > div:has(.unpaid) { align-items: baseline; padding-block: 9px; }
+.statement dt:has(.unpaid) { flex-direction: column; align-items: flex-start; }
+.statement .unpaid { gap: 2px; margin-top: 4px; padding: 4px 7px 4px 12px; font-size: 13px; text-align: left; color: #6b3d05; background: #fbeed8; border-radius: 14px; }
 .statement .unpaid:hover { background: #f6e0bb; }
-.unpaid bdi { white-space: nowrap; }
 .unpaid svg { flex-shrink: 0; }
 .statement dd { font-weight: 700; white-space: nowrap; }
 .statement dd[data-empty] { font-weight: 400; color: var(--muted); }

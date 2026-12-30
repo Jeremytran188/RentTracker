@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { preference, translator } from "../../i18n.mjs";
-import { deliver, gmailTransport, layout } from "../mail.mjs";
-import { mailConfigured } from "../reminders/config.mjs";
+import { deliver, gmailTransport, layout, mailConfigured } from "../mail.mjs";
 
 export async function invitation(owner, language, url) {
   const code = preference(language);

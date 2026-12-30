@@ -15,8 +15,9 @@ export function dashboardData(charges, payments, agreements, today) {
     through, monthStart, recent,
     overdueRent: overdue.filter(c => c.type === "Rent"),
     rentSoon: due.filter(c => c.type === "Rent" && c.due >= today),
-    // Same rule as Outstanding: a bill counts as unpaid once it is due.
+    // A bill counts as unpaid once it is due.
     bills: open.filter(c => c.type === "Bill" && c.due <= today),
+    lateBills: overdue.filter(c => c.type === "Bill"),
     laterBills: open.filter(c => c.type === "Bill" && c.due > today),
     collected: recent.filter(e => collectedRent(e) && e.date >= monthStart),
     ending: agreements.filter(a => !a.cancelled && a.end >= today && a.end <= endLimit)

@@ -17,10 +17,9 @@ export function todayBalances(agreements, { charges, credits, held }, today) {
   return [...rows.values()];
 }
 
-export function reportTotals(tab, units, { charges, receipts, expenses = [], balances, current, previous = [], asOf }) {
+export function reportTotals(tab, units, { charges, receipts, expenses = [], current, previous = [], asOf }) {
   const totals = new Map(units.map(currency => [currency, {
     currency, received: 0, billsReceived: 0, other: 0, kept: 0, spent: 0, net: 0, previous: 0, expected: 0, covered: 0, unpaid: 0, later: 0, laterDue: "", prepaid: 0, credit: 0, held: 0,
-    overdue: 0, due: 0, bills: 0, outstanding: 0,
   }]));
   if (tab === "Today") {
     for (const row of current) {
@@ -29,7 +28,7 @@ export function reportTotals(tab, units, { charges, receipts, expenses = [], bal
       total.credit += row.credit;
       total.held += row.held;
     }
-  } else if (tab === "Income") {
+  } else {
     for (const [currency, flow] of cashFlow(receipts, expenses, row => row.currency)) {
       Object.assign(totals.get(currency), { received: flow.rent, billsReceived: flow.bills, other: flow.other,
         kept: flow.deposits, spent: flow.expenses, net: flow.net });
@@ -51,20 +50,12 @@ export function reportTotals(tab, units, { charges, receipts, expenses = [], bal
       row.rate = row.expected ? row.covered / row.expected : null;
       row.change = row.previous ? (row.received - row.previous) / row.previous : null;
     }
-  } else {
-    for (const row of balances) {
-      const total = totals.get(row.currency);
-      const key = row.type === "Bill" ? "bills" : row.due === asOf ? "due" : "overdue";
-      total[key] += row.left;
-      total.outstanding += row.left;
-    }
   }
   const rows = [...totals.values()];
   // A nonzero original balance can round to zero in the reporting currency.
   if (tab === "Today") return current.some(row => row.original)
     ? rows : rows.filter(row => row.prepaid || row.credit || row.held);
-  if (tab === "Income" || rows.length === 1) return rows;
-  return rows.filter(row => row.outstanding);
+  return rows;
 }
 
 // Leases and expenses can use a different currency from their property.
@@ -72,15 +63,6 @@ export function currencyProperties(rows, currency, index, names) {
   const ids = new Set(rows.filter(row => row.currency === currency)
     .map(row => row.property || index[row.room]?.property || row.id));
   return Array.from(ids, id => names[id]).sort((a, b) => a.localeCompare(b));
-}
-
-export function agingTotals(balances, asOf) {
-  const buckets = [0, 0, 0];
-  for (const row of balances) {
-    const days = dayGap(row.due, asOf);
-    if (days > 0) buckets[days <= 7 ? 0 : days <= 30 ? 1 : 2] += row.left;
-  }
-  return buckets;
 }
 
 export function previousPeriod({ from, to }, asOf) {
@@ -157,8 +139,7 @@ function dailyReceipts(receipts, from, through) {
   });
 }
 
-export function reportData({ charges, receipts, expenses = [], index, today, filters, balances = outstanding(charges, today) }, offset = 0) {
-  const tenants = new Map();
+export function reportData({ charges, receipts, expenses = [], index, today, filters }, offset = 0) {
   const months = new Map();
   const month = (date) => {
     const id = monthNumber(date);
@@ -172,10 +153,6 @@ export function reportData({ charges, receipts, expenses = [], index, today, fil
       row.collected += c.amount - c.left;
     }
   }
-  for (const c of balances) {
-    const { tenant } = index[c.agreement];
-    tenants.set(tenant, (tenants.get(tenant) || 0) + c.left);
-  }
   for (const [id, flow] of cashFlow(receipts, expenses, row => (row.paid || row.date).slice(0, 7)))
     Object.assign(month(id), flow, { received: flow.rent });
   const properties = Array.from(
@@ -185,9 +162,6 @@ export function reportData({ charges, receipts, expenses = [], index, today, fil
   const spent = new Map();
   for (const e of expenses) if (landlordCost(e)) spent.set(e.category, (spent.get(e.category) || 0) + e.amount);
   const categories = Array.from(spent, ([id, amount]) => ({ id, name: tr(id), amount })).sort((a, b) => b.amount - a.amount);
-  const ranked = (totals) => Array.from(totals, ([id, amount]) => ({
-    id, amount, name: index[id].name,
-  })).sort((a, b) => b.amount - a.amount);
 
   // Omit projected months by default. Explicit date filters can include future dues.
   const through = cutoff(filters, today);
@@ -211,5 +185,5 @@ export function reportData({ charges, receipts, expenses = [], index, today, fil
   const { from, to } = filters;
   const daily = from && to && from <= through && from <= to && start === end
     ? dailyReceipts(receipts, from, to < through ? to : through) : null;
-  return { rows, daily, earlier: first > start, tenants: ranked(tenants), properties, categories };
+  return { rows, daily, earlier: first > start, properties, categories };
 }

@@ -71,9 +71,9 @@ async function run() {
             assert.ok(await page.locator(".fx-options input").first().evaluate(input =>
               input.scrollWidth <= input.clientWidth));
             const tabs = page.locator(".dashboard-tabs button");
-            assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income & expenses", "Outstanding"].map(key => dict[key]));
+            assert.deepEqual(await tabs.allTextContents(), ["Overview", "Income & expenses"].map(key => dict[key]));
             assert.equal(await tabs.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size), 1);
-            for (const tab of [1, 2, 0]) {
+            for (const tab of [1, 0]) {
               await tabs.nth(tab).click();
               if (tab === 0) {
                 await page.getByRole("button", { name: dict["Current balances"] }).click();

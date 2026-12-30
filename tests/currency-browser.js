@@ -10,7 +10,9 @@ async function checkStatement(browser) {
     const lease = (i, start) => ({ id: "a" + i, room: "r" + i, tenant: "t" + i, start, end: "", deposit: 0, currency: "VND",
       depositType: "Security", advance: true, arrangements: {}, terms: [{ start, due: start, amount: 1255000000, frequency: "Monthly" }] });
     const rent = (id, agreement, date, amount) => ({ id, agreement, date, amount, kind: "Rent", method: "Cash", created: 1 });
-    const data = { bills: [], requests: [],
+    const data = { requests: [],
+      bills: [{ id: "b", property: "p0", kind: "Electricity", start: "2026-11-01", end: "2026-11-30", due: "2026-12-02", amount: 999999999, currency: "VND",
+        shares: [{ agreement: "a0", amount: 999999999 }] }],
       properties: [{ id: "p0", name: "Saigon", address: "Example Street", currency: "VND" }],
       rooms: ["r0", "r1"].map(id => ({ id, name: id, property: "p0" })),
       tenants: [{ id: "t0", name: "Taylor" }, { id: "t1", name: "Robin" }],
@@ -31,20 +33,97 @@ async function checkStatement(browser) {
     assert.match(collection, /Rent due so far[\s\S]*Collection rate\s*99\.9%/);
     assert.match(collection, /Upcoming: VND\s1,255,000,000 due by Dec 20, 2026/);
     assert.match(collection, /Rent received vs\. Nov 1\s–\s5, 2026: 0%/);
-    for (const width of [320, 375, 600, 768, 900, 980, 1024, 1100, 1200, 1440]) {
-      await p.setViewportSize({ width, height: 900 });
-      assert.deepEqual(await p.locator("main dd, main td strong").evaluateAll(cells => cells.filter(cell => {
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        return new Set(Array.from(range.getClientRects(), box => Math.round(box.top))).size > 1;
-      }).map(cell => cell.textContent)), [], "Split amounts at " + width);
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
-    }
-    await button("View unpaid");
-    assert.equal(await p.getByRole("combobox", { name: "Period", exact: true }).inputValue(), "This month");
-    assert.match(await p.locator(".rent-summary").innerText(), /Overdue rent\s*VND\s10,000/);
+    const checkAmounts = async selector => {
+      assert.ok(await p.locator(selector).count());
+      for (const width of [320, 375, 600, 768, 900, 980, 1024, 1100, 1200, 1440]) {
+        await p.setViewportSize({ width, height: 900 });
+        assert.deepEqual(await p.locator(selector).evaluateAll(cells => cells.filter(cell => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set(Array.from(range.getClientRects(), box => Math.round(box.top))).size > 1;
+        }).map(cell => cell.textContent)), [], "Split amounts at " + width);
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
+        assert.ok(await p.locator("main table").evaluateAll(tables => tables.every(table =>
+          table.parentElement.scrollWidth <= table.parentElement.clientWidth)), "Clipped table at " + width);
+      }
+    };
+    await checkAmounts("main dd, main td strong");
+    // The link lists only the rent behind the figure, not the late bill or rent due on Dec 20.
+    await button("View overdue rent");
+    await p.getByRole("heading", { name: "VND\u00a010,000 outstanding" }).waitFor();
+    assert.equal(await p.locator(".line").count(), 1);
     await p.goBack();
     await amounts.first().waitFor();
+    // Rent due today is unpaid but not overdue, so there is nothing to open.
+    await p.clock.setFixedTime(new Date("2026-12-01T10:00:00"));
+    await p.reload();
+    await button("Income & expenses");
+    await amounts.first().waitFor();
+    assert.equal(await amounts.last().innerText(), "10,000");
+    assert.equal(await p.getByRole("button", { name: "View overdue rent" }).count(), 0);
+  } finally { await context.close(); }
+}
+
+// Money comes first, then only what needs attention. Every count opens a list with the same number of records.
+async function checkOverview(browser) {
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  try {
+    const p = await context.newPage();
+    p.setDefaultTimeout(7000);
+    const lease = (i, start) => ({ id: "a" + i, room: "r" + i, tenant: "t" + i, start, end: "", deposit: 0, currency: "VND",
+      depositType: "Security", advance: true, arrangements: {}, terms: [{ start, due: start, amount: 10000, frequency: "Monthly" }] });
+    const bill = (i, due, amount, agreement = "a0") => ({ id: "b" + i, property: "p", kind: "Custom", label: "Cost " + i, start: "2026-12-10",
+      end: "2026-12-10", due, amount, currency: "VND", split: "Manual", shares: [{ agreement, amount }] });
+    const cost = (i, more) => ({ id: "x" + i, property: "p", currency: "VND", category: "Repair", title: "Cost " + i, amount: 1000, share: 0,
+      responsibility: "Landlord", incurred: "2026-12-10", paid: "2026-12-10", due: "", bill: "", created: i, photos: [], ...more });
+    const request = (i, more) => ({ id: "q" + i, property: "p", room: "r0", tenant: "t0", agreement: "a0", title: "Job " + i, category: "Repair",
+      status: "New", priority: "Normal", photos: [], timeline: [], date: "2026-12-10", created: i, ...more });
+    const data = { properties: [{ id: "p", name: "Saigon", address: "Example Street", currency: "VND" }],
+      rooms: ["r0", "r1"].map(id => ({ id, name: id, property: "p" })), tenants: [{ id: "t0", name: "Taylor" }, { id: "t1", name: "Robin" }],
+      agreements: [lease(0, "2026-12-30"), lease(1, "2026-12-31")], entries: [],
+      bills: [{ ...bill(0, "2026-12-05", 12550000000), expense: "x0" }, bill(1, "2026-12-30", 1000), bill(2, "2027-01-20", 2500, "a1")],
+      // The tenant owes the first cost, so only the provider's invoice is the landlord's to pay.
+      expenses: [cost(0, { amount: 12550000000, share: 12550000000, responsibility: "Tenant", tenant: "t0", agreement: "a0", room: "r0" }),
+        cost(1, { paid: "", due: "2026-12-20", bill: "b2" })],
+      requests: [request(0, { due: "2027-01-02" }), request(1), request(2, { status: "Completed" })] };
+    await p.clock.setFixedTime(new Date("2026-12-30T10:00:00"));
+    await p.addInitScript(data => localStorage.setItem("renttracker-v1", JSON.stringify({ data, revision: 1 })), data);
+    await p.goto(process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000");
+    const metrics = p.locator(".metric"), attention = p.locator("article").filter({ has: p.getByRole("heading", { name: "Needs attention" }) });
+    await metrics.first().waitFor();
+    const top = async locator => (await locator.boundingBox()).y;
+    assert.ok(await top(metrics.first()) < await top(attention) && await top(attention) < await top(p.locator(".columns")));
+    // An overdue bill is as visible as overdue rent.
+    assert.match(await metrics.nth(1).innerText(), /Unpaid bills\s+VND\s12,550,001,000\s+1 overdue · 1 due today · VND\s2,500 due later/);
+    assert.deepEqual(await metrics.locator("strong").evaluateAll(all => all.map(x => x.classList.contains("late-amount"))), [false, true, false, false]);
+    const items = attention.getByRole("button");
+    const labels = (await items.allInnerTexts()).map(text => text.replace(/\s+/g, " "));
+    assert.deepEqual(labels, ["Requests due soon 1", "Unpaid invoices · 1 overdue 1", "All open requests 2"]);
+    for (const [i, label] of labels.entries()) {
+      await items.nth(i).click();
+      const count = label.match(/\d+$/)[0];
+      if (label.includes("invoices")) await p.getByRole("heading", { name: "Expenses (" + count + ")" }).waitFor();
+      else {
+        await p.getByRole("button", { name: "Mark as done" }).first().waitFor();
+        assert.equal(String(await p.getByRole("button", { name: "Mark as done" }).count()), count);
+        // No overdue requests is good news, so the zero isn't red.
+        assert.equal(await p.locator("main [data-alert=true]").count(), 0);
+      }
+      await p.goBack();
+      await metrics.first().waitFor();
+    }
+    for (const width of [320, 375, 480, 600, 601, 768, 900, 961, 1024, 1100, 1280, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      assert.deepEqual(await metrics.locator("strong").evaluateAll(all => all.filter(strong => {
+        const range = document.createRange(), texts = document.createTreeWalker(strong, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          range.selectNodeContents(texts.currentNode);
+          if (new Set(Array.from(range.getClientRects(), box => Math.round(box.top))).size > 1) return true;
+        }
+        return strong.scrollWidth > strong.clientWidth;
+      }).map(strong => strong.textContent)), [], "Split or clipped amount at " + width);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
+    }
   } finally { await context.close(); }
 }
 
@@ -95,11 +174,21 @@ async function checkUnpaidBills(browser) {
     assert.deepEqual(await card.locator("dd").allInnerTexts(), ["0.00", "50.00", "0.00", "-300.00", "+150.00", "-100.00"]);
     assert.match(await card.innerText(), /Other income[\s\S]*Expenses you paid[\s\S]*Paid back by tenants\s*View 3 unpaid bills/);
     // Part-paid, due today and last month's bills count. The one due in January doesn't.
-    assert.equal(await label(), "View 3 unpaid bills · 200.00");
+    assert.equal(await label(), "View 3 unpaid bills worth 200.00");
     for (const width of [320, 375, 1440]) {
       await p.setViewportSize({ width, height: 900 });
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
     }
+    // Late rent is owed in both currencies, so the link opens only the selected one.
+    const late = async () => {
+      await button("View overdue rent");
+      await p.getByRole("heading", { name: "Payments", exact: true, level: 1 }).waitFor();
+      const rows = await p.locator(".line").allInnerTexts();
+      assert.ok(rows.every(row => /29 days late/.test(row)), rows.join());
+      await p.goBack();
+      return rows.map(row => row.match(/Taylor|Robin|Linh/)[0]).sort();
+    };
+    assert.deepEqual(await late(), ["Robin", "Taylor"]);
     const listed = async () => {
       await p.getByRole("heading", { name: "Bills", exact: true, level: 1 }).waitFor();
       return (await p.locator("main article h2").allInnerTexts()).sort();
@@ -110,7 +199,7 @@ async function checkUnpaidBills(browser) {
     assert.equal(await p.getByRole("combobox", { name: "Payment status" }).inputValue(), "All unpaid");
     await p.goBack();
     await p.getByRole("group", { name: "Currency", exact: true }).getByRole("button", { name: /^VND/ }).click();
-    assert.equal(await label(), "View 1 unpaid bill · 100,000");
+    assert.equal(await label(), "View 1 unpaid bill worth 100,000");
     await unpaid.click();
     assert.deepEqual(await listed(), ["Water · Saigon"]);
     await p.goBack();
@@ -118,7 +207,9 @@ async function checkUnpaidBills(browser) {
     await reporting.click();
     await reporting.fill("USD");
     await reporting.press("Enter");
-    await p.getByRole("button", { name: "View 4 unpaid bills · 204.00", exact: true }).waitFor();
+    await p.getByRole("button", { name: "View 4 unpaid bills worth 204.00", exact: true }).waitFor();
+    // Converted totals cover every currency, so the link does too.
+    assert.deepEqual(await late(), ["Linh", "Robin", "Taylor"]);
     // An earlier period shows the same debts. Without today's rate, only the amount is left out.
     published = "2026-11-30";
     await p.reload();
@@ -277,10 +368,6 @@ async function run() {
     await usd.click();
     assert.equal(await source.innerText(), "Properties in USD: US");
     assert.equal(await amounts.first().innerText(), "500.00");
-    await button("View unpaid");
-    // Outstanding opens on the same currency.
-    await p.getByRole("heading", { name: "Outstanding by tenant · USD" }).waitFor();
-    await p.goBack();
     await vnd.click();
     await button("Payment history");
     assert.equal(await p.evaluate(() => history.state.rental.filters.currency), "VND");
@@ -303,8 +390,9 @@ async function run() {
     await button(/^Transactions \(/);
     const csv = require("node:fs").readFileSync(await (await download).path(), "utf8");
     assert.match(csv, /"10000000".*"Money in","10000000","VND","398.25","USD".*"Actual amount"/);
-    await button("Outstanding");
-    await p.locator(".rent-summary strong").last().getByText("USD\u00a0600.00").waitFor();
+    await button("Payments");
+    await button(/^Due today/);
+    await p.locator(".line").filter({ hasText: "Studio" }).waitFor();
     await p.locator(".line").filter({ hasText: "Saigon" }).getByRole("button", { name: /Record/ }).click();
     assert.equal(await value("amount"), "5.000.000");
     await p.keyboard.press("Escape");
@@ -336,14 +424,6 @@ async function run() {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual((await cards.getByRole("button").allInnerTexts()).map(text => text.slice(0, 3)), ["USD", "VND"]);
     await pick(reporting, "");
-    await button("Outstanding");
-    await p.getByRole("group", { name: "Chart currency" }).getByRole("button", { name: "USD", exact: true }).click();
-    assert.equal(await source.innerText(), "Properties in USD: US");
-    await button("Taylor");
-    await button("View unpaid charges for Taylor");
-    assert.equal(await p.locator(".line").count(), 1);
-    assert.match(await p.locator(".line").innerText(), /Studio/);
-    await p.goBack();
     await button("Overview");
     await button("Current balances");
     await p.getByRole("heading", { name: "Occupancy" }).waitFor();
@@ -358,18 +438,21 @@ async function run() {
     await p.getByText("Prepaid rent", { exact: true }).waitFor();
     assert.deepEqual(await p.locator("main tbody td").allTextContents(), ["USD\u00a01,800.00", "USD\u00a00.00", "USD\u00a00.00"]);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    // Older sessions stored the Income charts as Reports → Overview.
-    await p.evaluate(() => {
-      const { owner } = history.state.rental;
-      history.replaceState({ rental: { owner, page: "Reports", filters: { tab: "Overview", property: "p" } } }, "");
-    });
-    await p.reload();
-    await p.locator(".dashboard-tabs button[aria-pressed=true]").filter({ hasText: "Income" }).waitFor();
-    assert.equal(await p.locator(".dashboard-property").inputValue(), "p");
-    await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
+    // Older sessions stored the Income charts as Reports → Overview, and could be on the removed Outstanding tab.
+    for (const [page, tab] of [["Reports", "Overview"], ["Reports", "Outstanding"], ["Dashboard", "Outstanding"]]) {
+      await p.evaluate(([page, tab]) => {
+        const { owner } = history.state.rental;
+        history.replaceState({ rental: { owner, page, filters: { tab, property: "p" } } }, "");
+      }, [page, tab]);
+      await p.reload();
+      await p.locator(".dashboard-tabs button[aria-pressed=true]").filter({ hasText: "Income" }).waitFor();
+      assert.equal(await p.locator(".dashboard-property").inputValue(), "p");
+      await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
+    }
     assert.deepEqual(errors, []);
     await checkStatement(browser);
     await checkUnpaidBills(browser);
+    await checkOverview(browser);
     console.log("Mixed portfolio, payment overrides, report totals, CSV, dashboard and missing rates passed.");
   } finally { await browser.close(); }
 }

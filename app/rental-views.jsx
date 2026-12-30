@@ -112,7 +112,7 @@ function MoveInPayments({ agreement, balance, view, guide, pendingMoveIn, today,
 
 const rentLabels = { Weekly: "Weekly rent", Fortnightly: "Fortnightly rent", Monthly: "Monthly rent", Quarterly: "Quarterly rent" };
 
-export function Agreements({ requests, go, canShare, selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide, pendingMoveIn }) {
+export function Agreements({ requests, go, selected, usdOnly, accounts, today, names, index, date, open, jump, describeBills, blank, moveInView, setMoveInView, firstRentGuide, pendingMoveIn }) {
   if (!selected.length) return blank("No agreements match these filters.");
   return selected.map(a => {
     const status = agreementStatus(a, today);
@@ -149,8 +149,6 @@ export function Agreements({ requests, go, canShare, selected, usdOnly, accounts
         <Actions name={names[a.id]}>
           {renting && <button onClick={() => open("Request", {}, { agreement: a.id })}>{tr("Add request")}</button>}
           <button onClick={() => go("Requests", { agreement: a.id })}>{tr("Requests")} ({work.length})</button>
-          {/* New links are no longer offered. One created earlier can still be revoked. */}
-          {canShare && a.portal && status !== "Ended" && <button onClick={() => open("Tenant link", a)}>{tr("Tenant link")}</button>}
           {!view && status !== "Ended" &&
             <button onClick={() => setMoveInView({ id: a.id, review: true })}>{tr("Move-in payments")}</button>}
           {status !== "Ended" && <button onClick={() => open("Change rent", a)}>{tr("Change rent")}</button>}

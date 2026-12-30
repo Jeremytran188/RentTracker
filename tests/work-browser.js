@@ -776,20 +776,8 @@ async function run() {
     await page.reload();
     await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
     assert.equal(await pointed.count(), 0);
-    const rows = [];
-    await page.route("**/api/tenant-requests", route => {
-      const { submission } = route.request().postDataJSON();
-      if (submission) rows.push({ title: submission.title, created: Date.now(), status: "New" });
-      return route.fulfill({ json: rows });
-    });
-    await page.goto(url + "/requests#owner/token", { timeout: 30000 });
-    await page.getByLabel("Title").fill("Leaking tap");
-    await button("Submit request");
-    await page.getByText("Leaking tap").waitFor();
-    await page.getByText("Open", { exact: true }).waitFor();
-    await fit();
     assert.deepEqual(errors, []);
-    console.log("Requests, landlord expenses, billing, handover and tenant form passed");
+    console.log("Requests, landlord expenses, billing and handover passed");
   } catch (error) {
     console.error(errors, (await page.locator("body").innerText()).slice(-1000));
     throw error;

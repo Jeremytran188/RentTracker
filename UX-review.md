@@ -13,7 +13,7 @@ Two details matter when checking existing records. The unpaid-charge link opens 
 ### 1. A just-recorded payment can look missing
 
 From Dashboard, open **Overdue rent**, record Maya Chen’s $520 with today’s date, then open **Payment history**. The success message appears, but history still shows six transactions. **Clear filters** reveals the seventh, including the new $520 receipt.
-
+`
 The date limit through yesterday makes sense for overdue charges. Switching tabs applies it to receipt dates too. This could prompt someone to record the same payment twice.
 
 **Suggested change.** Give Charges and Payment history separate date filters. Preserve the property, tenant and agreement. Add **View receipt** to the save confirmation and ensure it reveals the saved entry.

@@ -1,4 +1,4 @@
--- Run as postgres after migration 010. Missing objects also fail the check.
+-- Run as postgres after migration 011. Missing objects also fail the check.
 do $$
 declare
   target regclass;
@@ -39,10 +39,8 @@ begin
   then raise exception 'Check record protection and recycle bin grants'; end if;
   if not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
       and tgname='guard_work' and tgenabled in ('O','A'))
-    or has_function_privilege('anon','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
-    or has_function_privilege('authenticated','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
-    or not has_function_privilege('service_role','public.tenant_requests(uuid,text,jsonb)','EXECUTE')
-  then raise exception 'Check request protection and tenant link grants'; end if;
+    or to_regprocedure('public.tenant_requests(uuid,text,jsonb)') is not null
+  then raise exception 'Check request protection and that migration 011 removed tenant links'; end if;
   if not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
       and tgname='guard_expenses' and tgenabled in ('O','A'))
   then raise exception 'Check expense protection'; end if;

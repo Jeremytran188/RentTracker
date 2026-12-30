@@ -7,7 +7,7 @@ export const categories = ["Maintenance", "Repair", "Purchase", "Replacement", "
 export const expenseCategories = [...categories.slice(0, -1), "Utilities", "Tax", "Mortgage", "Management fees", "Other"];
 export const repeats = ["Monthly", "Quarterly", "Yearly"];
 // New requests are only ever New or Completed. The others are on requests saved when the form had a status.
-export const statuses = ["New", "Approved", "In progress", "Completed", "Declined", "Cancelled"];
+const statuses = ["New", "Approved", "In progress", "Completed", "Declined", "Cancelled"];
 export const isOpen = r => statuses.slice(0, 3).includes(r.status);
 export const statusLabel = r => isOpen(r) ? "Open" : r.status;
 // Older viewing requests. New ones need a tenant who is already renting.
@@ -133,9 +133,12 @@ export function expenseStatus(e, today, charges) {
 }
 // The tenant owes a share that no bill covers. Cancelling the bill puts the expense back here.
 export const toBill = (db, e) => !e.voided && !e.direct && !!e.share && !activeBill(db, e);
+// What the landlord still owes a supplier. A tenant's unpaid share is money coming in, so it isn't one of these.
+export const unpaidInvoice = e => !e.voided && !e.direct && !e.paid;
 export function matchesExpense(db, e, filter, today, charges) {
   if (!filter) return true;
   if (filter === "To bill tenant") return toBill(db, e);
+  if (filter === "Unpaid invoices") return unpaidInvoice(e);
   // The landlord also paid the supplier for a cost the tenant still owes a share of.
   if (filter === "Paid by landlord") return landlordCost(e);
   const status = expenseStatus(e, today, charges);
@@ -164,7 +167,7 @@ export function expenseTotals(rows, charges) {
   const open = rows.filter(e => !e.voided);
   // What is left of each tenant share, so part payments count. A share without a bill is still owed in full.
   const owed = open.map(e => ({ currency: e.currency, amount: payment(e, charges).left })).filter(e => e.amount);
-  return { paid: open.filter(landlordCost), owed, unpaid: open.filter(e => !e.direct && !e.paid), direct: open.filter(e => e.direct) };
+  return { paid: open.filter(landlordCost), owed, unpaid: open.filter(unpaidInvoice), direct: open.filter(e => e.direct) };
 }
 
 // Only the status changes, so this works even if the form would now reject the request's other details.

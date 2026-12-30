@@ -62,7 +62,6 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
   const { kind, item = {} } = action;
   const request = kind === "Request";
   const expense = kind === "Expense";
-  const sharing = kind === "Tenant link";
   // A billed cost can't be voided, so say that instead of asking for a reason first.
   const blocking = kind === "Void expense" && activeBill(db, item);
   // Saving updates the tenant's bill, or cancels it if they no longer owe anything.
@@ -212,17 +211,13 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
     setBusy(true);
     try {
       if (problem) throw problem;
-      if (sharing) {
-        await save({ ...db, agreements: db.agreements.map(a => a.id === item.id ? { ...a, portal: null } : a) });
-      } else {
-        const data = kind === "Reimbursement" ? reimbursement(db, item, v.agreement, v.due, actor)
-          : kind === "Void expense" ? voidExpense(db, item.id, v.reason, actor, today)
-          : kind === "Add to inventory" ? inventoryPurchase(db, item, v.title, today, actor)
-          : workRecord(db, kind, item, values, actor, today);
-        // Every step passes the same checks as saving, so a mistake shows up beside its own fields.
-        if (!lastStep) return goTo(step + 1);
-        await save(data, guiding);
-      }
+      const data = kind === "Reimbursement" ? reimbursement(db, item, v.agreement, v.due, actor)
+        : kind === "Void expense" ? voidExpense(db, item.id, v.reason, actor, today)
+        : kind === "Add to inventory" ? inventoryPurchase(db, item, v.title, today, actor)
+        : workRecord(db, kind, item, values, actor, today);
+      // Every step passes the same checks as saving, so a mistake shows up beside its own fields.
+      if (!lastStep) return goTo(step + 1);
+      await save(data, guiding);
       close();
     } catch (err) {
       setError(err.name === "QuotaExceededError" ? "Storage full. Remove photos and try again." : err.message);
@@ -235,10 +230,7 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
     onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
     <header><h2 id="work-heading">{tr(title)}</h2><button disabled={busy} aria-label={tr("Close")} onClick={close}><X /></button></header>
     <form onSubmit={submit}>
-      {sharing ? <>
-        <strong>{names[item.id]}</strong>
-        <p>{tr("Anyone with this link can submit and track requests. Share privately. It expires in 90 days or when the rental ends.")}</p>
-      </> : kind === "Reimbursement" ? <>
+      {kind === "Reimbursement" ? <>
         <p>{item.title} · <strong>{money(item.share, item.currency)}</strong></p>
         {select("agreement", "Agreement", leases, false, item.agreement)}
         {input("due", "Due date", "date", true)}
@@ -313,8 +305,8 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
           : <button type="button" disabled={busy} onClick={close}>{tr("Cancel")}</button>}
         {/* The second half of a double click would skip a step, or save before the last one is read. */}
         <button className="primary" data-practice={prompt === "next" || undefined} disabled={busy || processing || (kind === "Reimbursement" && !leases.length)}
-          onClick={e => { if (guiding && e.detail > 1) e.preventDefault(); }}>{tr(!lastStep ? "Continue" : sharing
-          ? "Revoke link" : kind === "Reimbursement" ? "Confirm" : blocking ? "View bill" : kind === "Void expense" ? kind : "Save")}</button>
+          onClick={e => { if (guiding && e.detail > 1) e.preventDefault(); }}>{tr(!lastStep ? "Continue"
+          : kind === "Reimbursement" ? "Confirm" : blocking ? "View bill" : kind === "Void expense" ? kind : "Save")}</button>
       </footer>
     </form>
   </dialog>;

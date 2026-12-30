@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sendInvitation } from "../app/api/invitations/send.mjs";
+import { deliver, gmailTransport, mailConfigured } from "../app/api/mail.mjs";
 
 test("invitation uses the verified sender and database recipient only", async () => {
   const env = {
@@ -27,6 +28,7 @@ test("invitation uses the verified sender and database recipient only", async ()
     return Response.json({ id });
   };
   assert.equal((await sendInvitation(new Request(env.RENTTRACKER_URL), env, http)).status, 401);
+  assert.equal((await sendInvitation(request(), { ...env, RESEND_API_KEY: "" }, () => assert.fail("Unexpected network request"))).status, 503);
   assert.equal((await sendInvitation(request(), env, http)).status, 204);
   recipient = null;
   assert.equal((await sendInvitation(request(), env, http)).status, 409);
@@ -37,4 +39,18 @@ test("invitation uses the verified sender and database recipient only", async ()
   assert.ok(messages[0].html.includes('href="' + link + '">Accept invitation'));
   assert.ok(messages[0].text.includes(link));
   assert.match(messages[0].text, /Accept invitation/);
+});
+
+test("Gmail sends from its own address and needs a complete app password", async () => {
+  const env = { NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", SUPABASE_SECRET_KEY: "secret",
+    RENTTRACKER_URL: "https://example.org/", GMAIL_USER: "sender@gmail.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop" };
+  assert.equal(mailConfigured(env), true);
+  assert.equal(mailConfigured({ ...env, GMAIL_APP_PASSWORD: "abcd" }), false);
+  const sent = [];
+  const gmail = gmailTransport(env, options => {
+    assert.deepEqual([options.service, options.auth.pass], ["gmail", "abcdefghijklmnop"]);
+    return { sendMail: async message => sent.push(message) };
+  });
+  await deliver(env, gmail, "manager@example.org", { subject: "Invitation" }, "key", () => assert.fail("Gmail doesn't use Resend"));
+  assert.deepEqual([sent[0].from.address, sent[0].to.address, sent[0].subject], [env.GMAIL_USER, "manager@example.org", "Invitation"]);
 });

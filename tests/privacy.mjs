@@ -26,6 +26,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/008_requests.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/009_expense_records.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/010_manager_push.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/011_remove_tenant_links.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -165,7 +166,10 @@ test("Postgres policies isolate two owners and validate links", async () => {
       assert.equal((await restored.query("select * from portfolios")).rows.length, 2);
       await restored.exec("delete from portfolio_managers");
       assert.deepEqual((await restored.query("select owner from portfolios")).rows, [{ owner: b }]);
-      await restored.exec("reset role; alter table portfolios disable row level security");
+      // The audit also fails while the tenant link function is still there.
+      await restored.exec("reset role; create function tenant_requests(uuid, text, jsonb) returns jsonb language sql as 'select null::jsonb'");
+      await assert.rejects(restored.exec(audit), /migration 011/);
+      await restored.exec("alter table portfolios disable row level security");
       await assert.rejects(restored.exec(audit), /Check RLS/);
     } finally {
       await restored.close();
