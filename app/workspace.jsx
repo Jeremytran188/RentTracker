@@ -226,7 +226,7 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
     <div className="filter-bar">
       <div className={showPeriod ? "filter-toggle dashboard-tools" : "filter-toggle"}>
         <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          <ListFilter size={17} /> {tr("Filters")}
+          <ListFilter size={18} /> {tr("Filters")}
         </button>
         {showPeriod && periodPicker}
         {search && <input className="rental-search" type="search" aria-label={tr("Search tenants")}
@@ -866,7 +866,7 @@ function Portfolio({
   const jump = (p, f = {}, title = "View all", hintId) => (
     <button className="link" data-practice={hintId && "true"} aria-describedby={hintId} onClick={() => go(p, f)}>
       {tr(title)}
-      <ChevronRight size={15} />
+      <ChevronRight size={16} />
     </button>
   );
   const panel = (title, content, button) => (
@@ -953,7 +953,7 @@ function Portfolio({
                   {tr("Record")}
                   {pointing && recording && c === practice && (
                     <em className="task-pointer" aria-hidden="true">
-                      {tr("Record payment here")} <ArrowUp size={20} strokeWidth={3} />
+                      {tr("Record payment here")} <ArrowUp size={18} strokeWidth={3} />
                     </em>
                   )}
                 </button>
@@ -1192,7 +1192,7 @@ function Portfolio({
       >
         {brand}
         <button className="mobile" onClick={dismissMenu}>
-          {tr("Close")} <X />
+          {tr("Close")} <X size={18} />
         </button>
         <nav>
           {Object.entries(nav).map(([p, Icon]) => <Fragment key={p}>
@@ -1210,7 +1210,7 @@ function Portfolio({
                 )
               }
             >
-              <Icon size={19} />
+              <Icon size={18} />
               {tr(p)}
             </button>
             {findRequests && p === "Requests" && <ButtonTip id="menu-tip">{tr("Track repairs and other work here.")}</ButtonTip>}
@@ -1236,7 +1236,7 @@ function Portfolio({
             aria-expanded={menu}
             onClick={() => setMenu(true)}
           >
-            <Menu />
+            <Menu size={18} />
           </button>
           {brand}
         </div>
@@ -1353,7 +1353,7 @@ function Portfolio({
             </h1>
             {showingOverview && (
               <small>
-                <CalendarDays size={15} />
+                <CalendarDays size={16} />
                 {new Date(today).toLocaleDateString(locale(), {
                   weekday: "long",
                   month: "long",
@@ -1495,7 +1495,7 @@ function Portfolio({
             <dialog ref={exportDialog} closedby="any" aria-label={tr("Export CSV")}>
               <header>
                 <h2>{tr("Export CSV")}</h2>
-                <button aria-label={tr("Close export")} onClick={() => exportDialog.current.close()}><X /></button>
+                <button aria-label={tr("Close export")} onClick={() => exportDialog.current.close()}><X size={18} /></button>
               </header>
               <p className="hint">{tr("Matching records through")} {date(asOf)}{tr(". Transactions include voided entries and their reasons.")}</p>
               <div className="report-exports">

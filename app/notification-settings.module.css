@@ -1,28 +1,28 @@
 .prompt { display: none; }
 @media (max-width: 960px), (display-mode: standalone) {
-  .prompt { display: block; border-color: #abdace; background: #f0faf7; }
+  .prompt { display: block; background: var(--raised); }
 }
 .panel h2, .prompt h2, .install p:first-child, .actions {
-  display: flex; align-items: center; gap: 9px;
+  display: flex; align-items: center; gap: 8px;
 }
-.content { padding: 16px 20px; display: grid; gap: 14px; }
+.content { padding: 16px 20px; display: grid; gap: 16px; }
 .content svg { flex-shrink: 0; }
 .content [role="alert"] { position: static; overflow-wrap: anywhere; background: transparent; }
 .content small { display: block; color: var(--muted); font-weight: 400; }
-.install { display: grid; gap: 6px; }
+.install { display: grid; gap: 8px; }
 .actions { flex-wrap: wrap; }
 .actions:empty { display: none; }
 .actions button { min-height: 44px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); column-gap: 28px; }
 .grid label, .hour {
-  display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
   min-height: 48px; margin: 0; cursor: pointer; border-bottom: 1px solid var(--border);
 }
 .hour { border: 0; flex-wrap: wrap; }
 .hour select { width: auto; margin: 0; }
 .grid input[type="checkbox"] {
-  appearance: none; cursor: pointer; width: 40px; height: 24px; border: 0; border-radius: 20px;
-  padding: 3px; margin: 0; background: #738588; flex-shrink: 0;
+  appearance: none; cursor: pointer; width: 40px; height: 24px; border: 0; border-radius: 12px;
+  padding: 3px; margin: 0; background: var(--muted); flex-shrink: 0;
 }
 .grid input::after {
   content: ""; display: block; background: white; border-radius: 50%; width: 18px; height: 18px;

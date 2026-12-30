@@ -2,38 +2,38 @@
 .tools, .bar, .photos, .photos > div {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
-.tools { margin-block: 6px; }
-.suggestion { background: #edf7f4; padding: 14px; border-radius: 10px; }
-.suggestion .tools { margin: 10px 0 0; }
-.suggestion .tools button { padding: 9px 12px; }
-.resets { display: flex; flex-wrap: wrap; border-top: 1px solid var(--border); margin-top: 6px; font-size: 13px; }
-.resets button { padding-inline: 6px; }
-.clear { margin-inline-start: auto; color: #982f14; }
+.tools { margin-block: 8px; }
+.suggestion { background: var(--tint); padding: 16px; border-radius: 8px; }
+.suggestion .tools { margin: 12px 0 0; }
+.suggestion .tools button { padding: 8px 12px; }
+.resets { display: flex; flex-wrap: wrap; border-top: 1px solid var(--border); margin-top: 8px; font-size: 13px; }
+.resets button { padding-inline: 8px; }
+.clear { margin-inline-start: auto; color: var(--late); }
 .bar strong { flex: 1; }
 .item {
-  margin-block: 10px;
-  padding: 10px 14px;
+  margin-block: 12px;
+  padding: 12px 16px;
   border: 1px solid var(--border);
-  background: #f7faf9;
+  background: var(--raised);
   border-radius: 12px;
 }
 .item label { margin-block: 8px; min-width: 0; }
-.item button, .tools button { padding: 7px; }
-.bar button:last-child { color: #982f14; }
+.item button, .tools button { padding: 8px; }
+.bar button:last-child { color: var(--late); }
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 10px;
+  gap: 8px;
   align-items: end;
 }
 .notes { color: var(--muted); font-size: 13px; }
-.list li { padding: 10px 0; border-bottom: 1px solid var(--border); break-inside: avoid; }
-.result { color: var(--green); font-weight: 600; margin-top: 5px; }
-.result[data-issue="true"] { color: #982f14; }
-.photos { margin-top: 6px; }
+.list li { padding: 12px 0; border-bottom: 1px solid var(--border); break-inside: avoid; }
+.result { color: var(--green); font-weight: var(--strong); margin-top: 4px; }
+.result[data-issue="true"] { color: var(--late); }
+.photos { margin-top: 8px; }
 .photos > div { position: relative; }
 .photos > div > button { padding: 0; }
 .photos > div > button + button {
@@ -42,7 +42,7 @@
   right: -6px;
   background: white;
   border: 1px solid var(--border);
-  padding: 3px;
+  padding: 4px;
 }
 .photos > div img { width: 72px; height: 60px; object-fit: cover; border-radius: 6px; }
 .photos > img { width: 30%; max-height: 48mm; object-fit: contain; }

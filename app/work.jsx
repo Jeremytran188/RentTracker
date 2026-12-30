@@ -272,8 +272,8 @@ function Request({ r, db, charges, names, today, open, go, actor, setStatus, tip
       <div className={s.title}><h2><Icon size={18}/>{r.title}</h2>
         <span className={s.badge} data-muted={r.status !== "Completed"}>{tr(statusLabel(r))}</span></div>
       <div className={s.buttons}>
-        {isOpen(r) ? <button className={s.tinted} {...pointed("done")} disabled={busy} onClick={e => mark(e, "Completed")}><Check size={15}/>{tr("Mark as done")}</button>
-          : <button disabled={busy} onClick={e => mark(e, "New")}><RotateCcw size={15}/>{tr("Reopen")}</button>}
+        {isOpen(r) ? <button className={s.tinted} {...pointed("done")} disabled={busy} onClick={e => mark(e, "Completed")}><Check size={16}/>{tr("Mark as done")}</button>
+          : <button disabled={busy} onClick={e => mark(e, "New")}><RotateCcw size={16}/>{tr("Reopen")}</button>}
         <button aria-label={tr("Edit request")} onClick={() => open("Request", r)}>{tr("Edit")}</button>
       </div></div>
     {tip === "done" && <ButtonTip id="request-tip" action="Got it" next={() => setTip(null)}>
@@ -295,7 +295,7 @@ function Request({ r, db, charges, names, today, open, go, actor, setStatus, tip
         <button {...pointed("cost")} onClick={() => {
           if (tip) nextTip();
           open("Expense", {}, { request: r.id });
-        }}><Plus size={15}/>{tr("Add cost")}</button>
+        }}><Plus size={16}/>{tr("Add cost")}</button>
       </div>
       {tip === "cost" && <ButtonTip id="request-tip" action="Continue" next={nextTip}>
         {tr("When you know the price, select Add cost and choose who pays.")}</ButtonTip>}
@@ -307,7 +307,7 @@ function Request({ r, db, charges, names, today, open, go, actor, setStatus, tip
     </section>
     <div className={s.footer}>
       <Timeline rows={requestTimeline(db, r)} title={r.title} currency={r.currency} requests={db.requests} {...{ names, actor }}/>
-      {canAdd && <button onClick={() => open("Add to inventory", r)}><Package size={15}/>{inventoryLabel(room, names)}</button>}
+      {canAdd && <button onClick={() => open("Add to inventory", r)}><Package size={16}/>{inventoryLabel(room, names)}</button>}
     </div>
   </article>;
 }
@@ -372,7 +372,7 @@ export default function Work({ page, db, charges, names, filters, setFilters, op
             <option value="Due date">{tr("Due date (Earliest first)")}</option>
           </select>}
           <div className={s.actions}>
-            {!!db.agreements.length && <button onClick={() => go("Dashboard", report)}>{tr("View income & expenses")} <ArrowUpRight size={15}/></button>}
+            {!!db.agreements.length && <button onClick={() => go("Dashboard", report)}>{tr("View income & expenses")} <ArrowUpRight size={16}/></button>}
             <button disabled={!expenses.length} onClick={exportExpenses}>{tr("Export CSV")}</button>
           </div></div>
         {!!expenses.length && <div className={s.figures}>

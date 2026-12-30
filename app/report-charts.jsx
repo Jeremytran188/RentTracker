@@ -40,7 +40,7 @@ function Trend({ rows, currency, line = false, daily = false }) {
           </div>
           <div className={styles.columns}>
             {line && <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline fill="none" stroke="var(--green)" strokeWidth="2.5" vectorEffect="non-scaling-stroke"
+              <polyline fill="none" stroke="var(--green)" strokeWidth="2" vectorEffect="non-scaling-stroke"
                 points={rows.map((r, i) => {
                   const x = (i + .5) * 100 / rows.length;
                   const step = daily && i ? x + "," + (100 - rows[i - 1].received * 100 / max) + " " : "";
@@ -148,7 +148,7 @@ function Statement({ total, history, expenseList, overdueRent, unpaidBills, comp
   const owed = unpaidBills.count > 0 && <button className={styles.unpaid} onClick={unpaidBills.view}>
     <span>{unpaidBills.left == null ? tr("view unpaid bills", { count: unpaidBills.count })
       : tr("view unpaid bills worth", { count: unpaidBills.count, amount: plainAmount(unpaidBills.left, currency) })}</span>
-    <ChevronRight size={15} />
+    <ChevronRight size={16} />
   </button>;
   const range = comparable && comparison && calendarRange(comparison.from, comparison.to);
   const notes = [
@@ -207,7 +207,7 @@ function IncomeCharts(props) {
         <button disabled={!offset} onClick={() => setOffset(offset - 12)}>{tr("Later")}</button>
       </div>}
     </div>
-    {!!rows.length && <div className={styles.trends} key={currency}>
+    {!!rows.length && <div className={styles.trends} key={currency} data-daily={!!daily || undefined}>
       <Trend currency={currency} rows={rows} />
       <Trend currency={currency} rows={daily || rows} line daily={!!daily} />
     </div>}

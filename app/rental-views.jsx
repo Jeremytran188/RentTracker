@@ -57,7 +57,7 @@ function MoveInPayments({ agreement, balance, view, guide, pendingMoveIn, today,
           {left > 0 && left < amount && <small>{tr("Remaining")} · {format(left)}</small>}
         </span>
         <span className="move-in-status" data-status={status}>
-          {!left && <Check size={15} />}
+          {!left && <Check size={16} />}
           {status === "Upcoming" ? tr("Due in days", { count: dayGap(today, due) }) : tr(status)}
         </span>
         {left > 0 && button}

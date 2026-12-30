@@ -926,7 +926,7 @@ export default function Editor({
         </h2>
         <LanguageSelector />
         <button aria-label={tr("Close")} disabled={busy} onClick={close}>
-          <X />
+          <X size={18} />
         </button>
       </header>
       <form onInvalid={validationMessage} onSubmit={submit}>

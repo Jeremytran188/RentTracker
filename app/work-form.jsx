@@ -228,7 +228,7 @@ export default function WorkForm({ action, db, actor, today, names, save, close,
   return <dialog ref={dialog} aria-labelledby="work-heading" className={styles.dialog}
     closedby={request || expense ? "any" : undefined}
     onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
-    <header><h2 id="work-heading">{tr(title)}</h2><button disabled={busy} aria-label={tr("Close")} onClick={close}><X /></button></header>
+    <header><h2 id="work-heading">{tr(title)}</h2><button disabled={busy} aria-label={tr("Close")} onClick={close}><X size={18} /></button></header>
     <form onSubmit={submit}>
       {kind === "Reimbursement" ? <>
         <p>{item.title} · <strong>{money(item.share, item.currency)}</strong></p>

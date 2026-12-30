@@ -13,7 +13,7 @@ export function Actions({ name, children }) {
   return (
     <>
       <button ref={trigger} popoverTarget={id} aria-label={tr("Actions for") + " " + name}>
-        <Ellipsis size={20} />
+        <Ellipsis size={18} />
       </button>
       <div id={id} popover="auto" className={styles.menu}
         onClick={e => e.currentTarget.hidePopover()}
@@ -185,7 +185,7 @@ export default function Properties({ properties, inventory, summary, filters, se
   }
   if (!properties.length) return (
     <article className={styles.empty}>
-      <Building2 size={30} />
+      <Building2 size={24} />
       <h2>{tr("Add your first property")}</h2>
       <p>{tr("Start with a name and address. You can add rooms now and tenants later.")}</p>
     </article>
@@ -199,7 +199,7 @@ export default function Properties({ properties, inventory, summary, filters, se
       {room && <button className="link" onClick={() => change({})}>{tr("Show all rooms at")} {actions.names[property]}</button>}
       {!singleRental && <div className={styles.tools}>
         <div>
-          <Search size={17} />
+          <Search size={18} />
           <input type="search" aria-label={tr("Search properties, rooms or tenants")}
             placeholder={tr("Find property, room or tenant")} value={query}
             onChange={e => change({ query: e.target.value })} />

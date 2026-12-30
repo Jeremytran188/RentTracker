@@ -49,7 +49,7 @@ function Details({ row, close, names, accounts, date, open, go, create, createLa
     <dialog className={styles.drawer} ref={dialog} closedby="any" aria-labelledby="tenant-name" onCancel={close}>
       <header>
         <h2 id="tenant-name">{tenant.name}</h2>
-        <button onClick={close} aria-label={tr("Close tenant details")}><X size={20} /></button>
+        <button onClick={close} aria-label={tr("Close tenant details")}><X size={18} /></button>
       </header>
       {tenant.occupation && <p>{tenant.occupation}</p>}
       <Status row={row} />
@@ -113,7 +113,7 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
         archived={rows.filter(r => r.tenant.archived).length} {...{ filters, setFilters }} />
       <div className={styles.tools}>
         <div>
-          <Search size={17} />
+          <Search size={18} />
           <input type="search" aria-label={tr("Search tenants")} placeholder={tr("Name, phone, email, property or room")} {...field("query")} />
         </div>
         <select aria-label={tr("Property")} {...field("property")}>

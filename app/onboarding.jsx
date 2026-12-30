@@ -28,7 +28,7 @@ export function Welcome({ go, startDemo }) {
     <article className="welcome">
       <div className="welcome-intro">
         <div>
-          <h2>{tr("Welcome to RentTracker")}</h2>
+          <h2>{tr("Start your rent book")}</h2>
           <p>{tr(tagline)}</p>
         </div>
         <Street />
@@ -77,7 +77,7 @@ export function SetupSteps({ step, title, labels = rentalSteps }) {
       <ol className="setup-steps" aria-label={count}>
         {labels.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined} data-complete={i < step || undefined}>
-            <span>{i < step ? <Check size={15} strokeWidth={3} role="img" aria-label={tr("Completed")} /> : i + 1}</span>
+            <span>{i < step ? <Check size={16} strokeWidth={3} role="img" aria-label={tr("Completed")} /> : i + 1}</span>
             {tr(label)}
           </li>
         ))}

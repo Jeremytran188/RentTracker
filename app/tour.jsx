@@ -26,15 +26,15 @@ export function TourBar({ step, review, setReview, skip, end, children }) {
         <strong>{tr("Step {{step}} of {{total}}", { step: current, total: 10 })}</strong>
         {current > 1 && (
           <button onClick={() => setReview({ step: current - 1, resume: total })}>
-            <ChevronLeft size={15} />{tr("Back")}
+            <ChevronLeft size={16} />{tr("Back")}
           </button>
         )}
         {review ? (
           <button onClick={() => setReview(next ? { ...review, step: current + 1 } : null)}>
-            {tr(next ? "Continue" : "Resume tour")}<ChevronRight size={15} />
+            {tr(next ? "Continue" : "Resume tour")}<ChevronRight size={16} />
           </button>
         ) : skip && <button onClick={skip}>{tr("Skip step")}</button>}
-        <button onClick={end}>{tr("End tour")}<X size={14} /></button>
+        <button onClick={end}>{tr("End tour")}<X size={16} /></button>
       </div>
       <progress value={current} max="10" aria-label={tr("Guided demo")} />
       {review ? (

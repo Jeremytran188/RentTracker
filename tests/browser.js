@@ -769,7 +769,7 @@ async function run() {
     // Use only this test's isolated demo browser storage.
     await p.setViewportSize({ width: 375, height: 812 });
     await button("Exit demo");
-    await p.getByText("Welcome to RentTracker").waitFor();
+    await p.getByText("Start your rent book").waitFor();
     await p.getByText("All your properties, rent, bills, and income in one place. Wherever they are, whatever the currency.", { exact: true }).waitFor();
     await button(/^Explore with demo data/);
     await check();
@@ -804,7 +804,7 @@ async function run() {
     await check();
     await check();
     await button("Exit demo");
-    await p.getByText("Welcome to RentTracker").waitFor();
+    await p.getByText("Start your rent book").waitFor();
     assert.equal(await p.evaluate(() => localStorage.getItem("renttracker-v1")), null);
     await check();
     await button(/^Explore with demo data/);

@@ -92,7 +92,7 @@ export function LanguageSelector() {
   const { code, busy, failed, select } = useContext(LanguageContext);
   return <div className="language">
     <label>
-      <Globe size={17} aria-hidden="true" />
+      <Globe size={18} aria-hidden="true" />
       <select aria-label={tr("Language")} value={code} disabled={busy}
         onChange={event => select(event.target.value)}>
         {Object.entries(languages).map(([value, language]) =>

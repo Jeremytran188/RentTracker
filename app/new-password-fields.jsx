@@ -30,7 +30,7 @@ export function PasswordField({ name, label, ...props }) {
         <button type="button" aria-controls={name}
           aria-label={visible ? tr("Hide password") : tr("Show password")}
           onClick={() => setVisible(!visible)}>
-          <Icon size={19} aria-hidden="true" />
+          <Icon size={18} aria-hidden="true" />
         </button>
       </div>
     </div>

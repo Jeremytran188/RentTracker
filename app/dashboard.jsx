@@ -56,10 +56,10 @@ export default function Dashboard({
           })}
         </strong>
         <small>{detail}</small>
-        <ArrowUpRight size={17} />
+        <ArrowUpRight size={18} />
         {pointing && guided && (
           <em className="task-pointer" aria-hidden="true">
-            <ArrowUp size={20} strokeWidth={3} /> {tr("Select overdue rent")}
+            <ArrowUp size={18} strokeWidth={3} /> {tr("Select overdue rent")}
           </em>
         )}
       </button>
@@ -119,7 +119,7 @@ export default function Dashboard({
       <div>
         {panel("Occupancy", <>
           {summary.total ? <div className="occupancy">
-            <div className="ring" style={{ "--filled": summary.percent + "%" }}>
+            <div className="occupancy-ring" style={{ "--filled": summary.percent + "%" }}>
               <strong>{percentText(summary.percent)}</strong>
             </div>
             <div>

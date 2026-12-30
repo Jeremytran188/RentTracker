@@ -150,7 +150,7 @@ async function run() {
     allowLogin = true;
     await original.goto(site);
     await original.getByLabel("Email").fill(email);
-    await original.getByLabel("Password").fill(password);
+    await original.getByLabel("Password", { exact: true }).fill(password);
     await button(original, "Sign in").click();
     await original.locator("aside").waitFor();
     await other.goto(reset + fragment);
