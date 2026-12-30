@@ -1,6 +1,134 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 
+// A month in progress in one currency, with amounts long enough to test the layout.
+async function checkStatement(browser) {
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  try {
+    const p = await context.newPage();
+    p.setDefaultTimeout(7000);
+    const lease = (i, start) => ({ id: "a" + i, room: "r" + i, tenant: "t" + i, start, end: "", deposit: 0, currency: "VND",
+      depositType: "Security", advance: true, arrangements: {}, terms: [{ start, due: start, amount: 1255000000, frequency: "Monthly" }] });
+    const rent = (id, agreement, date, amount) => ({ id, agreement, date, amount, kind: "Rent", method: "Cash", created: 1 });
+    const data = { bills: [], requests: [],
+      properties: [{ id: "p0", name: "Saigon", address: "Example Street", currency: "VND" }],
+      rooms: ["r0", "r1"].map(id => ({ id, name: id, property: "p0" })),
+      tenants: [{ id: "t0", name: "Taylor" }, { id: "t1", name: "Robin" }],
+      agreements: [lease(0, "2026-11-01"), lease(1, "2026-11-20")],
+      entries: [rent("e0", "a0", "2026-11-01", 1255000000), rent("e1", "a1", "2026-11-20", 1255000000), rent("e2", "a0", "2026-12-01", 1254990000)],
+      expenses: [{ id: "x", property: "p0", currency: "VND", category: "Repair", amount: 2511000000, incurred: "2026-12-02", paid: "2026-12-02", created: 1 }] };
+    await p.clock.setFixedTime(new Date("2026-12-05T10:00:00"));
+    await p.addInitScript(data => localStorage.setItem("renttracker-v1", JSON.stringify({ data, revision: 1 })), data);
+    await p.goto(process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000");
+    const button = name => p.getByRole("button", { name, exact: true }).click();
+    await button("Income & expenses");
+    const amounts = p.locator("main dl dd");
+    await amounts.first().waitFor();
+    assert.deepEqual(await amounts.allTextContents(), ["1,254,990,000", "0", "-2,511,000,000", "0", "-1,256,010,000",
+      "1,255,000,000", "1,254,990,000", "10,000"]);
+    const collection = await p.locator("main dl").last().locator("..").innerText();
+    // Rent due on Dec 20 is upcoming, and a shortfall never rounds up to 100%.
+    assert.match(collection, /Rent due so far[\s\S]*Collection rate\s*99\.9%/);
+    assert.match(collection, /Upcoming: VND\s1,255,000,000 due by Dec 20, 2026/);
+    assert.match(collection, /Rent received vs\. Nov 1\s–\s5, 2026: 0%/);
+    for (const width of [320, 375, 600, 768, 900, 980, 1024, 1100, 1200, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      assert.deepEqual(await p.locator("main dd, main td strong").evaluateAll(cells => cells.filter(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return new Set(Array.from(range.getClientRects(), box => Math.round(box.top))).size > 1;
+      }).map(cell => cell.textContent)), [], "Split amounts at " + width);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
+    }
+    await button("View unpaid");
+    assert.equal(await p.getByRole("combobox", { name: "Period", exact: true }).inputValue(), "This month");
+    assert.match(await p.locator(".rent-summary").innerText(), /Overdue rent\s*VND\s10,000/);
+    await p.goBack();
+    await amounts.first().waitFor();
+  } finally { await context.close(); }
+}
+
+// The button's number, amount and the list it opens must always agree.
+async function checkUnpaidBills(browser) {
+  const context = await browser.newContext({ locale: "en-US" });
+  try {
+    const p = await context.newPage();
+    p.setDefaultTimeout(7000);
+    const terms = [{ start: "2026-11-01", due: "2026-11-01", amount: 100000, frequency: "Monthly" }];
+    const lease = (i, property, currency) => ({ id: "a" + i, room: "r" + i, tenant: "t" + i, start: "2026-11-01", end: "", deposit: 0,
+      currency, depositType: "Security", advance: true, arrangements: {}, terms });
+    const bill = (id, kind, due, shares, more) => ({ id, kind, property: "p0", currency: "USD", start: "2026-11-01", end: "2026-11-30", due,
+      split: "Manual", shares: shares.map(([agreement, amount]) => ({ agreement, amount })), amount: shares.reduce((n, s) => n + s[1], 0), ...more });
+    const pay = (target, amount) => ({ id: target, agreement: target.split(":")[1], target, amount, kind: "Bill", date: "2026-12-12", method: "Cash", created: 1 });
+    const data = { requests: [], properties: [{ id: "p0", name: "Oak", address: "1 Oak St", currency: "USD" }, { id: "p1", name: "Saigon", address: "1 Le Loi", currency: "VND" }],
+      rooms: ["p0", "p0", "p1"].map((property, i) => ({ id: "r" + i, name: "Room " + i, property })),
+      tenants: ["Taylor", "Robin", "Linh"].map((name, i) => ({ id: "t" + i, name })),
+      agreements: [lease(0, "p0", "USD"), lease(1, "p0", "USD"), lease(2, "p1", "VND")],
+      bills: [
+        bill("part", "Water", "2026-12-10", [["a0", 15000], ["a1", 15000]]),
+        bill("old", "Electricity", "2026-11-15", [["a0", 4000]]),
+        bill("today", "Gas", "2026-12-30", [["a1", 1000]]),
+        bill("later", "Wi-Fi", "2027-01-05", [["a0", 2000]]),
+        bill("fee", "Custom", "2026-12-10", [["a0", 5000]], { label: "Parking", provider: "none" }),
+        bill("vnd", "Water", "2026-12-10", [["a2", 100000]], { property: "p1", currency: "VND" }),
+      ],
+      entries: [pay("part:a0", 15000), pay("fee:a0", 5000)],
+      expenses: [{ id: "x", bill: "part", property: "p0", currency: "USD", category: "Utilities", amount: 30000, incurred: "2026-12-01", paid: "2026-12-11", created: 1 }] };
+    let published = "2026-12-30";
+    await p.route("**/api/rates?*", r => {
+      const query = new URL(r.request().url()).searchParams;
+      const rows = [];
+      for (let date = query.get("from"); date <= query.get("to") && date <= published; date = new Date(Date.parse(date) + 864e5).toISOString().slice(0, 10))
+        rows.push({ date, quote: "VND", rate: 25000 });
+      return r.fulfill({ json: { persistent: true, rows } });
+    });
+    await p.clock.setFixedTime(new Date("2026-12-30T10:00:00"));
+    await p.addInitScript(data => localStorage.setItem("renttracker-v1", JSON.stringify({ data, revision: 1 })), data);
+    await p.goto(process.env.RENTTRACKER_TEST_URL || "http://127.0.0.1:3000");
+    const button = name => p.getByRole("button", { name, exact: true }).click();
+    const unpaid = p.getByRole("button", { name: /^View \d+ unpaid bill/ });
+    const label = async () => (await unpaid.innerText()).trim();
+    await button("Income & expenses");
+    await p.getByRole("group", { name: "Currency", exact: true }).getByRole("button", { name: /^USD/ }).click();
+    // Parking has no invoice behind it, so it isn't a repayment.
+    const card = p.locator("main dl").first();
+    assert.deepEqual(await card.locator("dd").allInnerTexts(), ["0.00", "50.00", "0.00", "-300.00", "+150.00", "-100.00"]);
+    assert.match(await card.innerText(), /Other income[\s\S]*Expenses you paid[\s\S]*Paid back by tenants\s*View 3 unpaid bills/);
+    // Part-paid, due today and last month's bills count. The one due in January doesn't.
+    assert.equal(await label(), "View 3 unpaid bills · 200.00");
+    for (const width of [320, 375, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
+    }
+    const listed = async () => {
+      await p.getByRole("heading", { name: "Bills", exact: true, level: 1 }).waitFor();
+      return (await p.locator("main article h2").allInnerTexts()).sort();
+    };
+    await unpaid.click();
+    assert.deepEqual(await listed(), ["Electricity · Oak", "Gas · Oak", "Water · Oak"]);
+    await button("Filters");
+    assert.equal(await p.getByRole("combobox", { name: "Payment status" }).inputValue(), "All unpaid");
+    await p.goBack();
+    await p.getByRole("group", { name: "Currency", exact: true }).getByRole("button", { name: /^VND/ }).click();
+    assert.equal(await label(), "View 1 unpaid bill · 100,000");
+    await unpaid.click();
+    assert.deepEqual(await listed(), ["Water · Saigon"]);
+    await p.goBack();
+    const reporting = p.getByRole("combobox", { name: "Convert totals to" });
+    await reporting.click();
+    await reporting.fill("USD");
+    await reporting.press("Enter");
+    await p.getByRole("button", { name: "View 4 unpaid bills · 204.00", exact: true }).waitFor();
+    // An earlier period shows the same debts. Without today's rate, only the amount is left out.
+    published = "2026-11-30";
+    await p.reload();
+    await button("Income & expenses");
+    await p.getByRole("combobox", { name: "Period", exact: true }).selectOption("Last month");
+    await p.getByRole("button", { name: "View 4 unpaid bills", exact: true }).click();
+    assert.equal((await listed()).length, 4);
+  } finally { await context.close(); }
+}
+
 async function run() {
   const browser = await chromium.launch({ channel: "msedge" });
   try {
@@ -18,10 +146,10 @@ async function run() {
     const button = name => p.getByRole("button", { name, exact: true }).click();
     const field = name => p.locator('dialog [name="' + name + '"]');
     const value = async name => field(name).inputValue();
-    const reporting = p.getByRole("combobox", { name: "Display amounts in" });
+    const reporting = p.getByRole("combobox", { name: "Convert totals to" });
     async function pick(input, query) {
       await input.click();
-      await input.fill(query || "original");
+      await input.fill(query || "convert");
       await input.press("Enter");
     }
     const state = () => p.evaluate(() => JSON.parse(localStorage.getItem("renttracker-v1")).data);
@@ -105,12 +233,16 @@ async function run() {
     await pick(reporting, "USD");
     await p.locator(".metric strong").getByText("USD\u00a0398.25").waitFor();
     await pick(reporting, "");
-    assert.equal(await reporting.inputValue(), "Original currencies");
+    assert.equal(await reporting.inputValue(), "Don’t convert");
     await reporting.click();
+    // The list must open below the input because the input is also the search box.
+    const input = await reporting.boundingBox();
+    const list = await p.getByRole("listbox", { name: "Convert totals to" }).boundingBox();
+    assert.ok(list.y >= input.y + input.height);
     await reporting.fill("unmatched");
     await p.getByText("No matching currencies").waitFor();
     await reporting.press("Escape");
-    assert.equal(await reporting.inputValue(), "Original currencies");
+    assert.equal(await reporting.inputValue(), "Don’t convert");
     assert.match(await p.locator(".metrics").innerText(), /VND\s10,000,000/);
     await pick(reporting, "USD");
     await p.locator(".metric strong").getByText("USD\u00a0398.25").waitFor();
@@ -127,22 +259,45 @@ async function run() {
     await p.reload();
     await button("Dashboard");
     await button("Income & expenses");
-    assert.equal(await p.locator("main table").first().locator("tbody tr").count(), 2);
-    const selector = p.getByRole("combobox", { name: "Currency", exact: true });
-    const vnd = p.getByRole("button", { name: "VND", exact: true });
+    const cards = p.getByRole("group", { name: "Currency", exact: true });
+    const vnd = cards.getByRole("button", { name: /^VND/ });
+    const usd = cards.getByRole("button", { name: /^USD/ });
+    const amounts = p.locator("main dl dd");
+    assert.equal(await cards.getByRole("button").count(), 2);
+    assert.match(await usd.innerText(), /^USD\s+Net income\s+500\.00\s+Unpaid rent 400\.00$/);
     await vnd.click();
+    // One choice controls the totals as well as the charts.
+    assert.equal(await amounts.first().innerText(), "10,000,000");
+    assert.equal(await usd.getAttribute("aria-pressed"), "false");
+    assert.ok(await vnd.evaluate(el => el === document.activeElement));
     await p.getByRole("heading", { name: "Monthly rent received · VND" }).waitFor();
-    assert.equal(await p.locator("main table").first().locator("tbody tr").count(), 2);
+    // Name the properties because each currency covers different ones.
+    const source = p.getByText(/^Properties in /);
+    assert.equal(await source.innerText(), "Properties in VND: Saigon");
+    await usd.click();
+    assert.equal(await source.innerText(), "Properties in USD: US");
+    assert.equal(await amounts.first().innerText(), "500.00");
+    await button("View unpaid");
+    // Outstanding opens on the same currency.
+    await p.getByRole("heading", { name: "Outstanding by tenant · USD" }).waitFor();
+    await p.goBack();
+    await vnd.click();
+    await button("Payment history");
+    assert.equal(await p.evaluate(() => history.state.rental.filters.currency), "VND");
+    await p.goBack();
+    await vnd.waitFor();
+    assert.equal(await vnd.getAttribute("aria-pressed"), "true");
     await pick(reporting, "USD");
-    await p.getByText("USD\u00a0898.25", { exact: true }).first().waitFor();
-    assert.deepEqual(await p.locator(".summary strong").allTextContents(), ["USD\u00a0898.25", "USD\u00a00.00", "USD\u00a00.00", "USD\u00a00.00", "USD\u00a0898.25",
-      "USD\u00a01,500.00", "60%", "—"]);
-    assert.equal(await selector.count(), 0);
+    await amounts.first().getByText("898.25").waitFor();
+    assert.deepEqual(await amounts.allTextContents(), ["898.25", "0.00", "0.00", "0.00", "898.25", "1,500.00", "900.00", "600.00"]);
+    assert.match(await p.locator("main dl").last().locator("..").innerText(), /Collection rate\s*60%/);
+    assert.equal(await cards.count(), 0);
+    assert.equal(await source.count(), 0);
     await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
     await pick(reporting, "");
     assert.equal(await vnd.getAttribute("aria-pressed"), "true");
     await pick(reporting, "USD");
-    await p.locator(".summary strong").first().getByText("USD\u00a0898.25").waitFor();
+    await amounts.first().getByText("898.25").waitFor();
     await button("Export CSV");
     const download = p.waitForEvent("download");
     await button(/^Transactions \(/);
@@ -167,7 +322,7 @@ async function run() {
     await button("Save");
     await button("Dashboard");
     await button("Income & expenses");
-    await p.locator(".summary strong").first().getByText("USD\u00a0900.00").waitFor();
+    await amounts.first().getByText("900.00").waitFor();
     assert.equal(await reporting.inputValue(), "USD — US Dollar");
     await pick(reporting, "");
     missing = true;
@@ -176,14 +331,14 @@ async function run() {
     await reporting.fill("yen");
     await p.getByRole("option", { name: /JPY/ }).click();
     await p.locator(".fx-warning").waitFor();
-    await selector.waitFor();
-    assert.equal(await p.locator("main table").first().locator("tbody tr").count(), 2);
+    await cards.waitFor();
     await p.setViewportSize({ width: 375, height: 800 });
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.equal(await p.locator("main table").first().locator("tbody tr:visible").count(), 1);
+    assert.deepEqual((await cards.getByRole("button").allInnerTexts()).map(text => text.slice(0, 3)), ["USD", "VND"]);
     await pick(reporting, "");
     await button("Outstanding");
-    await selector.selectOption("USD");
+    await p.getByRole("group", { name: "Chart currency" }).getByRole("button", { name: "USD", exact: true }).click();
+    assert.equal(await source.innerText(), "Properties in USD: US");
     await button("Taylor");
     await button("View unpaid charges for Taylor");
     assert.equal(await p.locator(".line").count(), 1);
@@ -213,6 +368,8 @@ async function run() {
     assert.equal(await p.locator(".dashboard-property").inputValue(), "p");
     await p.getByRole("heading", { name: "Monthly rent received · USD" }).waitFor();
     assert.deepEqual(errors, []);
+    await checkStatement(browser);
+    await checkUnpaidBills(browser);
     console.log("Mixed portfolio, payment overrides, report totals, CSV, dashboard and missing rates passed.");
   } finally { await browser.close(); }
 }

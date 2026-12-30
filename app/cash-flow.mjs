@@ -3,7 +3,8 @@
 const lines = { Rent: "rent", Refund: "rent", Bill: "bills", Deducted: "deposits", Applied: "deposits" };
 export const depositKinds = ["Received", "Returned", "Deducted", "Applied"];
 
-export const receiptLine = entry => entry.voided ? "" : lines[entry.kind] || "";
+// A bill payment repays the landlord unless the bill has no provider invoice behind it.
+export const receiptLine = entry => entry.voided ? "" : entry.noInvoice && entry.kind === "Bill" ? "other" : lines[entry.kind] || "";
 export const collectedRent = entry => receiptLine(entry) === "rent";
 export const signedAmount = entry => entry.kind === "Refund" ? -entry.amount : entry.amount;
 // A tenant paying the supplier directly never touches the landlord's money.
@@ -14,7 +15,7 @@ export function cashFlow(receipts, expenses = [], key = () => "") {
   const groups = new Map();
   function group(row) {
     const id = key(row);
-    if (!groups.has(id)) groups.set(id, { rent: 0, bills: 0, deposits: 0, expenses: 0, net: 0 });
+    if (!groups.has(id)) groups.set(id, { rent: 0, bills: 0, other: 0, deposits: 0, expenses: 0, net: 0 });
     return groups.get(id);
   }
   for (const entry of receipts) {

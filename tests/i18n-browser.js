@@ -42,7 +42,7 @@ async function run() {
       await select.selectOption(code);
       await wait(code);
       const dict = Object.assign({}, ...Object.values(require("../app/locales/" + code + ".json")));
-      for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Payments","Bills","Deposits","Requests","Expenses","Settings"].entries()) {
+      for (const [i, name] of ["Dashboard","Properties","Tenants","Agreements","Requests","Payments","Bills","Deposits","Expenses","Settings"].entries()) {
         await page.locator("nav").getByRole("button", { name: dict[name], exact: true }).click();
         await page.getByRole("heading", { name: dict[name], exact: true, level: 1 }).waitFor();
         if (name === "Settings") {

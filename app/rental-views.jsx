@@ -9,11 +9,11 @@ import { SetupSteps } from "./onboarding";
 import { HandoverActions } from "./handover.jsx";
 import { isOpen, missingProvider, providerExpense } from "./work.mjs";
 import { depositKinds } from "./cash-flow.mjs";
-import { moveInBalance, agreementStatus, billDefaults, billStatus, depositState, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
+import { moveInBalance, agreementStatus, billDefaults, billStatus, depositState, endingLabel, paymentWindow, switchPaymentTab } from "./rental-workflows.mjs";
 import styles from "./rental-views.module.css";
 
-function Status({ value }) {
-  return <span className={styles.status} data-state={value}>{tr(value)}</span>;
+function Status({ value, label = tr(value) }) {
+  return <span className={styles.status} data-state={value}>{label}</span>;
 }
 
 function Tabs({ filters, update, labels, switchTab = (f, view) => ({ ...f, view }) }) {
@@ -124,6 +124,7 @@ export function Agreements({ requests, go, canShare, selected, usdOnly, accounts
       </div>
     </article>;
     const room = index[a.room];
+    const renting = ["Active", "Ending soon"].includes(status);
     const work = requests.filter(r => r.agreement === a.id);
     const pending = work.filter(isOpen).length;
     const archived = room.archived || index[room.property].archived || index[a.tenant].archived;
@@ -144,11 +145,12 @@ export function Agreements({ requests, go, canShare, selected, usdOnly, accounts
     return <article className={styles.card + " " + styles.agreement} key={a.id}>
       <header>
         <div className={styles.tenant}><h2>{names[a.tenant]}</h2><small>{names[a.room]}</small></div>
-        <Status value={status} />
+        <Status value={status} label={status === "Ending soon" ? endingLabel(a.end, today) : undefined} />
         <Actions name={names[a.id]}>
-          <button onClick={() => open("Request", {}, { agreement: a.id })}>{tr("Add request")}</button>
+          {renting && <button onClick={() => open("Request", {}, { agreement: a.id })}>{tr("Add request")}</button>}
           <button onClick={() => go("Requests", { agreement: a.id })}>{tr("Requests")} ({work.length})</button>
-          {canShare && status !== "Ended" && <button onClick={() => open("Tenant link", a)}>{tr("Tenant link")}</button>}
+          {/* New links are no longer offered. One created earlier can still be revoked. */}
+          {canShare && a.portal && status !== "Ended" && <button onClick={() => open("Tenant link", a)}>{tr("Tenant link")}</button>}
           {!view && status !== "Ended" &&
             <button onClick={() => setMoveInView({ id: a.id, review: true })}>{tr("Move-in payments")}</button>}
           {status !== "Ended" && <button onClick={() => open("Change rent", a)}>{tr("Change rent")}</button>}
@@ -204,7 +206,7 @@ export function Bills({ db, accounts, filtered, matchingBills, today, names, dat
     const status = b.cancelled ? "Cancelled" : billStatus(shares, today);
     const entries = accounts.entries.filter(e => e.target === b.id + ":" + e.agreement);
     return { b, shares, status, entries };
-  }).filter(r => (filters.billStatus ? r.status === filters.billStatus : !r.b.cancelled) &&
+  }).filter(r => (filters.billStatus === "All unpaid" ? sum(r.shares, "left") > 0 : filters.billStatus ? r.status === filters.billStatus : !r.b.cancelled) &&
     (!filters.provider || missingProvider(db, r.b)))
     .sort((a,b) => a.b.due.localeCompare(b.b.due));
   if (!rows.length) return blank(filters.property && !db.bills.some(b => b.property === filters.property)
@@ -336,24 +338,13 @@ export function Payments({ open, filters, update, today, scopedCharges, visibleC
           {credit.some(c => c.amount > 0) && <button className="link" onClick={() => open("Refund credit", {},
             { agreement: credit.filter(c => c.amount > 0).length === 1 ? creditor.id : "" })}>{tr("Refund credit")}</button>}</div>
       </div>
-      <div className={styles.tools}>
-        <label>{tr("Filter by")}
-          <select value={filters.category || (filters.window ? "Outstanding" : "")}
-            onChange={e => update({ ...filters, category: e.target.value, window: e.target.value ? filters.window : "" })}>
-            <option value="">{tr("All charges")}</option><option value="Outstanding">{tr("Unpaid")}</option>
-            <option value="Rent">{tr("Unpaid rent")}</option><option value="Bill">{tr("Unpaid bills")}</option>
-          </select>
-        </label>
-        <label>{tr("Sort by")}
-          <select value={sort} onChange={e => update({ ...filters, sort: e.target.value })}>
-            <option value="Due date">{tr("Due date (Earliest first)")}</option>
-            <option value="Latest due">{tr("Due date (Latest first)")}</option>
-            <option value="Highest amount">{tr("Amount (High to low)")}</option>
-            <option value="Lowest amount">{tr("Amount (Low to high)")}</option>
-          </select>
-        </label>
-      </div>
-      {panel(filters.window || filters.category ? tr("{{amount}} outstanding", { amount: groupedMoney(displayed, "left", selected) }) : "All charges", chargeList(displayed))}
+      {panel(filters.window || filters.category ? tr("{{amount}} outstanding", { amount: groupedMoney(displayed, "left", selected) }) : "All charges", chargeList(displayed),
+        <select className={styles.sort} aria-label={tr("Sort by")} value={sort} onChange={e => update({ ...filters, sort: e.target.value })}>
+          <option value="Due date">{tr("Due date (Earliest first)")}</option>
+          <option value="Latest due">{tr("Due date (Latest first)")}</option>
+          <option value="Highest amount">{tr("Amount (High to low)")}</option>
+          <option value="Lowest amount">{tr("Amount (Low to high)")}</option>
+        </select>)}
     </>}
   </>;
 }

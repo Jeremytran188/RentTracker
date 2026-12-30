@@ -22,7 +22,7 @@
 .facts, .links, .note, .details > summary, .details > p, .deposit { padding: 12px 20px; }
 .facts, .note, .windows > * { color:var(--muted); font-size:13px; }
 .facts strong, .windows strong { display:block; color:var(--ink); font-size:17px; margin-top:3px; }
-.links, .tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.links { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .links span { margin-right:auto; }
 .details, .deposit { border-top:1px solid var(--border); }
 .inventory { padding: 0 18px 14px; }
@@ -47,17 +47,15 @@
 .windows > * { background:white; border:1px solid var(--border); border-radius:12px; display:block; text-align:left; padding:14px; height:100%; font-weight:500; }
 .windows button:first-child strong { color:#a33122; }
 .windows button[aria-pressed="true"] { background:#e1f5ed; border-color:var(--green); }
-.tools { margin:0 0 14px; justify-content:flex-end; }
-.tools label { margin:0; min-width:0; }
-.tools select { font-size:13px; }
+.sort { flex:none; max-width:100%; padding-block:8px; font-size:13px; }
 @media(max-width:760px) {
   .agreement .facts > :last-child { grid-column: 1 / -1; }
+  .agreement .status[data-state="Ending soon"] { max-width: 45%; word-break: keep-all; }
   .windows,.deposit,.facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .facts strong,.windows strong { font-size:15px; }
   .windows { margin:10px 0; gap:6px; }
   .windows > * { padding:6px 10px; }
-  .tools label { flex:1 1 auto; }
-  .tools select { padding-inline:5px; font-size:16px; }
+  .sort { font-size:16px; }
   .facts,.links,.note,.details > summary,.details > p,.deposit { padding:12px 14px; }
   .links span { flex-basis:100%; }
 }

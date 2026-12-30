@@ -131,7 +131,7 @@ export default function Dashboard({
               </div>) : blank("No vacant rooms.")}
           </>}
         </>, jump("Properties", { property }, "Rooms"))}
-        {panel("Agreements ending soon", ending.length ? ending.map(a => {
+        {panel("Agreements ending within 30 days", ending.length ? ending.map(a => {
           const days = dayGap(today, a.end);
           return <div className="row move-out-row" key={a.id}>
             {person(a.id)}

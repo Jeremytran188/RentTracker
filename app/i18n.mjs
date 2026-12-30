@@ -81,13 +81,14 @@ export const percentText = n => new Intl.NumberFormat(locale(), { style: "percen
 
 // Ledger dates represent calendar days. UTC prevents timezone offsets from shifting them.
 const dates = new Map();
-export function calendarDate(iso) {
-  if (!iso) return "";
+function dateFormat() {
   const code = locale();
   if (!dates.has(code)) {
     dates.set(code, new Intl.DateTimeFormat(code, {
       month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
     }));
   }
-  return dates.get(code).format(new Date(iso));
+  return dates.get(code);
 }
+export const calendarDate = iso => iso ? dateFormat().format(new Date(iso)) : "";
+export const calendarRange = (from, to) => dateFormat().formatRange(new Date(from), new Date(to));

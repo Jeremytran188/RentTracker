@@ -9,7 +9,7 @@ import { useState, useRef, useLayoutEffect } from "react";
 import { moveInBalance, moveInEntries, allocationSummary, billDefaults, checkBillChange, occupancyShares, roomOptions, settlement, validateRoom } from "./rental-workflows.mjs";
 import { X } from "lucide-react";
 import { cancelAgreement, validateAgreement } from "./record-lifecycle.mjs";
-import { viewingRequests, acceptViewing, isOpen, workRecord } from "./work.mjs";
+import { isOpen, splitCost, splitExpense, unsplitCost, workRecord } from "./work.mjs";
 import {
   types,
   frequencies,
@@ -222,7 +222,9 @@ export default function Editor({
     );
   }
   const choices = (xs) => xs.map((r) => [r.id, names[r.id]]);
-  const properties = db.properties.filter((p) => !p.archived);
+  // The bill of a request's split cost has to stay in the same property, and changes what the cost says tenants owe.
+  const cost = k === "Bill" && x.id && splitExpense(db, x.id);
+  const properties = db.properties.filter((p) => cost ? p.id === cost.property : !p.archived);
   const property = field("property", "Property", choices(properties));
   const dates = (
     <>
@@ -301,8 +303,9 @@ export default function Editor({
   const eligible = db.agreements.filter(
     (a) =>
       !a.cancelled && db.rooms.some((r) => r.id === a.room && r.property === v.property) &&
-      a.arrangements[v.kind] === "Shared" &&
-      (!v.start || !v.end || overlaps(a, v)),
+      // A request's cost doesn't depend on the bills each agreement shares.
+      (cost || a.arrangements[v.kind] === "Shared") &&
+      (!v.start || !v.end || overlaps(a, v) || (cost && (a.id === cost.agreement || x.shares.some(s => s.agreement === a.id)))),
   );
   const override = field(
     "override",
@@ -343,7 +346,6 @@ export default function Editor({
   const itemEditor = <ItemEditor key={draftKey} {...{ items, setItems, processing, setProcessing, template, source }}
     roomMode={k === "Room"}
     previous={canReuse && previousInventory(db.agreements.filter(a => !a.cancelled), v.room, v.start)} />;
-  const viewing = k === "Agreement" ? viewingRequests(db, v.room, v.tenant) : [];
   const outstandingWork = db.requests.filter(r => r.agreement === x.id && isOpen(r));
   const forms = {
     "Record both payments": both && <>
@@ -375,7 +377,9 @@ export default function Editor({
     "Cancel bill": <>
       <p>{x.label || tr(x.kind)} · {names[x.property]} · {money(x.amount || 0)}</p>
       <p>{tr("Cancellation removes the charges from all balances and keeps the bill in the cancelled list.")}</p>
-      {db.expenses.some(e => e.bill === x.id && !e.voided) && <p>{tr("The provider expense stays. Void it in Expenses if you no longer owe it.")}</p>}
+      {db.expenses.some(e => e.bill === x.id && !e.voided) && <p>{tr(splitExpense(db, x.id)
+        ? "The cost stays on its request with you as the payer. You can split it again there."
+        : "The provider expense stays. Void it in Expenses if you no longer owe it.")}</p>}
       {field("reason", "Cancellation reason")}
     </>,
     "Refund credit": <>
@@ -431,13 +435,6 @@ export default function Editor({
           {contact}
           <p className="hint">{tr("This contact will be saved when you confirm the agreement.")}</p>
         </div>}
-        {!!viewing.length && <div className="new-contact">
-          <h3>{tr("Link viewing requests")}</h3>
-          {viewing.map(r => <label key={r.id + v.tenant} className="check">
-            <input type="checkbox" name={"work-" + r.id} defaultChecked={!!r.tenant && r.tenant === v.tenant}/>
-            {r.title} · {r.contact || names[r.tenant]} {r.conditional && tr("Conditional on renting")}
-          </label>)}
-        </div>}
         <h3>{tr("Rental terms")}</h3>
         <div className="pair">
           {field("start", "Move-in", "date", today)}
@@ -484,7 +481,7 @@ export default function Editor({
     "End agreement": (
       <>
         {!!outstandingWork.length && <div className="demo-tip"><strong>{tr("Open requests")}</strong>
-          {outstandingWork.map(r => <p key={r.id}>{r.title} · {tr(r.status)} {date(r.due)}</p>)}
+          {outstandingWork.map(r => <p key={r.id}>{r.title}{r.due && " · " + tr("Due") + " " + date(r.due)}</p>)}
         </div>}
         {field("end", "Last occupied day", "date", x.end || today)}
         {override}
@@ -868,11 +865,9 @@ export default function Editor({
           incurred: row.end < today ? row.end : today, paid: f.provider === "paid", date: f.providerDate, due: f.providerDue,
         }, actor, today).expenses;
       }
+      if (cost) data.expenses = splitCost(data, cost.id, row, actor);
+      if (k === "Cancel bill") data.expenses = unsplitCost(data, id, actor);
       if (newTenant) data.tenants = [...db.tenants, newTenant];
-      if (k === "Agreement" && viewing.length) {
-        const ids = viewing.filter(r => f["work-" + r.id]).map(r => r.id);
-        data.requests = acceptViewing(data, row, ids, actor).requests;
-      }
       if (k === "Property" && f.layout === "whole")
         data.rooms = [...db.rooms, { id: crypto.randomUUID(), property: id, name: "Whole property", wholeProperty: true }];
       const result = ledger(data, horizon);
@@ -985,8 +980,6 @@ export default function Editor({
                       rule === "Shared" ? tr("All bills ·") + " " + tr("Shared") : tr("No shared bills")}</p>;
                   return items.length > 0 && <p key={rule}>{tr(rule)} · {items.map(item => tr(item)).join(", ")}</p>;
                 })}
-                {preview.data.requests.filter(r => r.agreement === preview.row.id).map(r =>
-                  <p key={r.id}>{tr("Request")} · {r.title} · {tr(r.status)}</p>)}
                 {!!preview.row.inventory.length && <>
                   <h3>{tr("Handover inventory")}</h3>
                   <ItemList items={preview.row.inventory} />

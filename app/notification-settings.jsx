@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bell, Share } from "lucide-react";
 import { tr, locale } from "./i18n.mjs";
-import { defaults, topics } from "./notifications.mjs";
+import { defaultsFor, topics, topicsFor } from "./notifications.mjs";
 import { clearDevice, pushRequest } from "./notification-client.mjs";
 import styles from "./notification-settings.module.css";
 
@@ -32,7 +32,10 @@ function registrationHelp(error) {
   return "Your browser couldn’t register this device. Check notification permissions and your connection, then try again.";
 }
 
-export default function NotificationSettings({ cloud, user, badge, settings, suggest }) {
+// Each portfolio has its own settings on a device. Shared is set while a manager has a landlord's portfolio open.
+export default function NotificationSettings({ cloud, user, shared, badge, settings, suggest }) {
+  const portfolio = shared?.owner || user.id;
+  const request = (action, sub, values) => pushRequest(cloud, action, sub, { ...values, portfolio });
   const [state, setState] = useState("loading");
   const [device, setDevice] = useState(null);
   const [prefs, setPrefs] = useState(null);
@@ -41,7 +44,7 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
   const [help, setHelp] = useState("");
   const [dismissed, setDismissed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const hideKey = "renttracker-push-dismissed:" + user.id;
+  const hideKey = "renttracker-push-dismissed:" + user.id + (shared ? "/" + shared.owner : "");
   useEffect(() => { setMessage(""); }, [settings]);
   useEffect(() => {
     if (!message) return;
@@ -62,16 +65,18 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
       let sub = await registration.pushManager.getSubscription();
       let saved = null;
       if (sub && alive) {
-        saved = await pushRequest(cloud, "read", sub);
+        saved = await request("read", sub);
         if (!alive) return;
         if (!saved) {
           await sub.unsubscribe();
           sub = null;
+        } else if (!saved.options) {
+          saved = null; // Only another portfolio uses this subscription. Keep it.
         } else {
           const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
           if (saved.timeZone !== timeZone) {
             saved = { ...saved, timeZone };
-            await pushRequest(cloud, "save", sub, saved);
+            await request("save", sub, saved);
           }
         }
       }
@@ -86,10 +91,11 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
   }, [cloud, hideKey, retry]);
 
   useEffect(() => {
-    if (state !== "ready") return;
+    // The app icon counts the person's own portfolio only.
+    if (state !== "ready" || shared) return;
     const result = prefs && badge ? navigator.setAppBadge?.(badge) : navigator.clearAppBadge?.();
     result?.catch(() => {});
-  }, [state, prefs, badge]);
+  }, [state, prefs, badge, shared]);
 
   function dismiss() {
     setDismissed(true);
@@ -103,13 +109,15 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
     setHelp("");
     try {
       if (action === "remove") {
-        await pushRequest(cloud, action, device.sub);
-        await clearDevice();
-        setDevice({ ...device, sub: null });
+        // Another portfolio may still send alerts to this device.
+        if (!await request(action, device.sub)) {
+          await clearDevice();
+          setDevice({ ...device, sub: null });
+        }
         setPrefs(null);
         dismiss();
       } else if (action === "test") {
-        await pushRequest(cloud, action, device.sub);
+        await request(action, device.sub);
         setMessage("Test notification sent.");
       } else {
         let sub = device.sub;
@@ -125,7 +133,7 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
           }
         }
         const updated = { ...next, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-        try { await pushRequest(cloud, "save", sub, updated); }
+        try { await request("save", sub, updated); }
         catch (error) {
           if (!device.sub) await sub.unsubscribe();
           throw error;
@@ -152,7 +160,7 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
   }
   if (!settings && !prompt) return null;
   const enable = <button className="primary" disabled={busy} onClick={() =>
-    change("save", { hour: 9, options: defaults })}>{tr("Turn on reminders")}</button>;
+    change("save", { hour: 9, options: defaultsFor(!!shared) })}>{tr("Turn on reminders")}</button>;
   const install = <div className={styles.install}>
     <p><Share size={16} aria-hidden="true" /> {tr("In Safari, tap Share, then Add to Home Screen.")}</p>
     <p>{tr("Enable Open as Web App and tap Add. Open RentTracker from your Home Screen, then turn on reminders in Settings.")}</p>
@@ -175,13 +183,14 @@ export default function NotificationSettings({ cloud, user, badge, settings, sug
           </select>
         </label>
         <div className={styles.grid}>
-          {Object.entries(topics).map(([key, title]) => <label key={key}>
-            {tr(title)}
+          {topicsFor(!!shared).map(key => <label key={key}>
+            {tr(topics[key])}
             <input type="checkbox" role="switch" disabled={busy} checked={prefs.options[key]}
               onChange={e => change("save", { ...prefs, options: { ...prefs.options, [key]: e.target.checked } })} />
           </label>)}
         </div>
-        <small>{tr("These settings apply to your portfolio on this device. Manager payment alerts arrive immediately.")}</small>
+        <small>{tr(shared ? "These settings apply to this shared portfolio on this device. New request alerts arrive immediately."
+          : "These settings apply to your portfolio on this device. Manager payment alerts arrive immediately.")}</small>
       </>}
       <div className={styles.actions}>
         {state === "ready" && (!prefs ? enable : <>

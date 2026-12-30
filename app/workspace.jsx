@@ -7,7 +7,7 @@ import Account from "./account";
 import NotificationSettings from "./notification-settings";
 import { reminderLocation } from "./notifications.mjs";
 import { TourBar, PracticeInvitation } from "./tour";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Wrench,
@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { Agreements, Payments, Bills, Deposits } from "./rental-views";
 import { moveInBalance, agreementStatus, matchesWindow } from "./rental-workflows.mjs";
-import { empty, add, ledger, money, types, tables } from "./ledger.mjs";
+import { empty, add, ledger, money, sum, types, tables } from "./ledger.mjs";
 import { archiveWarnings, canDelete, logChange, logEdits, recover, recycle, setArchived } from "./record-lifecycle.mjs";
 import { RecordDialog, RecordHistory } from "./record-controls";
 import Dashboard from "./dashboard";
@@ -39,13 +39,13 @@ import Work, { WorkOverview } from "./work.jsx";
 import WorkForm from "./work-form";
 import { dashboardData, dayGap } from "./dashboard-data.mjs";
 import { cashMovement, collectedRent, depositKinds, direction, landlordCost, signedAmount } from "./cash-flow.mjs";
-import { matchesWork, missingProvider } from "./work.mjs";
+import { hasAddedRequest, matchesWork, missingProvider, noInvoice, rentals, requestStatus } from "./work.mjs";
 import Editor from "./editor";
 import Tenants from "./tenants";
-import { Welcome, SetupProgress } from "./onboarding";
+import { ButtonTip, Welcome, SetupProgress } from "./onboarding";
 import Properties, { PortfolioMetrics } from "./properties";
 import { occupancy, roomStatuses } from "./room-status.mjs";
-import { balanceRows, cutoff, outstanding, periods, previousPeriod, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
+import { balanceRows, currencyProperties, cutoff, outstanding, periods, previousPeriod, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
 import ReportCharts, { ReportSummary } from "./report-charts";
 const nav = {
   Dashboard: LayoutDashboard,
@@ -53,10 +53,10 @@ const nav = {
   Tenants: Users,
   Agreements: ScrollText,
   Requests: Wrench,
-  Expenses: Banknote,
   Payments: Wallet,
   Bills: ReceiptText,
   Deposits: ShieldCheck,
+  Expenses: Banknote,
   Settings,
 };
 const actions = {
@@ -149,6 +149,8 @@ const transactionTypes = {
   Returned: "Deposit returned",
 };
 
+const chargeFilters = { Outstanding: "Unpaid", Rent: "Unpaid rent", Bill: "Unpaid bills" };
+
 function Filters({ page, today, db, index, names, filters, update, guideReset, children }) {
   const [expanded, setExpanded] = useState(false);
   const { properties, rooms, tenants, agreements } = db;
@@ -160,7 +162,8 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
     (page !== "Deposits" || filters.view === "history");
   const search = page === "Agreements" || page === "Payments";
   const ranges = periods(today);
-  const quickPeriods = page === "Payments" && filters.view !== "history" ? {
+  const showCharges = page === "Payments" && filters.view !== "history";
+  const quickPeriods = showCharges ? {
     Week: tr("Unpaid through") + " " + date(add(today, 7)),
     UpcomingRent: date(today) + " – " + date(add(today, 7)),
     Overdue: tr("Overdue"),
@@ -188,6 +191,8 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
     showDates && !defaultPeriod && from && tr("From") + " " + date(from),
     showDates && !defaultPeriod && to && tr("Through") + " " + date(to),
     quickPeriods[filters.window],
+    // Every quick period already covers unpaid charges only.
+    showCharges && !(filters.window && filters.category === "Outstanding") && tr(chargeFilters[filters.category]),
     filters.view === "history" && tr(filters.collected ? "Rent received" : transactionTypes[filters.transactionType]),
     tr(filters.status), tr(filters.billType), tr(filters.billStatus),
     filters.provider && tr("Your payment to the provider isn’t recorded."),
@@ -260,6 +265,14 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
               </label>
             );
           })}
+          {showCharges && <label>{tr("Charges")}
+            <select value={filters.category || (filters.window ? "Outstanding" : "")}
+              onChange={e => update({ ...filters, category: e.target.value, window: e.target.value ? filters.window : "" })}>
+              <option value="">{tr("All charges")}</option>
+              {Object.entries(chargeFilters).map(([value, label]) =>
+                <option key={value} value={value}>{tr(label)}</option>)}
+            </select>
+          </label>}
           {page === "Payments" && filters.view === "history" && <label>{tr("Transaction type")}
             <select value={filters.collected ? "collected" : filters.transactionType || ""}
               onChange={e => update({ ...filters, collected: false, transactionType: e.target.value })}>
@@ -285,11 +298,11 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
             <label>{tr("Payment status")}
               <select value={filters.billStatus || ""} onChange={e => change("billStatus", e.target.value)}>
                 <option value="">{tr("All current bills")}</option>
-                {["Paid", "Partially paid", "Unpaid", "Overdue", "Cancelled"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
+                {["All unpaid", "Paid", "Partially paid", "Unpaid", "Overdue", "Cancelled"].map(s => <option key={s} value={s}>{tr(s)}</option>)}
               </select>
             </label>
           </>}
-          {!showPeriod && periodPicker && <label>{tr("Period")}{periodPicker}</label>}
+          {!showPeriod && periodPicker && <label className="filter-period">{tr("Period")}{periodPicker}</label>}
           {showDates && (!presets || preset === "Custom") &&
             ["From", "To"].map((label) => {
               const key = label.toLowerCase();
@@ -324,7 +337,6 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
 
 function CurrentBalances({ property, today, db, accounts, inventory, index, names, reportingCurrency, cloud }) {
   const [filters, update] = useState({ property });
-  const [currency, setCurrency] = useState("");
   const { tenant, room, agreement } = filters;
   const selected = db.agreements.filter(a => matchesLocation(a, filters, index) &&
     (!tenant || a.tenant === tenant) && (!agreement || a.id === agreement));
@@ -345,8 +357,7 @@ function CurrentBalances({ property, today, db, accounts, inventory, index, name
     </p>}
     <ConversionDetails conversion={conversion} target={target} />
     {totals.length ? <>
-      <ReportSummary tab="Today" totals={totals} onSelect={setCurrency}
-        currency={totals.find(row => row.currency === currency)?.currency || totals[0].currency} />
+      <ReportSummary tab="Today" totals={totals} />
       <p className="hint">{tr("Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.")}</p>
     </> : <p className="hint">{tr("No prepaid rent, unallocated credit or deposits held.")}</p>}
   </div>;
@@ -413,7 +424,6 @@ function DemoTask({ children, dismiss }) {
 }
 
 function Portfolio({
-  refresh,
   startDemo,
   exitDemo,
   db: raw,
@@ -436,7 +446,7 @@ function Portfolio({
   const [location, setLocation] = useState(() => {
       const invitation = new URLSearchParams(window.location.search).get("invitation");
       if (!exitDemo && !shared && invitation) return { page: "Settings", filters: {} };
-      if (!exitDemo && !shared && cloud) {
+      if (!exitDemo && cloud) {
         const target = new URLSearchParams(window.location.search).get("reminder");
         const destination = reminderLocation(target, today);
         if (destination) return destination;
@@ -449,6 +459,12 @@ function Portfolio({
     [featuredAgreement, setFeaturedAgreement] = useState(null),
     [tour, setTour] = useState(exitDemo ? { phase: "intro" } : null),
     [review, setReview] = useState(null),
+    // After someone's first request, points out what to select on it next: "cost", then "done".
+    [requestTip, setRequestTip] = useState(null),
+    // Whether this person has opened Requests, so the menu stops pointing at it. The demo doesn't remember it.
+    [foundRequests, setFoundRequests] = useState(() => {
+      try { return !exitDemo && !!localStorage.getItem("renttracker-requests-found:" + user.id); } catch { return false; }
+    }),
     [menu, setMenu] = useState(false),
     [notice, setNotice] = useState(""),
     [request, setRequest] = useState(null),
@@ -458,11 +474,11 @@ function Portfolio({
   const workForm = ["Request", "Expense", "Void expense", "Tenant link", "Reimbursement", "Add to inventory"].includes(action?.kind);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!exitDemo && !shared && cloud && url.searchParams.has("reminder")) {
+    if (!exitDemo && cloud && url.searchParams.has("reminder")) {
       url.searchParams.delete("reminder");
       window.history.replaceState({ ...window.history.state, rental: { ...location, owner: workspaceId } }, "", url);
     }
-  }, [cloud, exitDemo, shared, location, workspaceId]);
+  }, [cloud, exitDemo, location, workspaceId]);
   const tab = savedFilters.tab || "Overview";
   const dashboard = page === "Dashboard";
   const reporting = dashboard && (tab === "Income" || tab === "Outstanding");
@@ -513,6 +529,7 @@ function Portfolio({
       setAction(null);
       setMoveInView(null);
       setFeaturedAgreement(null);
+      setRequestTip(null);
       setError("");
       setNotice("");
     }
@@ -553,6 +570,7 @@ function Portfolio({
       changeTour({ ...tour, reviewed: true });
     }
     setMoveInView(null);
+    setRequestTip(null);
     navigate(p, f, p === page && JSON.stringify(f) === JSON.stringify(filters));
     setMenu(false);
     setNotice("");
@@ -615,6 +633,11 @@ function Portfolio({
   const transactions = reportAccounts.entries.filter(
     (e) => match(index[e.agreement]) && inRange(e.date),
   );
+  const income = !reporting || tab !== "Income" ? transactions : transactions.map(e =>
+    e.kind === "Bill" && noInvoice(db, index[e.target?.split(":")[0]]) ? { ...e, noInvoice: true } : e);
+  // Bills shows what is owed today, so this ignores the report's dates. Older debts stay visible.
+  const owed = !reporting || tab !== "Income" ? [] : outstanding(charges, today).filter(c =>
+    c.type === "Bill" && match(index[c.agreement]));
   const comparison = reporting && tab === "Income" && previousPeriod(filters, asOf);
   const previous = comparison ? reportAccounts.entries.filter(e =>
     collectedRent(e) && e.date >= comparison.from && e.date <= comparison.to && match(index[e.agreement])) : [];
@@ -695,16 +718,17 @@ function Portfolio({
     balances: [...overview.overdueRent, ...overview.rentSoon, ...overview.bills, ...overview.laterBills],
   }) : reportLines({
     charges: scheduled,
-    receipts: transactions, balances, expenses: costs, asOf,
+    receipts: income, balances, expenses: costs, asOf,
   });
   const conversion = useConversion(lines, target, cloud);
   const converted = conversion.data;
   // Missing historical rates should only hide the comparison, never change the current report or CSV.
   const priorConversion = useConversion(reportLines({ receipts: previous }), converted ? target : "", cloud);
+  const owedConversion = useConversion(reportLines({ balances: owed, asOf: today }), converted ? target : "", cloud);
   const dashboardValues = showingOverview && converted &&
     new Map([...converted.balances, ...converted.receipts].map(r => [r.original, r]));
   const units = converted ? [target] : codes([...scope, ...costs]);
-  const reportReceipts = converted?.receipts || transactions;
+  const reportReceipts = converted?.receipts || income;
   const reportBalances = converted?.balances || balances;
   const reportCharges = converted?.charges || scheduled;
   const reportExpenses = converted?.expenses || costs;
@@ -716,6 +740,12 @@ function Portfolio({
     totals[0]?.currency || units[0] || defaultCurrency;
   const chartRows = rows => rows.filter(r => r.currency === chartCurrency);
   const paymentScope = converted || units.length < 2 ? throughReport : { ...throughReport, currency: chartCurrency };
+  // Without a rate the button still counts the bills. It only leaves out the amount.
+  const owedRows = converted ? owedConversion.data?.balances : chartRows(owed);
+  const unpaidBills = {
+    count: new Set((owedRows || owed).map(c => c.billId)).size, left: owedRows && sum(owedRows, "left"),
+    view: () => go("Bills", { ...paymentScope, from: "", to: today, billStatus: "All unpaid" }),
+  };
   const unbacked = tab !== "Income" ? [] : [...new Set(transactions.filter(e => !e.voided && e.target).map(e => index[e.target.split(":")[0]]))]
     .filter(b => b?.shares && missingProvider(db, b));
   const wrongCurrency = onIncome && !reportBlocked && !!paymentScope.currency && paymentScope.currency !== receipt.currency;
@@ -817,6 +847,16 @@ function Portfolio({
     setUndo(null);
     setError("");
     setNotice(tr("{{name}} restored", { name: names[row.id] }));
+  }
+  async function setStatus(id, status) {
+    const previous = db.requests.find(r => r.id === id).status;
+    try {
+      await save(requestStatus(db, id, status, user.id));
+      const done = status === "Completed";
+      setUndo(done ? { id, status: previous } : null);
+      setError("");
+      setNotice(done ? "Request marked as done" : "Request reopened");
+    } catch (e) { setError(e.message); }
   }
   function archive(table, row) {
     if (!row.archived) return askRecord(table, row, false);
@@ -1137,10 +1177,29 @@ function Portfolio({
     }
     open(title, {}, defaults, needsSetup);
   }
+  // An empty list of requests says little about how to start, so point at the button.
+  const renting = rentals(db, today).length > 0;
+  const firstRequest = page === "Requests" && !tour && !db.requests.length && renting;
+  // Setting up the first rental comes first, so its own highlights are the only ones until it's finished.
+  const findRequests = renting && page !== "Requests" && !foundRequests && !tour && !pendingMoveIn && !hasAddedRequest(db, user.id);
+  // On a phone the message takes up space, so it leaves the pages people work in alone.
+  const openMenuTip = findRequests && dashboard;
+  useEffect(() => {
+    if (page !== "Requests" || !renting || foundRequests) return;
+    setFoundRequests(true);
+    if (!exitDemo) try { localStorage.setItem("renttracker-requests-found:" + user.id, "1"); } catch { /* private browser */ }
+  }, [page, renting, foundRequests, exitDemo, user.id]);
+  useEffect(() => {
+    if (!requestTip || action || menu) return;
+    const button = document.querySelector("article [data-tip]");
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "center" });
+  }, [requestTip, action, menu]);
   const primary = needsSetup && step > 0 ? (
     <button className="primary" onClick={start}>{tr("Open Properties")} <ChevronRight size={16} /></button>
   ) : title && (
-    <button className="primary" data-practice={onDestination && title === rentalKind || undefined} onClick={start}>
+    <button className="primary" data-practice={onDestination && title === rentalKind || undefined}
+      data-tip={firstRequest || undefined} aria-describedby={firstRequest ? "request-tip" : undefined} onClick={start}>
       <Plus size={18} />
       {title === "Payment"
         ? tr("Record payment")
@@ -1166,10 +1225,11 @@ function Portfolio({
           {tr("Close")} <X />
         </button>
         <nav>
-          {Object.entries(nav).map(([p, Icon]) => (
+          {Object.entries(nav).map(([p, Icon]) => <Fragment key={p}>
             <button
-              key={p}
               data-practice={p === destination && !onDestination || undefined}
+              data-tip={findRequests && p === "Requests" || undefined}
+              aria-describedby={findRequests && p === "Requests" ? "menu-tip" : undefined}
               aria-current={page === p ? "page" : undefined}
               onClick={() =>
                 go(
@@ -1183,7 +1243,8 @@ function Portfolio({
               <Icon size={19} />
               {tr(p)}
             </button>
-          ))}
+            {findRequests && p === "Requests" && <ButtonTip id="menu-tip">{tr("Track repairs and other work here.")}</ButtonTip>}
+          </Fragment>)}
         </nav>
         {page !== "Settings" && <LanguageSelector />}
         <button className="profile" onClick={() => go("Settings")}>
@@ -1199,6 +1260,8 @@ function Portfolio({
           <button
             ref={menuButton}
             data-practice={destination && !onDestination || undefined}
+            data-tip={openMenuTip || undefined}
+            aria-describedby={openMenuTip ? "open-menu-tip" : undefined}
             aria-label={tr("Menu")}
             aria-expanded={menu}
             onClick={() => setMenu(true)}
@@ -1207,6 +1270,7 @@ function Portfolio({
           </button>
           {brand}
         </div>
+        {openMenuTip && <ButtonTip id="open-menu-tip">{tr("Open {{page}} in the navigation menu.", { page: tr("Requests") })} {tr("Track repairs and other work here.")}</ButtonTip>}
         {shared && (
           <div className="row notice shared-banner">
             <strong>{tr("Managing {{email}}’s portfolio", { email: shared.owner_email })}</strong>
@@ -1339,16 +1403,18 @@ function Portfolio({
             </select>
           )}
           {!needsSetup && !firstProperty && (!dashboard || (showingOverview && selected.length > 0)) &&
-            (properties.length > 0 || !["Requests", "Expenses"].includes(page)) && primary}
+            (properties.length > 0 || !["Requests", "Expenses"].includes(page)) &&
+            (page !== "Requests" || renting) && primary}
           {!needsSetup && reporting && (
             <button className="primary" disabled={conversion.loading} onClick={() => exportDialog.current.showModal()}>
               <Download size={16} /> {tr("Export CSV")}
             </button>
           )}
         </header>
+        {firstRequest && <ButtonTip id="request-tip">{tr("Select Add request to record a repair or other work for a tenant.")}</ButtonTip>}
         {error && <p role="alert">{tr(error)}</p>}
-        {cloud && !exitDemo && !shared && <NotificationSettings
-          cloud={cloud} user={user} settings={page === "Settings"}
+        {cloud && !exitDemo && <NotificationSettings
+          cloud={cloud} user={user} shared={shared} settings={page === "Settings"}
           suggest={agreements.length > 0 && (showingOverview || !!featuredAgreement)}
           badge={charges.filter(c => c.left > 0 && c.due < today).length}
         />}
@@ -1358,7 +1424,8 @@ function Portfolio({
             {tr(notice)}
             {undo && <button onClick={async () => {
               try {
-                if (undo.removing) await restoreDeleted(undo.id);
+                if (undo.status) await setStatus(undo.id, undo.status);
+                else if (undo.removing) await restoreDeleted(undo.id);
                 else await restoreArchived(undo.table, index[undo.id]);
               } catch (e) { setError(e.message); }
             }}>{tr("Undo")}</button>}
@@ -1409,9 +1476,10 @@ function Portfolio({
           ) : currencyControl && <div className="dashboard-tools">{currencyControl}</div>}
           <ConversionDetails conversion={conversion} target={target} />
         </>}
-        {showingOverview && <WorkOverview {...{ db, today, go }} property={filters.property} />}
-        {["Requests", "Expenses"].includes(page) && <Work {...{ page, db, names, filters, setFilters, open, go, today, download, refresh }} actor={user.id}
-          change={data => save(data).then(() => setNotice("Saved")).catch(e => setError(e.message))} />}
+        {showingOverview && <WorkOverview {...{ db, charges, today, go }} property={filters.property} />}
+        {["Requests", "Expenses"].includes(page) && <Work {...{ page, db, charges, names, filters, setFilters, open, go, today, download }} actor={user.id}
+          tip={requestTip} setTip={setRequestTip}
+          setStatus={setStatus} change={data => save(data).then(() => setNotice("Saved")).catch(e => setError(e.message))} />}
         {showingOverview && !needsSetup && (
           <Dashboard data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}
             currentBalances={<CurrentBalances property={filters.property}
@@ -1424,7 +1492,7 @@ function Portfolio({
             practiceRoom={rental?.room}
             remove={remove}
             {...{ properties, inventory, summary, names, filters, setFilters, settingUp,
-            open, go, archive, rentOut, date }} />
+            open, go, archive, rentOut, date, today }} />
         )}
         {page === "Tenants" && (
           <Tenants {...{ db, accounts, names, today, filters, setFilters, open, go, archive, remove, date, live, assignTenant }} />
@@ -1472,24 +1540,27 @@ function Portfolio({
                 }}>{tr("Outstanding balances (")}{balances.length})</button>
               </div>
             </dialog>
-            {incomeTotal && (
-              <div className="practice-instructions receipt-step" id="income-hint" role="status">
-                <div>
-                  <strong>{progress} · {tr("Income & expenses")}</strong>
-                  <p>{tour.example ? tr("Rent received") + " · " + money(incomeTotal.received, chartCurrency)
-                    : tr("Rent received is {{total}}, including the {{amount}} you just recorded.", {
-                    total: money(incomeTotal.received, chartCurrency), amount: money(receipt.amount, receipt.currency),
-                  })}</p>
-                  <p>{tr("Select Payment history to find the payment from {{name}}.", { name: names[receiptTenant] })}</p>
-                </div>
-              </div>
-            )}
             <ReportCharts key={JSON.stringify(filters)} currency={chartCurrency}
                 viewUnpaid={tenant => go("Payments", { ...paymentScope, tenant, category: "Outstanding" })}
                 {...{ filters, today, index, tab, asOf, names, date, comparison, chargeList }}
-                totals={totals} onSelect={setChartCode} guideCurrency={wrongCurrency}
+                sources={currencyProperties([...scope, ...costs], chartCurrency, index, names)}
+                totals={totals} onSelect={setChartCode} guideCurrency={wrongCurrency && receipt.currency}
+                hint={incomeTotal && (
+                  <div className="practice-instructions receipt-step" id="income-hint" role="status">
+                    <div>
+                      <strong>{progress} · {tr("Income & expenses")}</strong>
+                      <p>{tour.example ? tr("Rent received") + " · " + money(incomeTotal.received, chartCurrency)
+                        : tr("Rent received is {{total}}, including the {{amount}} you just recorded.", {
+                        total: money(incomeTotal.received, chartCurrency), amount: money(receipt.amount, receipt.currency),
+                      })}</p>
+                      <p>{tr("Select Payment history to find the payment from {{name}}.", { name: names[receiptTenant] })}</p>
+                    </div>
+                  </div>
+                )}
+                comparable={!converted || !!priorConversion.data} unpaidBills={unpaidBills}
+                unpaidRent={jump("Dashboard", { ...filters, tab: "Outstanding" }, "View unpaid")}
                 history={tab === "Income" && jump("Payments", { ...paymentScope, view: "history", collected: true }, "Payment history", incomeTotal ? "income-hint" : undefined)}
-                expenseList={tab === "Income" && costs.length > 0 && jump("Expenses", { ...paymentScope, status: "Paid" }, "View expenses")}
+                expenseList={tab === "Income" && chartRows(reportExpenses).length > 0 && jump("Expenses", { ...paymentScope, status: "Paid by landlord" }, "View expenses")}
                 notices={[
                   unbacked.length > 0 && <>{tr("bill without provider", { count: unbacked.length })}{" "}
                     {jump("Bills", { property: filters.property, provider: "missing" }, "Review bills")}</>,
@@ -1546,10 +1617,15 @@ function Portfolio({
       </main>
       {request && <RecordDialog request={request} close={() => setRequest(null)} commit={commitRecord} />}
       {workForm && <WorkForm key={action.kind} {...{ action, db, names, today }}
-        actor={user.id} owner={shared?.owner || user.id} close={() => setAction(null)}
-        save={async data => {
+        actor={user.id} close={() => setAction(null)}
+        viewBill={bill => { setAction(null); go("Bills", { property: bill.property, bill: bill.id, ...(bill.expense && { agreement: bill.shares[0].agreement }) }); }}
+        save={async (data, guided) => {
           await save(logEdits(db, data, user.id));
-          setNotice("Saved");
+          if (guided) {
+            go("Requests");
+            setRequestTip({ id: data.requests.at(-1).id, button: "cost" });
+          }
+          setNotice(data.bills.length > db.bills.length ? "Tenant bill added" : "Saved");
         }} />}
       {action && !workForm && (
         <Editor

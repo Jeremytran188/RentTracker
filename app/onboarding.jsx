@@ -64,9 +64,9 @@ export function Welcome({ go, startDemo }) {
   );
 }
 
-const labels = ["Property", "Room", "Agreement", "Payments"];
+const rentalSteps = ["Property", "Room", "Agreement", "Payments"];
 
-export function SetupSteps({ step, title }) {
+export function SetupSteps({ step, title, labels = rentalSteps }) {
   const count = tr("Step {{step}} of {{total}}", { step: step + 1, total: labels.length });
   return (
     <div className="setup-track">
@@ -84,6 +84,14 @@ export function SetupSteps({ step, title }) {
       </ol>
     </div>
   );
+}
+
+// Sits right under the row of a button with data-tip, which draws the arrow between them.
+export function ButtonTip({ id, children, action, next }) {
+  return <div className="button-tip">
+    <span id={id}>{children}</span>
+    {action && <button onClick={next}>{tr(action)}</button>}
+  </div>;
 }
 
 export function SetupProgress({ step, hint, resume, archived = [], restore, children }) {

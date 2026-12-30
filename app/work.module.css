@@ -15,13 +15,21 @@
 .card h2 svg { color: var(--green); }
 .card p, .dialog p, .portal p { color: var(--muted); margin: 7px 0; }
 .card .description { white-space: pre-wrap; color: var(--ink); }
+.card .owes { color: var(--ink); }
+.card .aside { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 .line { justify-content: space-between; padding-block: 3px; }
 .line[data-selected=true] { background: #edf7f4; }
-.actions { margin-inline: -9px; gap: 4px; }
+/* Pull out by the button padding, so the text lines up with the rest of the card. */
+.actions { margin-inline: -11px; gap: 4px; }
+.sort { width: auto; max-width: 100%; margin: 0 0 0 auto; padding-block: 8px; font-size: 13px; }
 .actions button { font-size: 13px; }
+.void { color: #b23825; }
+.actions .void { margin-left: auto; }
+.void:hover { background: #fcebe7; }
 .filters { align-items: end; }
 .filters label { flex: 1 1 135px; min-width: 0; margin: 0; }
 .filters select, .filters input { font-size: 14px; }
+.filters p { flex-basis: 100%; font-size: 13px; color: var(--muted); }
 .metrics, .grid, .comparison { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
 .metrics button { display: grid; text-align: left; color: var(--muted); font-weight: 500; padding: 15px; gap: 2px; }
@@ -29,25 +37,104 @@
 .metrics button:hover, .metrics button[aria-pressed=true] { background: #edf7f4; border-color: #149478; }
 .card .metrics { margin: 8px 0 0; }
 .card .metrics button { padding: 8px 12px; }
-.figures { background: #f5f8f8; border-radius: 10px; padding: 12px 15px; margin-block: 12px; gap: 14px 28px; }
+.figures { align-items: start; background: #f5f8f8; border-radius: 10px; padding: 12px 15px; margin-block: 12px; gap: 14px 28px; }
 .figures div { font-size: 13px; color: var(--muted); flex: 1 1 112px; }
 .figures strong { display: block; font-size: 15px; color: var(--ink); }
 .card [data-alert=true], .metrics [data-alert=true], .dialog [role=alert], .portal [role=alert] { color: #b23825; }
-.badge { background: #dff5ec; color: #086753; border-radius: 14px; padding: 4px 12px; font-weight: 600; font-size: 13px; }
-.badge[data-closed=true] { color: #526166; background: #eef2f3; }
+.badge { background: #dff5ec; color: #086753; border-radius: 14px; padding: 4px 12px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.badge[data-muted=true] { color: #526166; background: #eef2f3; }
 .badge[data-late=true] { color: #b23825; background: #fcebe7; }
+.badge[data-soon=true] { color: #6b3d05; background: #fbeed8; }
 .card details, .expense, .event { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+/* The second row takes the spare height, so the details stay right under the title. */
+.entry { display: grid; grid-template: "heading sum more" auto "info sum more" 1fr / minmax(0, 1fr) auto auto; gap: 0 14px; }
+.heading { grid-area: heading; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 30px; }
+.sum { grid-area: sum; display: grid; align-content: start; text-align: right; }
+.sum span { font-size: 13px; color: var(--muted); }
+.sum strong { font-size: 19px; line-height: 1.35; white-space: nowrap; }
+.sum strong[data-soon=true] { color: #6b3d05; }
+.sum strong[data-late=true] { color: #b23825; }
+.sum .total span { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.info { grid-area: info; }
+.card .info p { margin: 2px 0; }
+/* Keeps its width on a voided expense without a menu, so the amounts stay in line. */
+.more { grid-area: more; width: 42px; margin-right: -11px; }
+.debt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.debt button { font-size: 13px; margin-left: -11px; }
+/* This history is about one expense, so it has no full-width line like the ones between expenses. */
+.expense > details { border-top: 0; padding-top: 0; margin-top: 2px; }
+.expense > details > .event { margin-left: 15px; }
 .card summary { font-weight: 600; color: var(--green); padding-block: 5px; }
+.title { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; }
+.title h2 { flex-wrap: nowrap; min-width: 0; }
+.title svg, .title .badge { flex: none; }
+.buttons { display: flex; gap: 4px; }
+.buttons button, .costs button, .footer button { font-size: 13px; }
+.buttons .tinted { background: #e3f5ef; }
+.buttons .tinted:hover { background: #d0ebe2; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; margin-block: 14px; }
+.facts dt { font-size: 13px; color: var(--muted); }
+.facts dd { font-weight: 600; }
+.facts dd[data-empty=true] { font-weight: 400; color: var(--muted); }
+.facts [data-priority=High], .facts [data-priority=Urgent] { border-radius: 14px; padding: 2px 10px; font-size: 13px; color: #6b3d05; background: #fbeed8; }
+.facts [data-priority=Urgent] { color: #b23825; background: #fcebe7; }
+.costs, .footer { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 14px; }
+.costs h3 { margin: 0; }
+.costs h3 span { font-weight: 400; color: var(--muted); }
+.rows { background: #f5f8f8; border-radius: 10px; padding: 2px 14px; margin-top: 6px; }
+.rows > * + * { border-top: 1px solid var(--border); }
+.rows > .line { padding-block: 10px; }
+.rows > .cost { margin: 0; padding: 0; }
+.rows > .cost:first-child { border-top: 0; }
+/* The triangle sits in the margin, so every amount lines up with the total. */
+.cost > summary { color: var(--ink); font-weight: 400; padding-block: 10px; margin-left: 15px; list-style-position: outside; }
+.cost > summary::marker { color: var(--green); }
+.cost > summary .line { flex-wrap: nowrap; align-items: start; padding: 0; }
+.cost > summary strong { white-space: nowrap; font-weight: 600; }
+.cost[data-voided=true] > summary strong, .expense[data-voided=true] .sum strong { text-decoration: line-through; font-weight: 400; color: var(--muted); }
+.cost [data-payment] { color: #854f0b; }
+.cost [data-payment="Paid by tenant"], .cost [data-payment=Voided] { color: var(--muted); }
+.cost [data-payment=Overdue] { color: #b23825; }
+/* The button shares the first row with the history's heading, and an open history uses the full width below. */
+.footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-bottom: -6px; }
+.footer > details { grid-area: 1 / 1 / auto / -1; border: 0; padding: 0; margin: 0; }
+.footer > details > summary { padding-block: 8px; }
+.footer > button { grid-area: 1 / 2; align-self: start; }
 .comparison { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-top: 15px; }
+.guide { display: flex; align-items: start; gap: 4px 12px; font-size: 14px; line-height: 1.45; }
+.dialog .guide p { flex: 1; margin: 0; color: #123f38; }
+.guide button { flex: none; margin: -5px -6px -5px 0; padding: 5px 6px; font-size: 13px; }
 .grid { gap: 6px 12px; }
 .grid label { margin: 4px 0; min-width: 0; }
+.payers { border: 1px solid var(--border); border-radius: 10px; padding: 4px 14px 10px; margin: 10px 0; min-width: 0; }
+.payers legend { font-weight: 600; padding-inline: 5px; margin-left: -5px; }
+.payers > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; }
+.payers > div > label { margin: 7px 0; min-width: 0; }
+.payers > div > label:not(:first-child) { flex: 0 1 170px; }
 .dialog textarea, .portal textarea { display: block; width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #cbd6d4; border-radius: 8px; font-size: 15px; font-weight: 400; min-height: 72px; }
+.dialog :is(input, select):disabled { background: #eef2f3; color: var(--muted); }
+/* On its own, a message would stick over the fields and hide their labels. */
+.dialog footer [role=alert] { position: static; flex-basis: 100%; margin: 0; }
 .portal { max-width: 580px; margin: 5vh auto; width: 94%; }
 .portal h1 { font-size: 23px; }
 .portal h2 { margin: 12px 0; }
 @media(max-width: 650px) {
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
   .filters label { flex-basis: 42%; }
+  .sort { width: 100%; font-size: 16px; }
+  /* Large amounts need the full width, so they go under the title with the total opposite. */
+  .entry { grid-template: "heading more" auto "sum sum" auto "info info" auto / minmax(0, 1fr) auto; }
+  .sum { grid-template-columns: 1fr auto; align-items: baseline; gap: 0 14px; text-align: left; }
+  .sum > :first-child { grid-column: 1 / -1; }
+  .debt button { min-height: 42px; }
+  .buttons { flex-basis: 100%; }
+  .buttons button { flex: 1; justify-content: center; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .footer { grid-template-columns: minmax(0, 1fr); }
+  .footer > details, .footer > button { grid-area: auto; }
+  .footer > button { justify-self: start; text-align: left; margin-left: -11px; }
+  .guide { flex-direction: column; }
+  .guide button { margin: 0 0 -4px -6px; }
   .grid { grid-template-columns: minmax(0,1fr); }
   .dialog input,.dialog select,.filters input,.filters select { font-size: 16px; }
 }

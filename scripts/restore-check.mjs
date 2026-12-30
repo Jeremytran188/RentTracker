@@ -13,7 +13,7 @@ try {
     create schema auth;
     create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;`);
-  for (const name of ["001_portfolios", "002_shared_access", "003_email_reminders", "005_currency", "007_record_lifecycle", "008_requests", "009_expense_records"]) {
+  for (const name of ["001_portfolios", "002_shared_access", "003_email_reminders", "005_currency", "006_web_push", "007_record_lifecycle", "008_requests", "009_expense_records", "010_manager_push"]) {
     await db.exec(await sql("migrations/" + name + ".sql"));
   }
   // The snapshot already contains historical events and recycle bin timestamps.

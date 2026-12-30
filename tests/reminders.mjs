@@ -45,6 +45,15 @@ test("digest matches dashboard balances without including tenant or bill details
   assert.match((await digest(paid, today, "en", url)).text, /220\.00/);
 });
 
+test("late requests aren't described as late payments", async () => {
+  const requests = [{ id: "q", status: "New", due: "2026-01-02" }];
+  for (const [code, payment, work] of [["ja", "滞納", "期限切れ"], ["ko", "연체", "기한 지남"], ["en", "Overdue", "Overdue"]]) {
+    const { text } = await digest({ ...portfolio, requests }, today, code, url);
+    assert.ok(text.includes(payment + "\n"), code);
+    assert.ok(text.includes(work + " · 1"), code);
+  }
+});
+
 test("agreement-only summary includes day 30, excludes day 31 and uses the recipient's locale", async () => {
   const ending = end => ({ ...empty(), agreements: [{ ...agreement, end, terms: [] }] });
   assert.equal(await digest(ending("2026-02-05"), today, "en", url), null);

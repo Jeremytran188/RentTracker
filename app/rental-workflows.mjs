@@ -1,4 +1,5 @@
-import { roomName, tr } from "./i18n.mjs";
+import { calendarDate, roomName, tr } from "./i18n.mjs";
+import { dayGap } from "./dashboard-data.mjs";
 import { minorUnits, scale } from "./currency.mjs";
 import { add, advance, money, overlaps, sum } from "./ledger.mjs";
 
@@ -28,6 +29,11 @@ export function agreementStatus(a, today) {
   if (a.start > today) return "Upcoming";
   if (a.end && a.end < today) return "Ended";
   return a.end && a.end <= add(today, 30) ? "Ending soon" : "Active";
+}
+
+export function endingLabel(end, today) {
+  const count = dayGap(today, end);
+  return count ? tr("Ends on date", { count, date: calendarDate(end) }) : tr("Ends today");
 }
 
 export function depositState(a, held, today, hasActivity = false) {

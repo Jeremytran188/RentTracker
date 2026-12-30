@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activate, loadLanguage, locale, preference, tr } from "../i18n.mjs";
-import { categories } from "../work.mjs";
+import { categories, statusLabel } from "../work.mjs";
 import s from "../work.module.css";
 
 async function send(submission) {
@@ -55,10 +55,10 @@ export default function Portal() {
         <label>{tr("Description")}<textarea name="description" maxLength={2000}/></label>
         <button className="primary" disabled={busy}>{tr("Submit request")}</button>
       </form>
-      <div className={s.line}><h2>{tr("Requests")}</h2><button disabled={busy} onClick={() => location.reload()}>{tr("Refresh")}</button></div>
+      <h2>{tr("Requests")}</h2>
       <section aria-live="polite">
         {rows.map((row, i) => <div key={i} className={s.expense}>
-          <div className={s.line}><strong>{row.title}</strong><span className={s.badge}>{tr(row.status)}</span></div>
+          <div className={s.line}><strong>{row.title}</strong><span className={s.badge} data-muted={row.status !== "Completed"}>{tr(statusLabel(row))}</span></div>
           <small>{new Date(row.created).toLocaleString(locale())}</small>
         </div>)}
       </section>

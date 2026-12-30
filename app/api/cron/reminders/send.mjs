@@ -6,7 +6,7 @@ import { add, ledger, sum } from "../../../ledger.mjs";
 import { dashboardData } from "../../../dashboard-data.mjs";
 import { preference, translator } from "../../../i18n.mjs";
 import { remindersConfigured } from "../../reminders/config.mjs";
-import { deadline } from "../../../work.mjs";
+import { deadline, requestLabel } from "../../../work.mjs";
 
 export async function digest(db, today, language, url) {
   const { charges } = ledger(db.properties && db.rooms ? withCurrencies(db) : db, add(today, 365));
@@ -34,7 +34,7 @@ export async function digest(db, today, language, url) {
   }
   if (ending.length) sections.push([t("Agreements ending within 30 days") + " · " + ending.length, [], "#405897"]);
   if (requests.length) sections.push([t("Request deadlines") + " · " + requests.length,
-    ["Overdue", "Due soon"].map(key => t(key) + " · " + requests.filter(r => deadline(r, today) === key).length), "#096e5c"]);
+    ["Overdue", "Due soon"].map(key => t(requestLabel(key)) + " · " + requests.filter(r => deadline(r, today) === key).length), "#096e5c"]);
   const footer = t("To stop these emails, turn off email reminders in Settings.");
   const action = t("View dashboard");
   return {

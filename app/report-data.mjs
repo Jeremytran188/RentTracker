@@ -19,7 +19,7 @@ export function todayBalances(agreements, { charges, credits, held }, today) {
 
 export function reportTotals(tab, units, { charges, receipts, expenses = [], balances, current, previous = [], asOf }) {
   const totals = new Map(units.map(currency => [currency, {
-    currency, received: 0, billsReceived: 0, kept: 0, spent: 0, net: 0, previous: 0, expected: 0, covered: 0, prepaid: 0, credit: 0, held: 0,
+    currency, received: 0, billsReceived: 0, other: 0, kept: 0, spent: 0, net: 0, previous: 0, expected: 0, covered: 0, unpaid: 0, later: 0, laterDue: "", prepaid: 0, credit: 0, held: 0,
     overdue: 0, due: 0, bills: 0, outstanding: 0,
   }]));
   if (tab === "Today") {
@@ -31,16 +31,23 @@ export function reportTotals(tab, units, { charges, receipts, expenses = [], bal
     }
   } else if (tab === "Income") {
     for (const [currency, flow] of cashFlow(receipts, expenses, row => row.currency)) {
-      Object.assign(totals.get(currency), { received: flow.rent, billsReceived: flow.bills,
+      Object.assign(totals.get(currency), { received: flow.rent, billsReceived: flow.bills, other: flow.other,
         kept: flow.deposits, spent: flow.expenses, net: flow.net });
     }
     for (const [currency, { rent }] of cashFlow(previous, [], row => row.currency)) totals.get(currency).previous = rent;
     for (const row of charges) {
       const total = totals.get(row.currency);
+      // Rent that isn't due yet would make a period in progress look badly collected.
+      if (row.due > asOf) {
+        total.later += row.left;
+        if (row.left && row.due > total.laterDue) total.laterDue = row.due;
+        continue;
+      }
       total.expected += row.amount;
       total.covered += row.amount - row.left;
     }
     for (const row of totals.values()) {
+      row.unpaid = row.expected - row.covered;
       row.rate = row.expected ? row.covered / row.expected : null;
       row.change = row.previous ? (row.received - row.previous) / row.previous : null;
     }
@@ -60,6 +67,13 @@ export function reportTotals(tab, units, { charges, receipts, expenses = [], bal
   return rows.filter(row => row.outstanding);
 }
 
+// Leases and expenses can use a different currency from their property.
+export function currencyProperties(rows, currency, index, names) {
+  const ids = new Set(rows.filter(row => row.currency === currency)
+    .map(row => row.property || index[row.room]?.property || row.id));
+  return Array.from(ids, id => names[id]).sort((a, b) => a.localeCompare(b));
+}
+
 export function agingTotals(balances, asOf) {
   const buckets = [0, 0, 0];
   for (const row of balances) {
@@ -72,12 +86,16 @@ export function agingTotals(balances, asOf) {
 export function previousPeriod({ from, to }, asOf) {
   if (!from || !to || from > to || from > asOf) return null;
   const end = add(from, -1);
+  // A period in progress is compared with the same days of the previous one, not with all of it.
+  const partial = asOf < to;
   // Compare whole calendar months even when the months have different lengths.
   if (from.endsWith("-01") && add(to, 1).endsWith("-01")) {
     const months = monthNumber(to) - monthNumber(from) + 1;
-    return { from: advance(from, "Monthly", -months), to: end, monthly: months === 1 };
+    return { from: advance(from, "Monthly", -months),
+      to: partial ? advance(asOf, "Monthly", -months) : end };
   }
-  return { from: add(end, -dayGap(from, to)), to: end, monthly: false };
+  const start = add(end, -dayGap(from, to));
+  return { from: start, to: partial ? add(start, dayGap(from, asOf)) : end };
 }
 
 export function periods(today) {
@@ -119,7 +137,7 @@ export function balanceRows(charges, index, asOf, converted) {
   ];
 }
 
-const noFlow = { received: 0, rent: 0, bills: 0, deposits: 0, expenses: 0, net: 0 };
+const noFlow = { received: 0, rent: 0, bills: 0, other: 0, deposits: 0, expenses: 0, net: 0 };
 
 function monthNumber(date) {
   return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;

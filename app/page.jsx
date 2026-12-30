@@ -136,6 +136,9 @@ export default function Page() {
     [attempt, setAttempt] = useState(0),
     [state, setState] = useState(),
     [shared, setShared] = useState(null),
+    // A push about a shared portfolio links to it. Open that one without showing the person's own first.
+    [linked, setLinked] = useState(() => cloud && typeof window !== "undefined"
+      ? new URLSearchParams(location.search).get("portfolio") : null),
     [today, setToday] = useState("");
   const language = useLanguage(user, cloud);
   const active = shared && shared.viewer === user?.id ? shared : null;
@@ -168,7 +171,25 @@ export default function Page() {
     };
   }, []);
   useEffect(() => {
-    if (!user || !today) return;
+    if (!user || !linked) return;
+    let alive = true;
+    setMessage("");
+    cloud.rpc("shared_portfolios").then(({ data, error }) => {
+      if (!alive) return;
+      if (error) return setMessage(serviceError(error));
+      const portfolio = data.find(p => p.accepted && p.owner === linked);
+      const url = new URL(location.href);
+      url.searchParams.delete("portfolio");
+      // Access has ended, so what the alert was about isn't in the portfolio that opens instead.
+      if (!portfolio) url.searchParams.delete("reminder");
+      history.replaceState(history.state, "", url);
+      if (portfolio) setShared({ ...portfolio, viewer: user.id });
+      setLinked(null);
+    });
+    return () => { alive = false; };
+  }, [user?.id, linked, attempt]);
+  useEffect(() => {
+    if (!user || !today || linked) return;
     setMessage("");
     const controller = new AbortController();
     async function read() {
@@ -192,7 +213,7 @@ export default function Page() {
     }
     read();
     return () => controller.abort();
-  }, [user?.id, owner, !!today, attempt]);
+  }, [user?.id, owner, !!today, attempt, linked]);
   function switchPortfolio(portfolio) {
     setState(null);
     setMessage("");
@@ -222,8 +243,10 @@ export default function Page() {
         throw Error(
           error ? serviceError(error) : "Records changed or access ended. Reload before saving.",
         );
-      if (active && data.entries.length > state.data.entries.length) {
-        // The database trigger records the payment. Cron retries if the immediate request fails.
+      // The other side hears about a manager's payments and voids, and about a landlord's new requests.
+      const reported = db => active ? db.entries.length + db.entries.filter(e => e.voided).length : db.requests?.length || 0;
+      if (reported(data) > reported(state.data)) {
+        // The database trigger records the change. Cron retries if the immediate request fails.
         void pushRequest(cloud, "activity").catch(() => {});
       }
     }
@@ -309,10 +332,6 @@ export default function Page() {
               ensurePortfolio={() => state.revision ? undefined : save(state.data)} />
           )}
           sample={sample}
-          refresh={cloud ? () => {
-            setState(null);
-            setAttempt(n => n + 1);
-          } : undefined}
           cloud={cloud}
           db={state.data}
           save={save}

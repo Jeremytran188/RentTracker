@@ -10,7 +10,7 @@ export async function pushRequest(cloud, action, subscription, settings) {
     signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw Error(String(response.status));
-  if (action === "read") return response.json();
+  if (response.status !== 204) return response.json();
 }
 
 export async function clearDevice(cloud) {

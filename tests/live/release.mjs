@@ -103,9 +103,9 @@ try {
     await page.reload();
     await click("Dashboard");
     await click("Income & expenses");
-    const received = page.locator(".summary > span").filter({ hasText: "Rent received" }).locator("strong");
+    const received = page.locator("main dl > div").filter({ hasText: "Rent received" }).locator("dd");
     await received.waitFor();
-    assert.equal(await received.innerText(), "USD\u00a0520.00");
+    assert.equal(await received.innerText(), "520.00");
     await click("Payment history");
     await page.getByText(/Release renter/).filter({ visible: true }).first().waitFor();
     await click("Settings");

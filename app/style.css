@@ -397,10 +397,41 @@ dialog:has(.form-guide) { scroll-padding-top: min(28dvh, 140px); }
   border-radius: 10px;
 }
 .history-row[data-guided]:focus { box-shadow: 0 0 0 9px #a1f4d8; }
-:is(button,select):is([data-practice], [data-practice-room]) {
+:is(button,select):is([data-practice], [data-practice-room], [data-tip]) {
   outline: 3px solid #25be90;
   outline-offset: 2px;
 }
+button[data-tip] { position: relative; }
+/* The arrow belongs to the button, so it points at the right place wherever the row wraps. */
+button[data-tip]::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 2px);
+  left: calc(50% - 11px);
+  border: 11px solid transparent;
+  border-bottom-color: #103a37;
+  pointer-events: none;
+}
+.button-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-block: 16px 14px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #103a37;
+  color: white;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.button-tip button { flex: none; color: #8ff2d0; }
+.button-tip button:hover { background: #214f4b; }
+.top + .button-tip { margin-block: -2px 20px; }
+/* The menu is dark already. */
+nav button[data-tip]::after { border-bottom-color: #d9f4eb; }
+nav .button-tip { margin: 16px 0 12px; padding: 8px 14px; background: #d9f4eb; color: #123f38; font-size: 13px; }
+.mobile + .button-tip { display: none; }
 .demo-guide {
   position: fixed;
   inset: 0;
@@ -428,6 +459,9 @@ dialog:has(.form-guide) { scroll-padding-top: min(28dvh, 140px); }
 @media (prefers-reduced-motion: no-preference) {
   .demo-guide {
     animation: task-popup 180ms ease-out;
+  }
+  button[data-tip]::after {
+    animation: point-to-task 800ms ease-in-out 3;
   }
 }
 @keyframes task-popup {
@@ -1213,6 +1247,7 @@ header select {
   text-transform: capitalize;
   margin: 0;
 }
+.filters .filter-period { flex-grow: 1.4; }
 .filters select,
 .filters input {
   font-size: 13px;
@@ -1367,6 +1402,7 @@ details {
   .mobile {
     margin-bottom: 16px;
   }
+  .mobile + .button-tip { display: flex; margin-top: 0; }
   main {
     margin: 0;
     padding: 16px;
@@ -1744,6 +1780,8 @@ dialog .currency-list { position: static; }
 .dashboard-tools .currency-picker label { margin: 0; white-space: nowrap; color: var(--muted); }
 .dashboard-tools .currency-input { width: 232px; min-width: 0; }
 .dashboard-tools .currency-input input { padding-block: 8px; font-size: 13px; }
+/* The picker is a centered flex row here, which would place the list over its search input. */
+.dashboard-tools .currency-list { top: 100%; }
 .dashboard-tools > span:empty { display: none; }
 .rent-summary {
   display: grid;
@@ -1751,10 +1789,6 @@ dialog .currency-list { position: static; }
   gap: 16px;
   align-items: start;
   font-variant-numeric: tabular-nums;
-}
-/* Keep the net total on the same line as the amounts it adds up. */
-@media (min-width: 1200px) {
-  .rent-summary:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 .rent-summary > span { min-width: 0; color: var(--muted); font-size: 13px; }
 .rent-summary strong { color: var(--ink); margin-top: 4px; }

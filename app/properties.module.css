@@ -69,7 +69,7 @@
 .counts strong { color: var(--green); }
 .columns, .room {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(116px, 1fr) minmax(0, 1fr) 126px 42px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(150px, 1.3fr) minmax(0, 1fr) 126px 42px;
   align-items: center;
   gap: 8px;
   border-top: 1px solid #edf0ef;
@@ -103,6 +103,7 @@
 }
 .badge::before {
   content: "";
+  flex: none;
   width: 6px;
   height: 6px;
   background: currentColor;
@@ -111,7 +112,14 @@
 .badge[data-status="Occupied"] { color: #09684f; background: #ddf6ea; }
 .badge[data-status="Vacant"] { color: #195fa3; background: #e5f2ff; }
 .badge[data-status="Upcoming"] { color: #6942a1; background: #f0eaff; }
-.badge[data-status="Ending soon"] { color: #885005; background: #fff1cf; }
+.badge[data-status="Ending soon"] {
+  color: #885005;
+  background: #fff1cf;
+  white-space: normal;
+  word-break: keep-all;
+  text-align: left;
+  border-radius: 14px;
+}
 .menu {
   position: fixed;
   inset: auto;

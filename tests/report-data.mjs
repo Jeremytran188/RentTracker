@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agingTotals, balanceRows, cutoff, outstanding, periods, previousPeriod, reportData, reportTotals, snapshot } from "../app/report-data.mjs";
+import { agingTotals, balanceRows, currencyProperties, cutoff, outstanding, periods, previousPeriod, reportData, reportTotals, snapshot } from "../app/report-data.mjs";
 import { add } from "../app/ledger.mjs";
 
 const data = {
@@ -25,7 +25,7 @@ test("advance rent is received in January and covers February, excluding voids a
   const { rows, properties, tenants } = reportData(data);
   assert.deepEqual(rows.map(r => [r.expected, r.collected, r.received]),
     [[0, 0, 6000], [8000, 6000, 0], [0, 0, 0]]);
-  assert.deepEqual(properties, [{ id: "p", name: "Maple", rent: 6000, bills: 0, deposits: 0, expenses: 0, net: 6000 }]);
+  assert.deepEqual(properties, [{ id: "p", name: "Maple", rent: 6000, bills: 0, other: 0, deposits: 0, expenses: 0, net: 6000 }]);
   assert.deepEqual(tenants, [{ id: "t", name: "Ada", amount: 2500 }]);
 });
 
@@ -45,6 +45,10 @@ test("the report nets rent, bills, kept deposits and paid expenses by property, 
   const [cad, usd] = reportTotals("Income", ["CAD", "USD"], { charges: [], receipts, expenses });
   assert.deepEqual([usd.received, usd.billsReceived, usd.kept, usd.spent, usd.net], [87000, 18000, 20000, 42000, 83000]);
   assert.equal(cad.net, 0);
+  // Paying a bill that has no provider invoice repays nothing, but the money still counts.
+  const [, fee] = reportTotals("Income", ["CAD", "USD"], { charges: [], expenses,
+    receipts: receipts.map(e => e.kind === "Bill" ? { ...e, noInvoice: true } : e) });
+  assert.deepEqual([fee.billsReceived, fee.other, fee.net], [0, 18000, usd.net]);
 });
 
 test("monthly pages include gaps and explicit future dates without double counting", () => {
@@ -115,6 +119,18 @@ test("report tabs group amounts separately and skip inactive balances", () => {
   assert.deepEqual(rows("Today").map(r => [r.currency, r.credit, r.held]), [["USD", 700, 400]]);
 });
 
+test("currency properties follow leases and expenses, not only the property currency", () => {
+  const index = { r1: { property: "p1" }, r2: { property: "p2" } };
+  const names = { p1: "Oak", p2: "Maple", p3: "Cedar" };
+  const rows = [
+    { id: "a1", room: "r1", currency: "USD" }, { id: "a2", room: "r1", currency: "USD" },
+    { id: "a3", room: "r2", currency: "VND" }, { id: "e1", property: "p2", room: "r2", currency: "USD" },
+    { id: "p3", currency: "VND" },
+  ];
+  assert.deepEqual(currencyProperties(rows, "USD", index, names), ["Maple", "Oak"]);
+  assert.deepEqual(currencyProperties(rows, "VND", index, names), ["Cedar", "Maple"]);
+});
+
 test("income compares direct receipts while collection measures scheduled rent covered", () => {
   const rent = { currency: "USD", kind: "Rent", amount: 100 };
   const [usd, cad] = reportTotals("Income", ["USD", "CAD"], {
@@ -128,12 +144,30 @@ test("income compares direct receipts while collection measures scheduled rent c
   assert.equal(cad.rate, null);
 });
 
+test("rent collection ignores rent that isn't due yet and shows it as upcoming", () => {
+  const charge = (due, amount, left) => ({ currency: "USD", due, amount, left });
+  const totals = charges => reportTotals("Income", ["USD"], { charges, receipts: [], asOf: "2026-12-05" })[0];
+  const row = totals([charge("2026-12-01", 1000, 0), charge("2026-12-05", 500, 200),
+    charge("2026-12-20", 1000, 1000), charge("2026-12-25", 700, 300), charge("2026-12-28", 400, 0)]);
+  assert.deepEqual([row.expected, row.covered, row.unpaid, row.later, row.laterDue], [1500, 1300, 200, 1300, "2026-12-25"]);
+  const early = totals([charge("2026-12-20", 1000, 1000)]);
+  assert.deepEqual([early.expected, early.unpaid, early.rate, early.later], [0, 0, null, 1000]);
+});
+
 test("receipt comparisons respect month lengths, custom ranges and missing dates", () => {
   const asOf = "2024-03-15";
   assert.deepEqual(previousPeriod(periods(asOf)["This month"], asOf),
-    { from: "2024-02-01", to: "2024-02-29", monthly: true });
+    { from: "2024-02-01", to: "2024-02-15" });
+  assert.deepEqual(previousPeriod(periods("2024-04-20")["Last month"], "2024-03-31"),
+    { from: "2024-02-01", to: "2024-02-29" });
+  // A period in progress uses the same days, and a long month never spills past a short one.
+  assert.equal(previousPeriod(periods("2024-03-30")["This month"], "2024-03-30").to, "2024-02-29");
+  assert.deepEqual(previousPeriod(periods(asOf)["This year"], asOf),
+    { from: "2023-01-01", to: "2023-03-15" });
+  assert.deepEqual(previousPeriod({ from: "2024-03-11", to: "2024-03-20" }, asOf),
+    { from: "2024-03-01", to: "2024-03-05" });
   assert.deepEqual(previousPeriod({ from: "2024-01-02", to: "2024-01-04" }, asOf),
-    { from: "2023-12-30", to: "2024-01-01", monthly: false });
+    { from: "2023-12-30", to: "2024-01-01" });
   assert.equal(previousPeriod({}, asOf), null);
   assert.equal(previousPeriod(periods(asOf)["This month"], "2024-02-01"), null);
 });

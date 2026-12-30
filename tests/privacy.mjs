@@ -25,6 +25,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/007_record_lifecycle.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/008_requests.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/009_expense_records.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/010_manager_push.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -207,4 +208,71 @@ test("Postgres policies isolate two owners and validate links", async () => {
   } finally {
     await pg.close();
   }
+});
+
+test("push queues each side's changes for the other and ends with a manager's access", async () => {
+  const pg = new PGlite();
+  const owner = "11111111-1111-1111-1111-111111111111", manager = "22222222-2222-2222-2222-222222222222",
+    stranger = "33333333-3333-3333-3333-333333333333";
+  try {
+    await pg.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; grant usage on schema auth to authenticated;
+      create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb);
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid', true), '')::uuid$$;
+      insert into auth.users(id, email, email_confirmed_at) values ('${owner}','owner@example.org',now()),
+        ('${manager}','manager@example.org',now()), ('${stranger}','other@example.org',now());`);
+    const migrate = name => readFile("supabase/migrations/" + name + ".sql", "utf8").then(sql => pg.exec(sql));
+    for (const name of ["001_portfolios", "002_shared_access", "005_currency", "006_web_push", "007_record_lifecycle", "008_requests", "009_expense_records"])
+      await migrate(name);
+    let db = { ...empty(), properties: [{ id: "p", currency: "USD" }], rooms: [{ id: "r", property: "p" }], tenants: [{ id: "t" }],
+      agreements: [{ id: "a", room: "r", tenant: "t", start: "2026-01-01", currency: "USD" }], requests: [], expenses: [],
+      entries: [{ id: "old", agreement: "a", kind: "Rent", currency: "USD" }] };
+    await pg.query("insert into portfolios(owner, data) values ($1, $2)", [owner, JSON.stringify(db)]);
+    await pg.query("insert into portfolio_managers(owner, manager, email) values ($1, $2, 'manager@example.org')", [owner, manager]);
+    const device = (id, user, options, portfolio) => pg.query(`insert into push_devices(id, owner, subscription, options, time_zone, send_hour, language${portfolio ? ", portfolio" : ""})
+      values ($1, $2, '{}', $3, 'UTC', 9, 'en'${portfolio ? ", $4" : ""})`, [id, user, JSON.stringify(options), ...(portfolio ? [portfolio] : [])]);
+    // Devices set up before this migration keep working and stay on the person's own portfolio.
+    await device("landlord", owner, { manager: true });
+    await migrate("010_manager_push");
+    await device("both", owner, { manager: true, outgoing: true });
+    await device("manager", manager, { newRequests: true }, owner);
+    await device("muted", manager, { newRequests: false }, owner);
+    await assert.rejects(device("stranger", stranger, { newRequests: true }, owner), /push_devices_access/);
+    await assert.rejects(device("self", owner, { newRequests: true }, owner), /check constraint/);
+
+    const recipients = async (actor, time = "2026-05-01T01:00:00Z") =>
+      (await pg.query("select * from push_recipients('', $1, $2)", [actor, time])).rows;
+    // Saves as one person through the same policies as the app, then returns and clears what was queued.
+    async function save(actor, changes) {
+      db = { ...db, ...changes };
+      await pg.exec(`set app.uid = '${actor}'; set role authenticated`);
+      assert.equal((await pg.query("update portfolios set data = $1 where owner = $2", [JSON.stringify(db), owner])).affectedRows, 1);
+      await pg.exec("reset role");
+      const rows = await recipients(actor);
+      assert.deepEqual(await recipients(actor === owner ? manager : owner), []);
+      await pg.exec("update push_devices set pending = '{}', actor = null");
+      return Object.fromEntries(rows.map(row => [row.id, row.pending]));
+    }
+    const entry = (id, kind) => ({ id, kind, agreement: "a", currency: "USD" });
+    const request = (id, status) => ({ id, status, title: "Tap", property: "p", room: "", tenant: "", agreement: "", currency: "USD", timeline: [] });
+
+    assert.deepEqual(await save(manager, { entries: [...db.entries, entry("rent", "Rent"), entry("back", "Returned")] }),
+      { both: ["rent", "back"], landlord: ["rent"] });
+    assert.deepEqual(await save(manager, { entries: db.entries.map(e => e.id === "old" ? { ...e, voided: "Duplicate" } : e) }), { both: ["old"] });
+    // Neither an old void, an edit, nor the manager's own request is reported again.
+    assert.deepEqual(await save(manager, { entries: db.entries.map(e => ({ ...e, note: "x" })), requests: [request("theirs", "New")] }), {});
+    assert.deepEqual(await save(owner, { entries: [...db.entries, entry("mine", "Rent")] }), {});
+    assert.deepEqual(await save(owner, { requests: [...db.requests, request("tap", "New"), request("done", "Completed")] }), { manager: ["tap"] });
+    assert.deepEqual(await save(owner, { requests: db.requests.map(r => ({ ...r, status: "Completed" })) }), {});
+
+    const due = await recipients(null, "2026-05-01T09:00:00Z");
+    assert.deepEqual(due.map(row => [row.id, row.portfolio, row.owner_email, row.data.properties.length]), [
+      ["both", null, null, 1], ["landlord", null, null, 1], ["manager", owner, "owner@example.org", 1], ["muted", owner, "owner@example.org", 1]]);
+    await pg.exec(`set app.uid = '${owner}'; set role authenticated`);
+    await assert.rejects(pg.query("select * from push_devices"), /permission denied/);
+    await assert.rejects(recipients(null), /permission denied/);
+    // Revoking access removes the manager's devices straight away.
+    await pg.exec("delete from portfolio_managers; reset role");
+    assert.deepEqual((await pg.query("select id from push_devices order by id")).rows.map(row => row.id), ["both", "landlord"]);
+  } finally { await pg.close(); }
 });

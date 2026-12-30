@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { ChevronDown, Ellipsis, Search, Building2 } from "lucide-react";
 import { money } from "./ledger.mjs";
 import { occupancy } from "./room-status.mjs";
+import { endingLabel } from "./rental-workflows.mjs";
 import styles from "./properties.module.css";
 import { ArchiveTabs } from "./record-controls";
 
@@ -30,8 +31,8 @@ export function Actions({ name, children }) {
   );
 }
 
-function Badge({ status }) {
-  return <span className={styles.badge} data-status={status}>{tr(status)}</span>;
+function Badge({ status, label = tr(status) }) {
+  return <span className={styles.badge} data-status={status}>{label}</span>;
 }
 
 function Counts({ rows }) {
@@ -46,7 +47,10 @@ function Counts({ rows }) {
   );
 }
 
-function Room({ row, property, names, open, go, archive, remove, rentOut, date, practiceRoom }) {
+// Only current tenants can have a request.
+const rented = row => ["Occupied", "Ending soon"].includes(row.status);
+
+function Room({ row, property, names, open, go, archive, remove, rentOut, date, today, practiceRoom }) {
   const { room, status, agreement, rent } = row;
   const view = () => go("Agreements", { agreement: agreement.id });
   const history = () => go("Agreements", { room: room.id });
@@ -56,9 +60,8 @@ function Room({ row, property, names, open, go, archive, remove, rentOut, date, 
       <strong>{roomName(room)}</strong>
       <span className={styles.tenant}>{agreement ? names[agreement.tenant] : "—"}</span>
       <div className={styles.state}>
-        <Badge status={status} />
+        <Badge status={status} label={status === "Ending soon" ? endingLabel(agreement.end, today) : undefined} />
         {status === "Upcoming" && <small>{tr("Starts")} {date(agreement.start)}</small>}
-        {status === "Ending soon" && <small>{tr("Ends")} {date(agreement.end)}</small>}
       </div>
       <span className={styles.rent}>
         {rent ? <>{money(rent.amount, property.currency)} <small>{tr(rent.frequency)}</small></> : "—"}
@@ -69,7 +72,7 @@ function Room({ row, property, names, open, go, archive, remove, rentOut, date, 
         {agreement ? tr("View agreement") : vacant ? tr("Rent out") : tr("History")}
       </button>
       <Actions name={names[room.id]}>
-        {status !== "Archived" && <button onClick={() => open("Request", {}, { room: room.id, agreement: agreement?.id })}>{tr("Add request")}</button>}
+        {rented(row) && <button onClick={() => open("Request", {}, { room: room.id })}>{tr("Add request")}</button>}
         <button onClick={() => go("Requests", { property: property.id, room: room.id })}>{tr("Requests")}</button>
         <button onClick={() => open("Expense", {}, { room: room.id })}>{tr("Add expense")}</button>
         <button onClick={() => go("Expenses", { property: property.id, room: room.id })}>{tr("Expenses")}</button>
@@ -111,7 +114,7 @@ function PropertyCard({ property, rows, visible, open, archive, practiceProperty
         <Actions name={property.name}>
           <button onClick={() => open("Expense", {}, { property: property.id })}>{tr("Add expense")}</button>
           <button onClick={() => actions.go("Expenses", { property: property.id })}>{tr("Expenses")}</button>
-          <button onClick={() => open("Request", {}, { property: property.id })}>{tr("Add request")}</button>
+          {rows.some(rented) && <button onClick={() => open("Request", {}, { property: property.id })}>{tr("Add request")}</button>}
           <button onClick={() => actions.go("Requests", { property: property.id })}>{tr("Requests")}</button>
           {!property.archived && <button onClick={() => open("Property", property)}>{tr("Edit property")}</button>}
           {canArchive && <button onClick={() => archive("properties", property)}>

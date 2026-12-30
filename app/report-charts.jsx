@@ -1,6 +1,7 @@
-import { tr, locale } from "./i18n.mjs";
-import { useLayoutEffect, useRef, useState } from "react";
-import { scale } from "./currency.mjs";
+import { tr, locale, calendarRange } from "./i18n.mjs";
+import { useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { digits, scale } from "./currency.mjs";
 import { money as formatAmount } from "./ledger.mjs";
 import { agingTotals, reportData } from "./report-data.mjs";
 import { cashFlow } from "./cash-flow.mjs";
@@ -83,13 +84,13 @@ function Ranking({ currency, title, hint, rows, empty, onSelect, selectedId }) {
 }
 
 function FlowTable({ title, hint, rows, currency, label, originals }) {
-  const columns = [["rent", tr("Rent received")], ["bills", tr("Bills received")], ["deposits", tr("Deposits kept")],
-    ["expenses", tr("Expenses")], ["net", tr("Net cash flow")]];
+  const columns = [["rent", tr("Rent received")], ...(rows.some(row => row.other) ? [["other", tr("Other income")]] : []),
+    ["deposits", tr("Deposits kept")], ["expenses", tr("Expenses you paid")], ["bills", tr("Bills received")], ["net", tr("Net cash flow")]];
   return <article>
     <h2>{title} · {currency}</h2>
     <p>{hint}</p>
     {!rows.length ? <p className={styles.empty}>{tr("No income or expenses in this period.")}</p> :
-      <div className={styles.comparison + " " + styles.flow}>
+      <div className={styles.summary + " " + styles.flow}><div className={styles.comparison}>
         <table>
           <thead><tr><th scope="col">{label}</th>{columns.map(([key, text]) => <th key={key} scope="col">{text}</th>)}</tr></thead>
           <tbody>{rows.map(row => <tr key={row.id}>
@@ -100,77 +101,135 @@ function FlowTable({ title, hint, rows, currency, label, originals }) {
             </td>)}
           </tr>)}</tbody>
         </table>
-      </div>}
+      </div></div>}
   </article>;
 }
 
-function metricValue(row, key) {
-  if (key !== "rate" && key !== "change") return formatAmount(row[key], row.currency);
-  if (row[key] == null) return "—";
-  return new Intl.NumberFormat(locale(), {
-    style: "percent", maximumFractionDigits: 1, signDisplay: key === "change" ? "exceptZero" : "auto",
-  }).format(row[key]);
+const percent = (value, signDisplay = "auto") =>
+  new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1, signDisplay }).format(value);
+
+// For amounts whose currency is already named beside them.
+function plainAmount(n, currency, signDisplay = "auto") {
+  const places = digits(currency);
+  return new Intl.NumberFormat(locale(), { minimumFractionDigits: places, maximumFractionDigits: places, signDisplay })
+    .format(n / scale(currency));
 }
 
-export function ReportSummary({ tab, totals, currency, onSelect, history, expenseList, guideCurrency, comparison, today, asOf, date, filters }) {
-  const tableRef = useRef(null);
-  useLayoutEffect(() => {
-    const box = tableRef.current;
-    if (!box || box.scrollHeight <= box.clientHeight) return;
-    const selected = box.querySelector('tr[data-selected="true"]');
-    if (!selected) return;
-    const bounds = box.getBoundingClientRect();
-    const row = selected.getBoundingClientRect();
-    const top = bounds.top + box.querySelector("thead").offsetHeight;
-    if (row.top < top) box.scrollTop += row.top - top;
-    else if (row.bottom > bounds.bottom) box.scrollTop += row.bottom - bounds.bottom;
-  }, [currency, totals.length]);
+// Amounts in different currencies can't be added, so each card shows one result and selects it for the whole tab.
+function CurrencyCards({ totals, currency, onSelect, guideCurrency }) {
+  return <div className={styles.cards} role="group" aria-label={tr("Currency")}>
+    {totals.map(row => <button key={row.currency} aria-pressed={row.currency === currency}
+      data-practice={row.currency === guideCurrency || undefined} onClick={() => onSelect(row.currency)}>
+      <strong>{row.currency}</strong>
+      <span>{tr("Net cash flow")}</span>
+      <strong data-negative={row.net < 0 || undefined}>{plainAmount(row.net, row.currency)}</strong>
+      <span data-owed={row.unpaid > 0 || undefined}>
+        {row.unpaid > 0 ? tr("Unpaid rent") + " " + plainAmount(row.unpaid, row.currency) : tr("No unpaid rent")}
+      </span>
+    </button>)}
+  </div>;
+}
+
+function CurrencySwitch({ totals, currency, onSelect, guideCurrency }) {
+  const label = tr("Chart currency");
+  // More than four codes do not fit on one line on a phone.
+  if (totals.length > 4) return <select className={styles.switch} aria-label={label} value={currency}
+    data-practice={!!guideCurrency || undefined} onChange={event => onSelect(event.target.value)}>
+    {totals.map(row => <option key={row.currency} value={row.currency}>{row.currency}</option>)}
+  </select>;
+  return <div className={"archive-tabs " + styles.switch} role="group" aria-label={label}>
+    {totals.map(row => <button key={row.currency} aria-pressed={row.currency === currency}
+      data-practice={row.currency === guideCurrency || undefined}
+      onClick={() => onSelect(row.currency)}>{row.currency}</button>)}
+  </div>;
+}
+
+function CurrencySource({ sources, currency }) {
+  // Keep the line short for a large portfolio.
+  const shown = sources.length > 5 ? sources.slice(0, 4) : sources;
+  const more = sources.length - shown.length;
+  const values = { currency, names: shown.join(", ") };
+  return <p className={styles.source}>{more
+    ? tr("Properties in {{currency}}: {{names}} and {{more}} more", { ...values, more })
+    : tr("Properties in {{currency}}: {{names}}", values)}</p>;
+}
+
+// Income and rent collection each read as a sum. The currency code appears once in each heading.
+function Statement({ total, history, expenseList, unpaidRent, unpaidBills, comparison, comparable, date }) {
+  const { currency, change } = total;
+  const line = (label, value, link, mark, sign) => <div>
+    <dt>{label}{link}</dt>
+    <dd data-empty={!value || undefined} {...mark}>{plainAmount(value, currency, sign)}</dd>
+  </div>;
+  const owed = unpaidBills.count > 0 && <button className={styles.unpaid} onClick={unpaidBills.view}>
+    <span>{tr("view unpaid bills", { count: unpaidBills.count })}
+      {unpaidBills.left != null && <> · <bdi>{plainAmount(unpaidBills.left, currency)}</bdi></>}</span>
+    <ChevronRight size={15} />
+  </button>;
+  const range = comparable && comparison && calendarRange(comparison.from, comparison.to);
+  const notes = [
+    total.received !== total.covered &&
+      tr("Rent received is by payment date. Rent covered is by due date, so the two can differ."),
+    total.later > 0 && tr("Upcoming: {{amount}} due by {{date}}", { amount: formatAmount(total.later, currency), date: date(total.laterDue) }),
+    range && (change == null ? tr("No rent received {{range}}", { range })
+      : tr("Rent received vs. {{range}}: {{change}}", { range, change: percent(change, "exceptZero") })),
+  ].filter(Boolean);
+  return <div className={styles.statement}>
+    <article>
+      <header><h2>{tr("Income & expenses")}</h2><span>{currency}</span></header>
+      <dl>
+        {line(tr("Rent received"), total.received, history)}
+        {total.other !== 0 && line(tr("Other income"), total.other)}
+        {line(tr("Deposits kept"), total.kept)}
+        {line(tr("Expenses you paid"), 0 - total.spent, expenseList)}
+        {line(tr("Bills received"), total.billsReceived, owed, null, "exceptZero")}
+        {line(tr("Net cash flow"), total.net, null, { "data-negative": total.net < 0 || undefined })}
+      </dl>
+    </article>
+    <article>
+      <header><h2>{tr("Rent collection")}</h2><span>{currency}</span></header>
+      <dl>
+        {line(total.later ? tr("Rent due so far") : tr("Rent due"), total.expected)}
+        {line(tr("Rent covered"), total.covered)}
+        {line(tr("Unpaid rent"), total.unpaid, total.unpaid > 0 && unpaidRent, { "data-owed": total.unpaid > 0 || undefined })}
+      </dl>
+      {total.rate != null && <div className={styles.rate}>
+        {/* Never round up to 100% while some rent is unpaid. */}
+        <span>{tr("Collection rate")}</span><strong>{percent(total.unpaid > 0 ? Math.min(total.rate, .999) : total.rate)}</strong>
+        <div className={styles.track} aria-hidden="true"><div style={{ width: total.rate * 100 + "%" }} /></div>
+      </div>}
+      {notes.map(note => <p key={note}>{note}</p>)}
+    </article>
+  </div>;
+}
+
+export function ReportSummary({ tab, totals, today, asOf, date }) {
   const columns = tab === "Today" ? [
     ["prepaid", tr("Prepaid rent")], ["credit", tr("Advance credit")], ["held", tr("Deposit held")],
-  ] : tab === "Outstanding" ? [
+  ] : [
     ["overdue", tr("Overdue rent")],
     ["due", asOf === today ? tr("Rent due today") : tr("Rent due on {{date}}", { date: date(asOf) })],
     ["bills", tr("Unpaid bills")], ["outstanding", tr("Total outstanding")],
-  ] : tab === "Income" ? [
-    ["received", tr("Rent received")], ["billsReceived", tr("Bills received")], ["kept", tr("Deposits kept")],
-    ["spent", tr("Expenses")], ["net", tr("Net cash flow")],
-  ] : [
-    ["expected", tr("Expected rent")], ["rate", tr("Collection rate")],
-    ["change", comparison?.monthly && filters.from.slice(0, 7) === today.slice(0, 7)
-      ? tr("Receipts vs. last month") : tr("Receipts vs. previous period")],
   ];
   if (!totals.length) return null;
   if (totals.length === 1 && tab !== "Today") return (
     <div className="summary rent-summary">
       {columns.map(([key, label]) => <span key={key}>{label}
-        <strong data-negative={(key === "net" && totals[0].net < 0) || undefined}>{metricValue(totals[0], key)}</strong>
-        {key === "received" && history}{key === "spent" && expenseList}
+        <strong>{formatAmount(totals[0][key], totals[0].currency)}</strong>
       </span>)}
     </div>
   );
-  const multiple = totals.length > 1;
-  // The collection table follows the currency chosen in the cash flow table above it.
-  const selectable = multiple && tab !== "Collection";
   return <div className={styles.summary}>
-    <div className={styles.toolbar}>
-      {selectable && <label>{tr("Currency")}
-        <select value={currency} data-practice={guideCurrency || undefined} onChange={event => onSelect(event.target.value)}>
-          {totals.map(row => <option key={row.currency} value={row.currency}>{row.currency}</option>)}
-        </select>
-      </label>}
-      {history}{expenseList}
-    </div>
-    <div className={styles.comparison} ref={tableRef}>
+    <div className={styles.comparison}>
       <table>
         <thead><tr><th scope="col">{tr("Currency")}</th>
           {columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
         </tr></thead>
         <tbody>
-          {totals.map(row => <tr key={row.currency} data-selected={row.currency === currency}>
-            <th scope="row">{selectable ? <button aria-pressed={row.currency === currency}
-              onClick={() => onSelect(row.currency)}>{row.currency}</button> : row.currency}</th>
+          {totals.map(row => <tr key={row.currency}>
+            <th scope="row">{row.currency}</th>
             {columns.map(([key, label]) => <td key={key} data-label={label}>
-              <strong data-negative={(key === "net" && row.net < 0) || undefined}>{metricValue(row, key)}</strong>
+              <strong>{formatAmount(row[key], row.currency)}</strong>
             </td>)}
           </tr>)}
         </tbody>
@@ -180,15 +239,18 @@ export function ReportSummary({ tab, totals, currency, onSelect, history, expens
 }
 
 function FinancialCharts(props) {
-  const [offset, setOffset] = useState(0);
+  const { tab, balances, index, names, date, asOf, currency, totals } = props;
+  const [view, setView] = useState({});
+  // Months and tenants differ by currency, so each currency starts from its latest months.
+  const { offset = 0, tenant = "" } = view.currency === currency ? view : {};
+  const setOffset = offset => setView({ currency, offset });
+  const setTenant = tenant => setView({ currency, tenant });
   const { rows, daily, earlier, tenants, properties, categories } = reportData(props, offset);
-  const { tab, balances, index, names, date, asOf, currency } = props;
   // Converted reports also show each property's result in its own currency.
   const converted = rows => rows.filter(e => e.original && e.original.currency !== currency).map(e => e.original);
   const originals = new Map(Array.from(
     cashFlow(converted(props.receipts), converted(props.expenses), e => e.property || index[index[e.agreement].room].property),
     ([id, { net }]) => [id, formatAmount(net, index[id].currency)]));
-  const [tenant, setTenant] = useState("");
   if (tab === "Outstanding") {
     const labels = [tr("1–7 days"), tr("8–30 days"), tr("31+ days")];
     const aging = agingTotals(balances, asOf).map((amount, id) => ({ id, name: labels[id], amount }));
@@ -196,6 +258,10 @@ function FinancialCharts(props) {
     const charges = selected ? balances.filter(c => index[c.agreement].tenant === selected) : balances;
     return <>
       <section className={styles.charts}>
+        {totals.length > 1 && <>
+          <div className={styles.range}><CurrencySwitch {...props} /></div>
+          <CurrencySource {...props} />
+        </>}
         <div className={styles.trends}>
           <Ranking currency={currency} title={tr("Outstanding by tenant")} hint={tr("Unpaid rent and bills due in the selected period through {{date}}. Select a tenant to see charges.", { date: date(asOf) })}
             rows={tenants} empty={tr("No outstanding balances.")} selectedId={selected}
@@ -218,12 +284,12 @@ function FinancialCharts(props) {
   if (tab === "Income") return <section className={styles.charts} aria-label={tr("Report charts")}>
     <div className={styles.range}>
       <strong>{rows.length ? rows[0].label + (rows.length > 1 ? " – " + rows.at(-1).label : "") : tr("No months in range")}</strong>
-      {(earlier || offset > 0) && <>
+      {(earlier || offset > 0) && <div className={styles.actions}>
         <button disabled={!earlier} onClick={() => setOffset(offset + 12)}>{tr("Earlier")}</button>
         <button disabled={!offset} onClick={() => setOffset(offset - 12)}>{tr("Later")}</button>
-      </>}
+      </div>}
     </div>
-    {!!rows.length && <div className={styles.trends}>
+    {!!rows.length && <div className={styles.trends} key={currency}>
       <Trend currency={currency} rows={rows} />
       <Trend currency={currency} rows={daily || rows} line daily={!!daily} />
     </div>}
@@ -239,23 +305,27 @@ function FinancialCharts(props) {
 }
 
 export default function ReportCharts(props) {
-  const { tab, asOf, date, comparison, notices = [] } = props;
+  const { tab, totals, currency, asOf, date, comparison, hint, notices = [] } = props;
+  const total = tab === "Income" && totals.find(row => row.currency === currency);
   return <>
-    <ReportSummary {...props} />
-    {tab === "Income" && <>
-      {notices.map((notice, i) => <p key={i} className="hint">{notice}</p>)}
-      <h2 className={styles.heading}>{tr("Rent collection")}</h2>
-      <ReportSummary {...props} tab="Collection" history={null} expenseList={null} guideCurrency={false} />
+    {hint}
+    {tab !== "Income" && <ReportSummary {...props} />}
+    {tab === "Income" && totals.length > 1 && <>
+      <CurrencyCards {...props} />
+      <CurrencySource {...props} />
     </>}
+    {total && <Statement {...props} total={total} />}
+    {tab === "Income" && notices.map((notice, i) => <p key={i} className="hint">{notice}</p>)}
     {tab === "Income" && <details className={styles.explanation}>
       <summary>{tr("How totals are calculated")} · {tr("As of")} {date(asOf)}</summary>
       <p>{tr("Period filters receipts by payment date and charges by due date. Receipts and balances include payments through")} {date(asOf)}{tr(". Voids are excluded from all totals.")}</p>
       <p>{tr("Net cash flow is rent, bills and deposits you kept, minus expenses you paid. Deposits you still hold or returned are not included.")}</p>
+      <p>{tr("Tenants’ bill payments count when you receive them, which can be a later month than the expense. If a bill has no provider invoice, they count as other income.")}</p>
       <p>{tr("Collection rate is the share of expected rent covered by payments and applied deposits.")}</p>
       <p>{comparison
         ? tr("Rent received is compared with {{from}} – {{to}}.", { from: date(comparison.from), to: date(comparison.to) })
-        : tr("Select a date range to compare rent received.")} {tr("A dash means there is no basis for comparison.")}</p>
+        : tr("Select a date range to compare rent received.")}</p>
     </details>}
-    <FinancialCharts key={props.currency} {...props} />
+    <FinancialCharts {...props} />
   </>;
 }

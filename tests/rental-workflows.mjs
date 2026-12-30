@@ -1,13 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { add, ledger, sum } from "../app/ledger.mjs";
-import { moveInBalance, moveInEntries, agreementStatus, billDefaults, billStatus, checkBillChange, depositState, matchesWindow, occupancyShares, paymentWindow, roomOptions, settlement, switchPaymentTab, validateRoom } from "../app/rental-workflows.mjs";
+import { moveInBalance, moveInEntries, agreementStatus, billDefaults, billStatus, checkBillChange, depositState, endingLabel, matchesWindow, occupancyShares, paymentWindow, roomOptions, settlement, switchPaymentTab, validateRoom } from "../app/rental-workflows.mjs";
 
 const today = "2026-02-28";
 const a = { id: "a", start: "2026-02-01", deposit: 40000, terms: [] };
 const ended = { ...a, end: "2026-02-27" };
 const bill = { id: "b", start: a.start, end: today, due: today, amount: 3000,
   shares: [{ agreement: a.id, amount: 3000 }] };
+
+test("ending labels show the end date and the days left", () => {
+  assert.equal(endingLabel(add(today, 21), today), "Ends Mar 21, 2026 · 21 days left");
+  assert.equal(endingLabel(add(today, 1), today), "Ends Mar 1, 2026 · 1 day left");
+  assert.equal(endingLabel(today, today), "Ends today");
+});
 
 test("agreement and payment windows have inclusive boundaries and exclude paid charges", () => {
   assert.equal(agreementStatus(a, today), "Active");

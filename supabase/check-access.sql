@@ -1,4 +1,4 @@
--- Run as postgres after migration 009. Missing objects also fail the check.
+-- Run as postgres after migration 010. Missing objects also fail the check.
 do $$
 declare
   target regclass;
@@ -46,6 +46,17 @@ begin
   if not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
       and tgname='guard_expenses' and tgenabled in ('O','A'))
   then raise exception 'Check expense protection'; end if;
+  if not (select relrowsecurity from pg_class where oid='public.push_devices'::regclass)
+    or exists (select from pg_policy where polrelid='public.push_devices'::regclass)
+    or has_any_column_privilege('anon','public.push_devices','SELECT, INSERT, UPDATE, REFERENCES')
+    or has_any_column_privilege('authenticated','public.push_devices','SELECT, INSERT, UPDATE, REFERENCES')
+    or not exists (select from pg_constraint where conname='push_devices_access'
+      and conrelid='public.push_devices'::regclass and confdeltype='c')
+    or not exists (select from pg_trigger where tgrelid='public.portfolios'::regclass
+      and tgname='queue_changes' and tgenabled in ('O','A'))
+    or has_function_privilege('anon','public.push_recipients(text,uuid,timestamptz)','EXECUTE')
+    or has_function_privilege('authenticated','public.push_recipients(text,uuid,timestamptz)','EXECUTE')
+  then raise exception 'Check push devices and their access to shared portfolios'; end if;
   if has_function_privilege('anon','public.shared_portfolios()','EXECUTE')
      or has_function_privilege('anon','public.accept_portfolio(uuid)','EXECUTE')
      or has_function_privilege('anon','public.reminder_recipients(uuid)','EXECUTE')

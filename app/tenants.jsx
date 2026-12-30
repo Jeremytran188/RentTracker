@@ -158,7 +158,7 @@ export default function Tenants({ db, accounts, names, today, filters, setFilter
               <div className={styles.buttons}>
                 <button onClick={view} aria-label={tr("View details for") + " " + tenant.name}>{tr("View")}</button>
                 <Actions name={tenant.name}>
-                  <button onClick={() => open("Request", {}, { tenant: tenant.id, agreement: agreements.length === 1 && !agreements[0].cancelled ? agreements[0].id : "" })}>{tr("Add request")}</button>
+                  {row.status === "Active" && <button onClick={() => open("Request", {}, { tenant: tenant.id })}>{tr("Add request")}</button>}
                   <button onClick={() => go("Requests", { tenant: tenant.id })}>{tr("Requests")}</button>
                   <button onClick={() => open("Tenant", tenant)}>{tr("Edit tenant")}</button>
                   {!tenant.archived && <button onClick={() => create(tenant)}>{tr(createLabel)}</button>}
