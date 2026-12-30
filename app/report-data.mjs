@@ -5,57 +5,32 @@ import { add, advance, ledger } from "./ledger.mjs";
 import { dayGap } from "./dashboard-data.mjs";
 import { cashFlow, collectedRent, landlordCost, signedAmount } from "./cash-flow.mjs";
 
-export function todayBalances(agreements, { charges, credits, held }, today) {
-  const rows = new Map(agreements.map(({ id, currency }) => [id, {
-    currency, prepaid: 0, credit: credits[id], held: held[id],
-  }]));
-  for (const charge of charges) {
-    if (charge.type !== "Rent" || charge.due <= today) continue;
-    const row = rows.get(charge.agreement);
-    if (row) row.prepaid += charge.amount - charge.left;
-  }
-  return [...rows.values()];
-}
-
-export function reportTotals(tab, units, { charges, receipts, expenses = [], current, previous = [], asOf }) {
+export function reportTotals(units, { charges, receipts, expenses = [], previous = [], asOf }) {
   const totals = new Map(units.map(currency => [currency, {
-    currency, received: 0, billsReceived: 0, other: 0, kept: 0, spent: 0, net: 0, previous: 0, expected: 0, covered: 0, unpaid: 0, later: 0, laterDue: "", prepaid: 0, credit: 0, held: 0,
+    currency, received: 0, billsReceived: 0, other: 0, kept: 0, spent: 0, net: 0, previous: 0, expected: 0, covered: 0, unpaid: 0, later: 0, laterDue: "",
   }]));
-  if (tab === "Today") {
-    for (const row of current) {
-      const total = totals.get(row.currency);
-      total.prepaid += row.prepaid ?? 0;
-      total.credit += row.credit;
-      total.held += row.held;
-    }
-  } else {
-    for (const [currency, flow] of cashFlow(receipts, expenses, row => row.currency)) {
-      Object.assign(totals.get(currency), { received: flow.rent, billsReceived: flow.bills, other: flow.other,
-        kept: flow.deposits, spent: flow.expenses, net: flow.net });
-    }
-    for (const [currency, { rent }] of cashFlow(previous, [], row => row.currency)) totals.get(currency).previous = rent;
-    for (const row of charges) {
-      const total = totals.get(row.currency);
-      // Rent that isn't due yet would make a period in progress look badly collected.
-      if (row.due > asOf) {
-        total.later += row.left;
-        if (row.left && row.due > total.laterDue) total.laterDue = row.due;
-        continue;
-      }
-      total.expected += row.amount;
-      total.covered += row.amount - row.left;
-    }
-    for (const row of totals.values()) {
-      row.unpaid = row.expected - row.covered;
-      row.rate = row.expected ? row.covered / row.expected : null;
-      row.change = row.previous ? (row.received - row.previous) / row.previous : null;
-    }
+  for (const [currency, flow] of cashFlow(receipts, expenses, row => row.currency)) {
+    Object.assign(totals.get(currency), { received: flow.rent, billsReceived: flow.bills, other: flow.other,
+      kept: flow.deposits, spent: flow.expenses, net: flow.net });
   }
-  const rows = [...totals.values()];
-  // A nonzero original balance can round to zero in the reporting currency.
-  if (tab === "Today") return current.some(row => row.original)
-    ? rows : rows.filter(row => row.prepaid || row.credit || row.held);
-  return rows;
+  for (const [currency, { rent }] of cashFlow(previous, [], row => row.currency)) totals.get(currency).previous = rent;
+  for (const row of charges) {
+    const total = totals.get(row.currency);
+    // Rent that isn't due yet would make a period in progress look badly collected.
+    if (row.due > asOf) {
+      total.later += row.left;
+      if (row.left && row.due > total.laterDue) total.laterDue = row.due;
+      continue;
+    }
+    total.expected += row.amount;
+    total.covered += row.amount - row.left;
+  }
+  for (const row of totals.values()) {
+    row.unpaid = row.expected - row.covered;
+    row.rate = row.expected ? row.covered / row.expected : null;
+    row.change = row.previous ? (row.received - row.previous) / row.previous : null;
+  }
+  return [...totals.values()];
 }
 
 // Leases and expenses can use a different currency from their property.

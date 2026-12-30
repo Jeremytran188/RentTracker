@@ -425,18 +425,7 @@ async function run() {
     assert.deepEqual((await cards.getByRole("button").allInnerTexts()).map(text => text.slice(0, 3)), ["USD", "VND"]);
     await pick(reporting, "");
     await button("Overview");
-    await button("Current balances");
     await p.getByRole("heading", { name: "Occupancy" }).waitFor();
-    await p.getByText("No prepaid rent, advance credit or deposits held.").waitFor();
-    await p.evaluate(() => {
-      const state = JSON.parse(localStorage.getItem("renttracker-v1"));
-      state.data.entries.find(e => e.id === "e").amount = 270000;
-      localStorage.setItem("renttracker-v1", JSON.stringify(state));
-    });
-    await p.reload();
-    await button("Current balances");
-    await p.getByText("Prepaid rent", { exact: true }).waitFor();
-    assert.deepEqual(await p.locator("main tbody td").allTextContents(), ["USD\u00a01,800.00", "USD\u00a00.00", "USD\u00a00.00"]);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     // Older sessions stored the Income charts as Reports → Overview, and could be on the removed Outstanding tab.
     for (const [page, tab] of [["Reports", "Overview"], ["Reports", "Outstanding"], ["Dashboard", "Outstanding"]]) {

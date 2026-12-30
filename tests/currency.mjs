@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { empty, ledger } from "../app/ledger.mjs";
-import { reportTotals, todayBalances } from "../app/report-data.mjs";
 import { decimal, groupedMoney, minorUnits, currencyLocked, withCurrencies } from "../app/currency.mjs";
 import { reportLines, conversionCells, convertReport, rateQueries } from "../app/exchange.mjs";
 import { digest } from "../app/api/push/digest.mjs";
@@ -163,36 +162,4 @@ test("on-demand history backfills only positive completed observations and reuse
   }, new Date(today));
   assert.deepEqual(inserted, [{ date: paid, quote: "VND", rate: 25000 }]);
   assert.deepEqual(await result.json(), { rows: winning, persistent: true });
-});
-
-test("Today only requires rates for nonzero credit and deposits", () => {
-  const current = [
-    { currency: "AUD", credit: 0, held: 0 },
-    { currency: "USD", credit: 100, held: 0 },
-    { currency: "VND", credit: 0, held: 25000 },
-  ];
-  const lines = reportLines({ current, asOf: today });
-  assert.deepEqual(rateQueries(lines, "USD").map(q => new URLSearchParams(q).get("quotes")), ["VND"]);
-  assert.equal(convertReport(lines, "USD", new Map()).data, null);
-  const result = convertReport(lines, "USD", new Map([[today + "VND", 25000]]));
-  assert.deepEqual(result.data.current.map(row => [row.credit, row.held]), [[100, 0], [0, 100]]);
-});
-
-test("Today separates paid future rent from excess credit and deposits", () => {
-  const a = { id: "a", currency: "USD", start: today, end: "2026-04-07",
-    terms: [{ start: today, due: today, frequency: "Monthly", amount: 50000 }] };
-  const db = { ...empty(), agreements: [a], entries: [
-    { agreement: "a", date: today, kind: "Rent", amount: 150000 },
-    { agreement: "a", date: today, kind: "Rent", amount: 50000, voided: "mistake" },
-  ] };
-  const balances = date => todayBalances([a], ledger(db, "2026-06-01"), date);
-  assert.deepEqual(balances(today), [{ currency: "USD", prepaid: 100000, credit: 0, held: 0 }]);
-  const lines = reportLines({ current: balances(today), asOf: today });
-  const result = convertReport(lines, "VND", new Map([[today + "VND", 25000]]));
-  assert.equal(result.data.current[0].prepaid, 25000000);
-  const tiny = convertReport(lines, "JPY", new Map([[today + "JPY", 0.0001]]));
-  assert.equal(reportTotals("Today", ["JPY"], tiny.data)[0].prepaid, 0);
-  db.entries.push({ agreement: "a", date: today, kind: "Received", amount: 30000 });
-  db.entries[0].amount += 20000;
-  assert.deepEqual(balances("2026-02-08"), [{ currency: "USD", prepaid: 50000, credit: 20000, held: 30000 }]);
 });

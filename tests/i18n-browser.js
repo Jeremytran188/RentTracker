@@ -75,10 +75,6 @@ async function run() {
             assert.equal(await tabs.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size), 1);
             for (const tab of [1, 0]) {
               await tabs.nth(tab).click();
-              if (tab === 0) {
-                await page.getByRole("button", { name: dict["Current balances"] }).click();
-                await page.locator(".balance-details .filter-toggle button").first().click();
-              }
               const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
               if (extra > 0) errors.push([name, tab, code, width, extra]);
             }

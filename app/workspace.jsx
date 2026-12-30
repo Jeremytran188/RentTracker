@@ -45,8 +45,8 @@ import Tenants from "./tenants";
 import { ButtonTip, Welcome, SetupProgress } from "./onboarding";
 import Properties, { PortfolioMetrics } from "./properties";
 import { occupancy, roomStatuses } from "./room-status.mjs";
-import { balanceRows, currencyProperties, cutoff, outstanding, periods, previousPeriod, reportTotals, snapshot, todayBalances } from "./report-data.mjs";
-import ReportCharts, { ReportSummary } from "./report-charts";
+import { balanceRows, currencyProperties, cutoff, outstanding, periods, previousPeriod, reportTotals, snapshot } from "./report-data.mjs";
+import ReportCharts from "./report-charts";
 const nav = {
   Dashboard: LayoutDashboard,
   Properties: Building2,
@@ -333,34 +333,6 @@ function Filters({ page, today, db, index, names, filters, update, guideReset, c
       )}
     </div>
   );
-}
-
-function CurrentBalances({ property, today, db, accounts, inventory, index, names, reportingCurrency, cloud }) {
-  const [filters, update] = useState({ property });
-  const { tenant, room, agreement } = filters;
-  const selected = db.agreements.filter(a => matchesLocation(a, filters, index) &&
-    (!tenant || a.tenant === tenant) && (!agreement || a.id === agreement));
-  const current = todayBalances(selected, accounts, today);
-  const target = !property && !room && !agreement ? reportingCurrency : "";
-  const conversion = useConversion(target ? reportLines({ current, asOf: today }) : [], target, cloud);
-  const totals = reportTotals("Today", conversion.data ? [target] : codes(selected), {
-    current: conversion.data?.current || current,
-  });
-  const rooms = occupancy(inventory.filter(row =>
-    (!property || row.room.property === property) && (!room || row.room.id === room) &&
-    (!(tenant || agreement) || selected.some(a => a.room === row.room.id))));
-  return <div className="balance-details">
-    <Filters page="Dashboard" {...{ today, db, index, names, filters, update }} />
-    {(tenant || agreement || room) && <p className="hint">
-      {tr("Room occupancy")} · {rooms.occupied} {tr("of")} {rooms.total} {tr("rooms occupied")}
-      {" · "}{rooms.vacant} {tr("vacant")} · {rooms.upcoming} {tr("upcoming")}
-    </p>}
-    <ConversionDetails conversion={conversion} target={target} />
-    {totals.length ? <>
-      <ReportSummary totals={totals} />
-      <p className="hint">{tr("Prepaid rent covers charges due after today. Unallocated credit has not been applied to any charge.")}</p>
-    </> : <p className="hint">{tr("No prepaid rent, unallocated credit or deposits held.")}</p>}
-  </div>;
 }
 
 function restoreLocation(saved, workspaceId) {
@@ -731,7 +703,7 @@ function Portfolio({
   const reportReceipts = converted?.receipts || income;
   const reportCharges = converted?.charges || scheduled;
   const reportExpenses = converted?.expenses || costs;
-  const totals = reporting ? reportTotals(tab, units, {
+  const totals = reporting ? reportTotals(units, {
     charges: reportCharges, receipts: reportReceipts, expenses: reportExpenses, asOf,
     previous: converted ? priorConversion.data?.receipts : previous,
   }) : [];
@@ -1481,8 +1453,6 @@ function Portfolio({
           setStatus={setStatus} change={data => save(data).then(() => setNotice("Saved")).catch(e => setError(e.message))} />}
         {showingOverview && !needsSetup && (
           <Dashboard attention={attention} data={overview} conversion={dashboardValues} scope={totalsScope} key={filters.property || "all"} property={filters.property}
-            currentBalances={<CurrentBalances property={filters.property}
-              {...{ today, db, accounts, inventory, index, names, reportingCurrency, cloud }} />}
             {...{ today, inventory, names, pointing, overdueFilters,
               go, jump, panel, blank, person, date, chargeList, history, rentOut }} />
         )}

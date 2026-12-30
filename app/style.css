@@ -675,19 +675,6 @@ article:has([data-guided]) {
   color: var(--green);
   border-color: var(--green);
 }
-.current-balances h2 button {
-  width: 100%;
-  min-height: 60px;
-  justify-content: space-between;
-  text-align: left;
-  font: inherit;
-  padding: 16px 20px;
-}
-.current-balances button[aria-expanded="true"] svg { transform: rotate(180deg); }
-.balance-details { padding: 0 16px 16px; }
-.balance-details .filters { display: grid; grid-template-columns: minmax(0, 1fr); }
-.balance-details .filter-toggle { flex-wrap: wrap; }
-.balance-details .hint { margin: 12px 0 0; }
 .report-exports { display: grid; gap: 8px; }
 .report-exports button { border: 1px solid var(--border); justify-content: start; }
 @media (max-width: 540px) {

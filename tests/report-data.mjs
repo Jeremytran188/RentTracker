@@ -40,11 +40,11 @@ test("the report nets rent, bills, kept deposits and paid expenses by property, 
     [["Feb 2026", 7000, 0, 0, 4000, 3000], ["Mar 2026", 80000, 18000, 20000, 38000, 80000]]);
   assert.deepEqual(properties.map(p => [p.name, p.net]), [["Maple", 87000], ["Oak", -4000]]);
   assert.deepEqual(categories.map(c => [c.id, c.amount]), [["Repair", 24000], ["Utilities", 18000]]);
-  const [cad, usd] = reportTotals("Income", ["CAD", "USD"], { charges: [], receipts, expenses });
+  const [cad, usd] = reportTotals(["CAD", "USD"], { charges: [], receipts, expenses });
   assert.deepEqual([usd.received, usd.billsReceived, usd.kept, usd.spent, usd.net], [87000, 18000, 20000, 42000, 83000]);
   assert.equal(cad.net, 0);
   // Paying a bill that has no provider invoice repays nothing, but the money still counts.
-  const [, fee] = reportTotals("Income", ["CAD", "USD"], { charges: [], expenses,
+  const [, fee] = reportTotals(["CAD", "USD"], { charges: [], expenses,
     receipts: receipts.map(e => e.kind === "Bill" ? { ...e, noInvoice: true } : e) });
   assert.deepEqual([fee.billsReceived, fee.other, fee.net], [0, 18000, usd.net]);
 });
@@ -101,17 +101,14 @@ test("historical balances count advances, exclude later payments and future bill
   assert.equal(outstanding(snapshot(db, data.today, "2026-03-02").charges, "2026-03-02").length, 0);
 });
 
-test("report tabs group amounts separately and skip inactive balances", () => {
+test("report totals group amounts by currency and skip voided receipts", () => {
   const units = ["AUD", "CAD", "USD", "VND"];
   const inputs = {
     receipts: [{ currency: "CAD", kind: "Rent", amount: 700 }, { currency: "USD", kind: "Rent", amount: 300, voided: true }],
     charges: [{ currency: "CAD", amount: 800, left: 100 }],
     asOf: data.today,
-    current: [{ currency: "USD", credit: 0, held: 300 }, { currency: "USD", credit: 700, held: 100 }],
   };
-  const rows = tab => reportTotals(tab, units, inputs);
-  assert.deepEqual(rows("Income").map(r => [r.received, r.covered]), [[0, 0], [700, 700], [0, 0], [0, 0]]);
-  assert.deepEqual(rows("Today").map(r => [r.currency, r.credit, r.held]), [["USD", 700, 400]]);
+  assert.deepEqual(reportTotals(units, inputs).map(r => [r.received, r.covered]), [[0, 0], [700, 700], [0, 0], [0, 0]]);
 });
 
 test("currency properties follow leases and expenses, not only the property currency", () => {
@@ -128,7 +125,7 @@ test("currency properties follow leases and expenses, not only the property curr
 
 test("income compares direct receipts while collection measures scheduled rent covered", () => {
   const rent = { currency: "USD", kind: "Rent", amount: 100 };
-  const [usd, cad] = reportTotals("Income", ["USD", "CAD"], {
+  const [usd, cad] = reportTotals(["USD", "CAD"], {
     charges: [{ currency: "USD", amount: 800, left: 200 }],
     receipts: [{ ...rent, amount: 150 }, { ...rent, kind: "Applied" }],
     previous: [rent, { ...rent, voided: true }, { ...rent, kind: "Bill" }],
@@ -141,7 +138,7 @@ test("income compares direct receipts while collection measures scheduled rent c
 
 test("rent collection ignores rent that isn't due yet and shows it as upcoming", () => {
   const charge = (due, amount, left) => ({ currency: "USD", due, amount, left });
-  const totals = charges => reportTotals("Income", ["USD"], { charges, receipts: [], asOf: "2026-12-05" })[0];
+  const totals = charges => reportTotals(["USD"], { charges, receipts: [], asOf: "2026-12-05" })[0];
   const row = totals([charge("2026-12-01", 1000, 0), charge("2026-12-05", 500, 200),
     charge("2026-12-20", 1000, 1000), charge("2026-12-25", 700, 300), charge("2026-12-28", 400, 0)]);
   assert.deepEqual([row.expected, row.covered, row.unpaid, row.later, row.laterDue], [1500, 1300, 200, 1300, "2026-12-25"]);

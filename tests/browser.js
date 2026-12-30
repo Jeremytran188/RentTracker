@@ -395,11 +395,6 @@ async function run() {
     await finishTour();
     await p.goBack();
     await button("Overview");
-    await button("Current balances");
-    await button("Filters");
-    await filter("Tenant").selectOption("t0");
-    await p.getByText("No prepaid rent, advance credit or deposits held.").waitFor();
-    await p.getByText(/Room occupancy · 1 of 1/).waitFor();
     await button("Income & expenses");
     await button("Filters");
     assert.equal(await filter("Tenant").inputValue(), "");
@@ -801,7 +796,6 @@ async function run() {
     assert.match(await p.getByRole("group", { name: "Currency", exact: true }).getByRole("button", { name: /^USD/ }).innerText(), /0\.00\s+No unpaid rent/);
     await button("Overview");
     await p.locator(".occupancy").waitFor();
-    await button("Current balances");
     await check();
     await button("Income & expenses");
     await button("Filters");

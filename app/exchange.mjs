@@ -64,7 +64,7 @@ export function rateQueries(lines, target) {
   });
 }
 
-export function reportLines({ charges = [], balances = [], receipts = [], expenses = [], current = [], asOf }) {
+export function reportLines({ charges = [], balances = [], receipts = [], expenses = [], asOf }) {
   return [
     ...charges.filter(c => c.type === "Rent").map(row => ({
       row, date: row.due > asOf ? asOf : row.due, group: "charges",
@@ -73,14 +73,11 @@ export function reportLines({ charges = [], balances = [], receipts = [], expens
     ...balances.map(row => ({ row, date: asOf, group: "balances", values: { left: row.left } })),
     ...receipts.map(row => ({ row, date: row.date, group: "receipts", values: { amount: row.amount } })),
     ...expenses.map(row => ({ row, date: row.paid, group: "expenses", values: { amount: row.amount } })),
-    ...current.filter(row => row.prepaid || row.credit || row.held).map(row => ({
-      row, date: asOf, group: "current", values: { prepaid: row.prepaid ?? 0, credit: row.credit, held: row.held },
-    })),
   ];
 }
 
 export function convertReport(lines, target, rates) {
-  const output = { charges: [], balances: [], receipts: [], expenses: [], current: [] };
+  const output = { charges: [], balances: [], receipts: [], expenses: [] };
   const observations = new Map(), missing = new Set();
   for (const { row, date, group, values } of lines) {
     const info = price(row, target, date, rates);

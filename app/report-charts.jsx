@@ -187,27 +187,6 @@ function Statement({ total, history, expenseList, overdueRent, unpaidBills, comp
   </div>;
 }
 
-export function ReportSummary({ totals }) {
-  const columns = [["prepaid", tr("Prepaid rent")], ["credit", tr("Advance credit")], ["held", tr("Deposit held")]];
-  return <div className={styles.summary}>
-    <div className={styles.comparison}>
-      <table>
-        <thead><tr><th scope="col">{tr("Currency")}</th>
-          {columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
-        </tr></thead>
-        <tbody>
-          {totals.map(row => <tr key={row.currency}>
-            <th scope="row">{row.currency}</th>
-            {columns.map(([key, label]) => <td key={key} data-label={label}>
-              <strong>{formatAmount(row[key], row.currency)}</strong>
-            </td>)}
-          </tr>)}
-        </tbody>
-      </table>
-    </div>
-  </div>;
-}
-
 function IncomeCharts(props) {
   const { index, currency } = props;
   const [view, setView] = useState({});

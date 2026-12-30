@@ -78,7 +78,7 @@ export async function digest({ data, today, language, options, pending = [], sch
         const units = codes([...charges, ...receipts]);
         const values = [t(lines[key]), t("payment", { count: receipts.length })];
         if (options.details) {
-          for (const { currency, received, rate } of reportTotals("Income", units, { charges, receipts })) {
+          for (const { currency, received, rate } of reportTotals(units, { charges, receipts })) {
             values.push(money(received, currency, code));
             if (rate !== null) values.push(t("Collection rate") + " " + rate.toLocaleString(code, { style: "percent" }));
           }
