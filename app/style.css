@@ -602,11 +602,16 @@ article:has([data-guided]) {
 .record-dialog button.record-delete { color: white; background: var(--late); }
 .record-history { overflow-wrap: anywhere; }
 .record-history h2, .record-row { display: flex; align-items: center; gap: 8px; }
-.record-history > .hint, .record-history > [role="alert"] { margin: 0 20px 16px; }
+.record-history .hint, .record-history [role="alert"] { margin: 0 20px 16px; }
+.record-history summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px; min-height: 64px; }
+.record-history summary::-webkit-details-marker { display: none; }
+.record-history summary:focus-visible { outline-offset: -2px; border-radius: 12px; }
+.record-history summary svg { flex: none; }
+.record-history [open] > summary > svg { transform: rotate(90deg); }
 .record-row { justify-content: space-between; padding: 16px 20px; border-top: 1px solid var(--border); }
 .record-row small { display: block; color: var(--muted); margin-top: 4px; }
 .record-row button { flex-shrink: 0; }
-.record-history > button { margin: 8px; }
+.record-history details > button { margin: 8px; }
 .toast { overflow-wrap: anywhere; }
 .history-row:focus { background: var(--tint); }
 .filter-toggle,
@@ -1144,8 +1149,11 @@ input[type="checkbox"],
 header select {
   width: auto;
 }
+/* The label keeps the tap height, so boxes and settings switches keep their own size. */
+input[type="checkbox"] { min-height: 0; }
 .check {
   display: flex;
+  min-height: 40px;
 }
 .filters,
 .summary {
@@ -1422,9 +1430,12 @@ details {
   .line,
   .row,
   .move-in,
+  .record-history summary,
+  .record-row,
   article header {
     padding: 12px;
   }
+  .record-history .hint, .record-history [role="alert"] { margin-inline: 12px; }
   .person {
     font-size: 13px;
   }

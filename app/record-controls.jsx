@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Archive, History, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, ChevronRight, History, RotateCcw, Trash2 } from "lucide-react";
 import { locale, roomName, tr } from "./i18n.mjs";
 import { retention, unexpired } from "./record-lifecycle.mjs";
 
@@ -69,38 +69,42 @@ export function RecordHistory({ db, names, restore, actor }) {
   const deleted = new Map(trash.map(i => [i.record.id, i.record.name]));
   return <>
     {restore && <article className="record-history">
-      <header><h2><Trash2 size={18} />{tr("Recycle bin")} ({trash.length})</h2></header>
-      <p className="hint">{tr("Deleted records are recoverable for 30 days.")}</p>
-      {error && <p role="alert">{tr(error)}</p>}
-      {trash.map(({ record, table, rooms, deletedAt }) => <div className="record-row" key={record.id}>
-        <div>
-          <strong>{tr(labels[table])} · {table === "rooms" ? roomName(record) : record.name}</strong>
-          {table === "properties" && <small>{record.address} · {tr("Rooms")} ({rooms.length})</small>}
-          {table === "rooms" && <small>{names[record.property] || deleted.get(record.property)}</small>}
-          <small>{tr("Restore before")} · {timestamp(deletedAt + retention)}</small>
-        </div>
-        <button disabled={busy} onClick={async () => {
-          setBusy(true);
-          setError("");
-          try { await restore(record.id); }
-          catch (err) { setError(err.message); }
-          finally { setBusy(false); }
-        }}><RotateCcw size={16} />{tr("Restore")}</button>
-      </div>)}
+      <details>
+        <summary><h2><Trash2 size={18} />{tr("Recycle bin")} ({trash.length})</h2><ChevronRight size={18} /></summary>
+        <p className="hint">{tr("Deleted records are recoverable for 30 days.")}</p>
+        {error && <p role="alert">{tr(error)}</p>}
+        {trash.map(({ record, table, rooms, deletedAt }) => <div className="record-row" key={record.id}>
+          <div>
+            <strong>{tr(labels[table])} · {table === "rooms" ? roomName(record) : record.name}</strong>
+            {table === "properties" && <small>{record.address} · {tr("Rooms")} ({rooms.length})</small>}
+            {table === "rooms" && <small>{names[record.property] || deleted.get(record.property)}</small>}
+            <small>{tr("Restore before")} · {timestamp(deletedAt + retention)}</small>
+          </div>
+          <button disabled={busy} onClick={async () => {
+            setBusy(true);
+            setError("");
+            try { await restore(record.id); }
+            catch (err) { setError(err.message); }
+            finally { setBusy(false); }
+          }}><RotateCcw size={16} />{tr("Restore")}</button>
+        </div>)}
+      </details>
     </article>}
     <article className="record-history">
-      <header><h2><History size={18} />{tr("Activity history")}</h2></header>
-      {!events.length && <p className="hint">{tr("No record changes yet.")}</p>}
-      {events.map(({ table, id, action, actor: by, at }, i) => {
-        const row = db[table]?.find(x => x.id === id);
-        const name = names[id] || deleted.get(id) || (table === "expenses" ? row?.title : names[row?.agreement]) || row?.label || tr(row?.kind) || "#" + id.slice(0, 8);
-        return <div className="record-row" key={at + "-" + i}>
-          <div><strong>{tr(action)} · {tr(labels[table])} · {name}</strong>
-            <small>{timestamp(at)} · {by === actor ? tr("You") : by}</small>
-          </div>
-        </div>;
-      })}
-      {all.length > limit && <button onClick={() => setLimit(limit + 20)}>{tr("Show more")}</button>}
+      <details>
+        <summary><h2><History size={18} />{tr("Activity history")}</h2><ChevronRight size={18} /></summary>
+        {!events.length && <p className="hint">{tr("No record changes yet.")}</p>}
+        {events.map(({ table, id, action, actor: by, at }, i) => {
+          const row = db[table]?.find(x => x.id === id);
+          const name = names[id] || deleted.get(id) || (table === "expenses" ? row?.title : names[row?.agreement]) || row?.label || tr(row?.kind) || "#" + id.slice(0, 8);
+          return <div className="record-row" key={at + "-" + i}>
+            <div><strong>{tr(action)} · {tr(labels[table])} · {name}</strong>
+              <small>{timestamp(at)} · {by === actor ? tr("You") : by}</small>
+            </div>
+          </div>;
+        })}
+        {all.length > limit && <button onClick={() => setLimit(limit + 20)}>{tr("Show more")}</button>}
+      </details>
     </article>
   </>;
 }

@@ -457,7 +457,10 @@ async function run() {
     const { expenses } = await stored();
     assert.equal(expenses.find(e => e.title === "Roof waterproofing").voided, "Duplicate");
     await nav("Settings");
-    await page.getByText(/Voided · Expense · Roof waterproofing/).waitFor();
+    const activity = page.getByText(/Voided · Expense · Roof waterproofing/);
+    assert.ok(await activity.isHidden());
+    await page.locator("summary").filter({ hasText: "Activity history" }).click();
+    await activity.waitFor();
     await nav("Requests");
     await page.setViewportSize({ width: 375, height: 740 });
     await fit();

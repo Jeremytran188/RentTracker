@@ -232,6 +232,8 @@ async function run() {
     await button("Settings").click();
     await owner.reload();
     await owner.getByRole("heading", { name: "Recycle bin (2)" }).waitFor();
+    assert.equal(await button("Restore").count(), 0);
+    await owner.locator("summary").filter({ hasText: "Recycle bin" }).click();
     await owner.setViewportSize({ width: 360, height: 740 });
     assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await button("Restore").first().click();

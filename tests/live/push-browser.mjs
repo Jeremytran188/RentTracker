@@ -72,6 +72,8 @@ try {
   assert.equal(prefs.options.details, false);
   await click("Menu");
   await click("Settings");
+  const { width, height } = await page.getByRole("switch", { name: "Overdue rent" }).boundingBox();
+  assert.deepEqual([width, height], [40, 24]);
   await page.getByRole("switch", { name: "Overdue rent" }).click();
   await page.getByRole("combobox", { name: /Reminder time/ }).selectOption("11");
   await click("Send test notification");
