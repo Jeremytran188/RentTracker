@@ -57,7 +57,7 @@ try {
     navigator.clearAppBadge = async () => window.badge = 0;
   });
   const click = name => page.getByRole("button", { name, exact: true }).click();
-  await page.goto(url);
+  await page.goto(url + "/?sign-in");
   assert.equal(await page.evaluate(async () => {
     const manifest = document.querySelector("link[rel=manifest]");
     return (await (await fetch(manifest.href)).json()).display;

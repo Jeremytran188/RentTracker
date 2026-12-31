@@ -1114,5 +1114,15 @@
     "Invitation saved. Email is not configured on this server.": "邀请已保存。服务器尚未配置邮件服务。",
     "Invitation emailed to {{email}}.": "邀请已发送至 {{email}}。",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "无法确认邮件是否发出。请让 {{email}} 在 RentTracker 中打开设置。"
+  },
+  "home": {
+    "All your properties, all in one place.": "所有房产，尽在一处。",
+    "Keep up with rent, bills and income, wherever they are, whatever the currency.": "无论房产在哪里、使用哪种货币，都能随时掌握租金、账单和收入。",
+    "Try the demo": "试用演示",
+    "Watch the video": "观看视频",
+    "See how RentTracker works": "了解 RentTracker 的使用方式",
+    "Home page": "首页",
+    "Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.": "你可以继续体验演示，或选择“退出演示”返回首页。演示中的更改不会保存。",
+    "Exit the demo, then select Sign in to register or open your account.": "退出演示，然后选择“登录”以注册或打开你的账户。"
   }
 }

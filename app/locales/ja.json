@@ -1114,5 +1114,15 @@
     "Invitation saved. Email is not configured on this server.": "招待を保存しました。サーバーのメール設定が完了していません。",
     "Invitation emailed to {{email}}.": "{{email}} に招待メールを送りました。",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "送信を確認できません。{{email}} に RentTracker の設定を開くよう伝えてください。"
+  },
+  "home": {
+    "All your properties, all in one place.": "すべての物件を、ひとつの場所で。",
+    "Keep up with rent, bills and income, wherever they are, whatever the currency.": "物件がどの国にあっても、どの通貨でも、家賃、請求書、収入をしっかり把握できます。",
+    "Try the demo": "デモを試す",
+    "Watch the video": "動画を見る",
+    "See how RentTracker works": "RentTrackerの使い方を見る",
+    "Home page": "トップページ",
+    "Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.": "引き続きデモを試すか、「デモを終了」を選択してトップページに戻ってください。デモでの変更は保存されません。",
+    "Exit the demo, then select Sign in to register or open your account.": "デモを終了し、「ログイン」を選択して登録するか、アカウントを開いてください。"
   }
 }

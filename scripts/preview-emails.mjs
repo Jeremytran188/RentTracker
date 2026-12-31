@@ -10,11 +10,11 @@ const galleries = [];
 for (const code of Object.keys(languages)) {
   const cards = Object.values(emails).map(copy => {
     const [title, body, action, footer] = copy[code];
-    return layout(code, title, body.replace("{{ .NewEmail }}", "alex@example.org"), [], action, site, footer);
+    return layout(code, title, body.replace("{{ .NewEmail }}", "alex@example.org"), [], action, site, footer, site);
   });
   cards.push((await invitation("owner@example.org", code, site)).html);
   const content = cards.map(html => html.match(/<body[^>]*>([\s\S]*)<\/body>/)[1]
-    .replace(/ href="[^"]+"/g, "")).join("");
+    .replace(/ href="[^"]+"/g, "").replace(site + "/email-signature.png", "../public/email-signature.png")).join("");
   galleries.push(`<section lang="${code}" ${code === "en" ? "" : "hidden"}>${content}</section>`);
 }
 

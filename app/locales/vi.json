@@ -1114,5 +1114,15 @@
     "Invitation saved. Email is not configured on this server.": "Đã lưu lời mời. Máy chủ chưa được cấu hình để gửi email.",
     "Invitation emailed to {{email}}.": "Đã gửi lời mời đến {{email}}.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "Chưa xác nhận được việc gửi email. Hãy nhờ {{email}} mở Cài đặt trong RentTracker."
+  },
+  "home": {
+    "All your properties, all in one place.": "Mọi bất động sản, tất cả ở một nơi.",
+    "Keep up with rent, bills and income, wherever they are, whatever the currency.": "Theo dõi tiền thuê, hóa đơn và thu nhập, dù bất động sản ở đâu, dù dùng loại tiền nào.",
+    "Try the demo": "Dùng thử",
+    "Watch the video": "Xem video",
+    "See how RentTracker works": "Xem RentTracker hoạt động thế nào",
+    "Home page": "Trang chủ",
+    "Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.": "Tiếp tục khám phá bản dùng thử hoặc chọn Thoát dùng thử để quay lại trang chủ. Các thay đổi trong bản dùng thử sẽ không được lưu.",
+    "Exit the demo, then select Sign in to register or open your account.": "Thoát bản dùng thử, rồi chọn Đăng nhập để đăng ký hoặc mở tài khoản của bạn."
   }
 }

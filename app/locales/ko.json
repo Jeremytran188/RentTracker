@@ -1114,5 +1114,15 @@
     "Invitation saved. Email is not configured on this server.": "초대를 저장했습니다. 서버 이메일 설정이 필요합니다.",
     "Invitation emailed to {{email}}.": "{{email}} 주소로 초대장을 보냈습니다.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "발송 여부를 확인할 수 없습니다. {{email}}님에게 RentTracker 설정을 열도록 알려주세요."
+  },
+  "home": {
+    "All your properties, all in one place.": "모든 부동산을 한곳에서.",
+    "Keep up with rent, bills and income, wherever they are, whatever the currency.": "부동산이 어디에 있든, 어떤 통화를 쓰든 임대료와 청구서, 수입을 놓치지 않고 관리하세요.",
+    "Try the demo": "체험해 보기",
+    "Watch the video": "영상 보기",
+    "See how RentTracker works": "RentTracker 사용 방법 보기",
+    "Home page": "홈",
+    "Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.": "체험을 계속하거나 체험 종료를 선택해 홈으로 돌아가세요. 체험 중 변경한 내용은 저장되지 않습니다.",
+    "Exit the demo, then select Sign in to register or open your account.": "체험을 종료한 다음 로그인을 선택해 가입하거나 계정을 여세요."
   }
 }

@@ -19,6 +19,12 @@ Return to **Dashboard** to continue setup from your saved records. If all proper
 
 Choose **Explore with demo data** to practice with temporary records. Exiting or refreshing discards demo edits. You can reopen the demo from **Settings** at any time.
 
+### Home page and sign-in
+
+With Supabase configured, signed-out visitors see the home page at `/`. `/?sign-in` opens the sign-in form and `/?demo` opens the demo without an account. Links from emails and alerts, and the installed app, go straight to the form. Local mode without Supabase keys still opens your workspace.
+
+The home page plays `public/renttracker-demo.mp4`. Replace that file and its picture, `renttracker-demo.webp`, to change the video.
+
 ### Guided demo
 
 Choose **Explore with demo data** → **Start rental setup**. Use fictional details.
@@ -155,7 +161,7 @@ Run `npm run test:recovery` in Edge against a local Supabase-configured build at
 
 RentTracker has no daily email schedule. Legacy email preferences remain inactive and never opt anyone into Web Push.
 
-Supabase Auth handles registration, password resets, email change confirmations and notices after password or email changes. **Settings → Account → Change email** requests confirmation in both inboxes. The final notice goes to the previous address. The [Auth configuration](scripts/production/supabase/config.toml) enables both security notifications and double confirmation. The shared header draws the house with inline CSS borders so it can render when remote images are disabled. Review and apply the Supabase configuration as described in the release steps. Check [Supabase email template requirements](https://supabase.com/docs/guides/auth/auth-email-templates) and configure custom SMTP if required by your project.
+Supabase Auth handles registration, password resets, email change confirmations and notices after password or email changes. **Settings → Account → Change email** requests confirmation in both inboxes. The final notice goes to the previous address. The [Auth configuration](scripts/production/supabase/config.toml) enables both security notifications and double confirmation. The shared header draws the house with inline CSS borders so it can render when remote images are disabled. The handwritten "by Jeremy" is a background picture served by the app, so deploy the app before applying the templates. Mail apps that block it show the plain logo. Review and apply the Supabase configuration as described in the release steps. Check [Supabase email template requirements](https://supabase.com/docs/guides/auth/auth-email-templates) and configure custom SMTP if required by your project.
 
 Edit [account email copy](scripts/auth-emails.mjs) or the [shared email layout](app/api/mail.mjs), run `node scripts/auth-emails.mjs`, and commit the updated templates. Email bodies use the account language with English as the fallback. Supabase subjects are in English. Test with two controlled inboxes in an isolated project before release.
 

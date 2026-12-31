@@ -1114,5 +1114,15 @@
     "Invitation saved. Email is not configured on this server.": "Invitation saved. Email is not configured on this server.",
     "Invitation emailed to {{email}}.": "Invitation emailed to {{email}}.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker."
+  },
+  "home": {
+    "All your properties, all in one place.": "All your properties, all in one place.",
+    "Keep up with rent, bills and income, wherever they are, whatever the currency.": "Keep up with rent, bills and income, wherever they are, whatever the currency.",
+    "Try the demo": "Try the demo",
+    "Watch the video": "Watch the video",
+    "See how RentTracker works": "See how RentTracker works",
+    "Home page": "Home page",
+    "Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.": "Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.",
+    "Exit the demo, then select Sign in to register or open your account.": "Exit the demo, then select Sign in to register or open your account."
   }
 }

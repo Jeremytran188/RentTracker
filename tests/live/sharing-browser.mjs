@@ -59,7 +59,7 @@ try {
   });
   page.on("dialog", (dialog) => dialog.accept());
   const click = (name) => page.getByRole("button", { name, exact: true }).click();
-  await page.goto(url);
+  await page.goto(url + "/?sign-in");
   await page.getByLabel("Email").fill(user.email);
   await page.locator('[name="password"]').fill("test-only");
   await click("Sign in");

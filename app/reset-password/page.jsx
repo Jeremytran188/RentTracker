@@ -12,7 +12,7 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const storageKey = "renttracker-password-recovery";
 const expiryKey = storageKey + "-expires";
-const signIn = () => location.replace("/");
+const signIn = () => location.replace("/?sign-in");
 
 function clearRecovery() {
   sessionStorage.removeItem(storageKey);

@@ -1,0 +1,60 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #12302f;
+  background: linear-gradient(#f3fbf8 0%, #d9f5ea 62%, #a9e4d0 62%, #8fd9c0 100%);
+}
+.bar { justify-content: space-between; flex-wrap: wrap; min-height: 0; padding: 24px clamp(16px, 4vw, 56px); }
+.bar > div { display: flex; align-items: center; gap: 8px; }
+.bar :global(.brand) { padding: 0; font-size: 20px; }
+.bar button { min-height: 44px; font-size: 16px; color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+.bar button:hover, .actions button:not(:global(.primary)):hover { background: #0b5a4b14; }
+.bar select { min-height: 44px; background: transparent; border-color: #0b5a4b66; }
+.main {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.main h1 {
+  padding-inline: 16px;
+  font-size: clamp(36px, 5vw, 76px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+/* Tight tracking suits Latin letters only. */
+html:lang(ko) .main h1, html:lang(ja) .main h1, html:lang(zh) .main h1 { letter-spacing: 0; line-height: 1.2; font-size: clamp(32px, 4.4vw, 64px); }
+html:lang(ja) .main > p { word-break: auto-phrase; }
+html:lang(vi) .main h1 { line-height: 1.18; }
+.main > p { max-width: 36em; margin-top: 20px; padding-inline: 20px; font-size: 20px; color: #2f4f4c; text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; padding-inline: 16px; }
+.actions button { min-height: 48px; padding: 8px 24px; border: 1.5px solid #0b5a4b; border-radius: 24px; font-size: 17px; justify-content: center; }
+.actions button:not(:global(.primary)) { color: #0b5a4b; }
+.street { position: relative; flex: 1; width: 100%; min-height: 300px; }
+.street img, .street canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; }
+.street img { object-fit: contain; }
+.street canvas { opacity: 0; touch-action: pan-y; }
+.street[data-ready="true"] canvas { opacity: 1; }
+.street[data-ready="true"] img { opacity: 0; }
+.video { width: min(94vw, 960px, 130dvh); padding: 16px; }
+.video header { justify-content: space-between; margin-bottom: 12px; }
+.video video { display: block; width: 100%; height: auto; border-radius: 8px; background: #102f32; }
+@media (max-width: 700px) {
+  .bar { flex-wrap: nowrap; padding: 12px 16px; }
+  .bar > div { gap: 0; }
+  .bar :global(.brand) { font-size: 18px; gap: 6px; }
+  .bar :global(.language) svg { display: none; }
+  .bar button { padding-inline: 8px; margin-right: -8px; white-space: nowrap; }
+  .main > p { font-size: 17px; }
+}
+@media (max-width: 350px) {
+  .bar { flex-wrap: wrap; }
+}

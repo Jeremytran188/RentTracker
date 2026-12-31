@@ -48,10 +48,13 @@ function localized({ en, ...translations }) {
   ).join("") + "{{ else }}" + en + "{{ end }}";
 }
 
+// The app that serves the logo's signature. Matches site_url in the Supabase configuration.
+const site = "https://rent-tracker-sigma.vercel.app";
+
 export function authTemplate(copy) {
   const field = index => localized(Object.fromEntries(Object.entries(copy).map(([code, row]) => [code, row[index]])));
   const lang = localized(Object.fromEntries(Object.keys(copy).map(code => [code, code])));
-  const html = layout(lang, field(0), field(1), [], copy.en[2] && field(2), "{{ .ConfirmationURL }}", field(3));
+  const html = layout(lang, field(0), field(1), [], copy.en[2] && field(2), "{{ .ConfirmationURL }}", field(3), site);
   return "{{ $lang := print .Data.language }}\n" + html + "\n";
 }
 

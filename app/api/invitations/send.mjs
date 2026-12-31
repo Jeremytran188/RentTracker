@@ -14,7 +14,7 @@ export async function invitation(owner, language, url) {
   return {
     subject: `RentTracker · ${title}`,
     text: [intro, steps, expiry, action, url, footer].join("\n\n"),
-    html: layout(code, title, intro, [[expiry, [steps]]], action, url, footer),
+    html: layout(code, title, intro, [[expiry, [steps]]], action, url, footer, new URL(url).origin),
   };
 }
 

@@ -54,7 +54,7 @@ async function run() {
     });
     const original = await context.newPage();
     await original.clock.install();
-    await original.goto(site);
+    await original.goto(site + "/?sign-in");
     await original.getByLabel("Email").fill(email);
     await button(original, "Reset password").click();
     await button(original, "Send reset link").click();
@@ -120,7 +120,7 @@ async function run() {
     await heading(page, "Create new password");
     assert.equal(page.url(), reset);
     const other = await context.newPage();
-    await other.goto(site);
+    await other.goto(site + "/?sign-in");
     await heading(other, "Sign in");
     rejectUpdate = true;
     await fields.first().fill(password);
@@ -148,7 +148,7 @@ async function run() {
     // An ordinary login in a different tab for the same account must end too.
     failLogout = false;
     allowLogin = true;
-    await original.goto(site);
+    await original.goto(site + "/?sign-in");
     await original.getByLabel("Email").fill(email);
     await original.getByLabel("Password", { exact: true }).fill(password);
     await button(original, "Sign in").click();

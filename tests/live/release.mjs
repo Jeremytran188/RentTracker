@@ -45,7 +45,7 @@ try {
     if (register) await page.getByLabel("Confirm password").fill(password);
     await page.locator("form .primary").click();
   };
-  await page.goto(url);
+  await page.goto(url + "/?sign-in");
   assert.equal(new URL(page.url()).origin, url);
   if (mock || mode === "register") {
     await click("Register");

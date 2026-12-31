@@ -132,6 +132,20 @@ aside {
 .brand { font-size: 18px; font-weight: 600; padding-left: 12px; }
 .brand svg { color: var(--green); }
 aside .brand svg { color: #55d8b6; }
+.brand span { position: relative; }
+/* Placed so the join between "e" and "m" touches the last "r" of the name. */
+.brand span::after {
+  content: "by Jeremy";
+  position: absolute;
+  left: calc(80% + 0.333em);
+  top: calc(50% + 0.91em);
+  transform: translate(-50%, -50%) rotate(-24deg);
+  font: 400 0.72em/1 var(--font-signature), cursive;
+  -webkit-text-stroke: 0.035em;
+  white-space: nowrap;
+  color: var(--green);
+}
+aside .brand span::after { color: var(--side-accent); }
 aside .mobile { color: var(--side-ink); margin-top: 8px; }
 nav { margin: 32px 0 16px; }
 nav button,
@@ -1206,7 +1220,7 @@ input[type="checkbox"] { min-height: 0; }
 }
 .auth { margin: 10vh auto; overflow-y: auto; border-radius: 16px; padding: 32px; }
 .auth .brand {
-  padding: 0;
+  padding: 0 0 8px;
 }
 .auth .tagline {
   margin-top: 12px;
@@ -1314,6 +1328,9 @@ details {
   .mobile {
     margin-bottom: 16px;
   }
+  /* Room for the signature under the logo. */
+  main > .mobile { margin-bottom: 24px; }
+  main > .mobile:has(+ .button-tip) { margin-bottom: 19px; }
   .mobile + .button-tip { display: flex; margin-top: 0; }
   nav button { min-height: 44px; }
   main {

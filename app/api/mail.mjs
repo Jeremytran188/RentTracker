@@ -52,7 +52,11 @@ const house = `<div aria-hidden="true" style="width:30px;font-size:0;line-height
             </div>
           </div>`;
 
-export function layout(code, title, subtitle, sections, action, url, footer) {
+// "by Jeremy" is a background so that a blocked picture leaves the plain logo and no broken image.
+// The shorthand is the only form that sizes it in every Gmail account.
+const signature = site => `background:#102f32 url('${escape(site)}/email-signature.png') 126px 22px/72px 52px no-repeat`;
+
+export function layout(code, title, subtitle, sections, action, url, footer, site) {
   const button = action ? `
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px">
       <tr><td bgcolor="#096e5c" style="border-radius:9px">
@@ -70,7 +74,7 @@ export function layout(code, title, subtitle, sections, action, url, footer) {
 <table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#f5f7f7">
 <tr><td align="center" style="padding:28px 12px">
   <table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#ffffff" style="max-width:540px;border:1px solid #e1e7e6;border-radius:16px;text-align:left;table-layout:fixed">
-    <tr><td bgcolor="#102f32" style="padding:20px 24px;border-radius:15px 15px 0 0;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">
+    <tr><td bgcolor="#102f32" style="${signature(site)};padding:20px 24px 28px;border-radius:15px 15px 0 0;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">
       <table role="presentation" cellspacing="0" cellpadding="0"><tr>
         <td width="30" valign="middle" align="left">${house}</td>
         <td style="padding-left:8px;color:#ffffff;font:bold 22px/30px Arial,sans-serif;letter-spacing:-0.8px">RentTracker</td>

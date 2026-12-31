@@ -344,8 +344,9 @@ function restoreLocation(saved, workspaceId) {
     tab: tab === "Today" ? "Overview" : "Income" } };
 }
 
-export default function Workspace({ sample, ...props }) {
-  const [demo, setDemo] = useState(null);
+export default function Workspace({ sample, guest, ...props }) {
+  // A visitor without an account sees only the demo and leaves to the home page.
+  const [demo, setDemo] = useState(() => guest ? sample(props.today) : null);
   if (demo)
     return (
       <Portfolio
@@ -356,7 +357,8 @@ export default function Workspace({ sample, ...props }) {
         user={{ id: "preview-" + props.user.id }}
         db={demo}
         save={async (data) => setDemo(data)}
-        exitDemo={() => setDemo(null)}
+        exitDemo={guest ? props.returnHome : () => setDemo(null)}
+        guest={guest}
       />
     );
   return (
@@ -398,6 +400,7 @@ function DemoTask({ children, dismiss }) {
 function Portfolio({
   startDemo,
   exitDemo,
+  guest,
   db: raw,
   cloud,
   save,
@@ -1341,7 +1344,8 @@ function Portfolio({
             {phase === "complete" && <div className="tour-note" role="status">
               <strong>{tr("Tour complete")}</strong>
               {tour.invited && <p>{tr("Practice complete. No email was sent.")}</p>}
-              <p>{tr("Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.")}</p>
+              <p>{guest ? tr("Keep exploring the demo or select Exit demo to return to the home page. Demo changes won’t be saved.")
+                : tr("Keep exploring the demo or select Exit demo to return to your portfolio. Demo changes won’t be saved.")}</p>
               <button className="primary" onClick={endTour}>{tr("Finish tour")} <Check size={16} /></button>
             </div>}
           </TourBar>
@@ -1544,7 +1548,7 @@ function Portfolio({
           panel(
             "Account",
             exitDemo ? (
-              <p className="row notice">{tr("Exit the demo to manage your account.")}</p>
+              <p className="row notice">{guest ? tr("Exit the demo, then select Sign in to register or open your account.") : tr("Exit the demo to manage your account.")}</p>
             ) : user.email ? (
               <Account key={user.email} user={user} cloud={cloud} changePassword={settings} logout={logout} />
             ) : (

@@ -46,7 +46,7 @@ async function run() {
       errors.push(pathname);
       return route.abort();
     });
-    await page.goto(url, { timeout: 30000 });
+    await page.goto(url + "/?sign-in", { timeout: 30000 });
     return page;
   }
   const login = async (page, id, language) => {

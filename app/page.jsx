@@ -1,5 +1,4 @@
 "use client";
-import { tagline } from "./branding.mjs";
 import { languages, tr, serviceError, signInError } from "./i18n.mjs";
 import { validationMessage, LanguageSelector, LanguageContext, useLanguage } from "./language";
 import { useState, useEffect } from "react";
@@ -8,6 +7,8 @@ import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
 import NewPasswordFields, { PasswordField, validateNewPassword } from "./new-password-fields";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
+import Home from "./home";
+import Evening from "./evening";
 import { clearDevice, pushRequest } from "./notification-client.mjs";
 import { empty, add, types } from "./ledger.mjs";
 import { readPortfolio } from "./portfolio-read.mjs";
@@ -20,6 +21,15 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
 const recovering = typeof window !== "undefined" && recoveryRedirect();
 const cloud = url && key && !recovering ? createClient(url, key) : null;
 const local = !url && !key && process.env.NODE_ENV === "development";
+// Signed-out visitors start on the home page. Email links, alerts and the installed app go straight to the form.
+function entrance() {
+  if (typeof window === "undefined") return "home";
+  const params = new URLSearchParams(location.search);
+  if (params.has("demo")) return "demo";
+  return ["sign-in", "invitation", "reminder", "portfolio", "error"].some(name => params.has(name)) ||
+    location.hash.includes("error=") || navigator.standalone ||
+    matchMedia("(display-mode: standalone)").matches ? "sign-in" : "home";
+}
 function sample(today) {
   const db = empty();
   for (const [i, name] of [
@@ -139,7 +149,9 @@ export default function Page() {
     // A push about a shared portfolio links to it. Open that one without showing the person's own first.
     [linked, setLinked] = useState(() => cloud && typeof window !== "undefined"
       ? new URLSearchParams(location.search).get("portfolio") : null),
-    [today, setToday] = useState("");
+    [today, setToday] = useState(""),
+    [view, setView] = useState(entrance),
+    [arriving, setArriving] = useState(false);
   const language = useLanguage(user, cloud);
   const active = shared && shared.viewer === user?.id ? shared : null;
   const owner = active?.owner ?? user?.id;
@@ -149,6 +161,8 @@ export default function Page() {
     }
     if (recovering) return redirectRecovery();
     window.addEventListener("hashchange", redirectRecovery);
+    const enter = () => setView(entrance());
+    window.addEventListener("popstate", enter);
     const tick = () => setToday(new Date().toLocaleDateString("sv-SE"));
     tick();
     const timer = setInterval(tick, 60000);
@@ -157,6 +171,8 @@ export default function Page() {
       if (!s) {
         if (event === "SIGNED_OUT") {
           setMode("Sign in");
+          setView("sign-in");
+          setArriving(false);
           void clearDevice();
         }
         setShared(null);
@@ -166,6 +182,7 @@ export default function Page() {
     });
     return () => {
       window.removeEventListener("hashchange", redirectRecovery);
+      window.removeEventListener("popstate", enter);
       clearInterval(timer);
       sub?.data.subscription.unsubscribe();
     };
@@ -214,6 +231,27 @@ export default function Page() {
     read();
     return () => controller.abort();
   }, [user?.id, owner, !!today, attempt, linked]);
+  useEffect(() => {
+    if (!user) return;
+    const url = new URL(location.href);
+    if (!url.searchParams.has("sign-in") && !url.searchParams.has("demo")) return;
+    url.searchParams.delete("sign-in");
+    url.searchParams.delete("demo");
+    history.replaceState(history.state, "", url);
+  }, [user?.id]);
+  useEffect(() => {
+    if (state) setArriving(false);
+  }, [state]);
+  useEffect(() => {
+    if (user === null && view !== "demo") document.title = "RentTracker | " + tr("Rental management");
+  }, [user, view]);
+  function visit(next) {
+    history.pushState(null, "", next === "home" ? "/" : "/?" + next);
+    setView(next);
+    setMode("Sign in");
+    setMessage("");
+    window.scrollTo(0, 0);
+  }
   function switchPortfolio(portfolio) {
     setState(null);
     setMessage("");
@@ -262,6 +300,7 @@ export default function Page() {
     const auth = cloud.auth;
     setBusy(true);
     setMessage("");
+    setArriving(mode === "Sign in");
     try {
       const { data, error } = await (mode === "Sign in"
         ? auth.signInWithPassword({ email, password })
@@ -285,13 +324,17 @@ export default function Page() {
             : "",
       );
       if (!error) setMode("Sign in");
+      else setArriving(false);
     } catch (error) {
+      setArriving(false);
       setMessage(serviceError(error));
     } finally {
       setBusy(false);
     }
   }
-  if (!language.ready) return <main className="auth"><Brand /></main>;
+  if (!language.ready) return arriving
+    ? <Evening mood="happy"><div role="status">{tr("Loading…")}</div></Evening>
+    : <main className="auth"><Brand /></main>;
   if (user?.user_metadata?.languagePending && mode !== "New password") {
     return (
       <main className="auth">
@@ -351,10 +394,21 @@ export default function Page() {
         />
       </LanguageContext.Provider>
     );
-  return (
-    <main className="auth">
-      <Brand />
-      {(mode === "Sign in" || mode === "Register") && <p className="tagline">{tr(tagline)}</p>}
+  if (user === null && view === "home")
+    return (
+      <LanguageContext.Provider value={language}>
+        <Home signIn={() => visit("sign-in")} tryDemo={() => visit("demo")} />
+      </LanguageContext.Provider>
+    );
+  if (user === null && view === "demo" && today)
+    return (
+      <LanguageContext.Provider value={language}>
+        <Workspace guest sample={sample} today={today} user={{ id: "guest" }} brand={<Brand />}
+          returnHome={() => visit("home")} />
+      </LanguageContext.Provider>
+    );
+  const form = (
+    <>
       <LanguageContext.Provider value={language}>
         <LanguageSelector />
       </LanguageContext.Provider>
@@ -421,6 +475,14 @@ export default function Page() {
           )}
         </form>
       )}
-    </main>
+    </>
+  );
+  // A signed-in reload or password change keeps the plain card.
+  if (user === undefined || (user && !arriving)) return <main className="auth"><Brand />{form}</main>;
+  return (
+    <Evening home={() => visit("home")}
+      mood={(user && !msg) || msg === "Check your email for a link." ? "happy" : msg ? "sad" : "calm"}>
+      {form}
+    </Evening>
   );
 }
