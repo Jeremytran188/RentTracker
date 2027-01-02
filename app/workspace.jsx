@@ -1182,6 +1182,8 @@ function Portfolio({
   );
   const currencyControl = dashboard && !filters.property && !filters.room && !filters.agreement &&
     <div className="fx-options"><CurrencySelector preferences={preferences} /></div>;
+  // Google and Microsoft give a name. Email and password accounts don't have one.
+  const accountName = user.user_metadata?.full_name?.trim() || user.user_metadata?.name?.trim() || user.email;
   const attention = showingOverview && <NeedsAttention {...{ db, today, go }} property={filters.property} />;
   return (
     <div className="shell">
@@ -1220,10 +1222,10 @@ function Portfolio({
           </Fragment>)}
         </nav>
         {page !== "Settings" && <LanguageSelector />}
-        <button className="profile" onClick={() => go("Settings")}>
-          <i>{(user.email || "Demo")[0].toUpperCase()}</i>
+        <button className="profile" title={user.email} onClick={() => go("Settings")}>
+          <i>{[...(accountName || "Demo")][0].toUpperCase()}</i>
           <span>
-            {user.email || (exitDemo ? tr("Demo workspace") : tr("Local workspace"))}
+            {accountName ? <span>{accountName}</span> : (exitDemo ? tr("Demo workspace") : tr("Local workspace"))}
             <small>{shared ? tr("Property manager") : user.email ? tr("Landlord") : exitDemo ? tr("Temporary preview") : tr("Saved in this browser")}</small>
           </span>
         </button>

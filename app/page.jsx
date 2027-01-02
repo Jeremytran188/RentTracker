@@ -14,13 +14,14 @@ import { clearDevice, pushRequest } from "./notification-client.mjs";
 import { empty, add, types } from "./ledger.mjs";
 import { readPortfolio } from "./portfolio-read.mjs";
 import { unexpired } from "./record-lifecycle.mjs";
+import { detectSession, hideTokens } from "./session-url.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 // Older emails (or a Supabase site URL fallback) may still target "/".
 // Keep their credentials out of the persistent workspace client from the start.
 const recovering = typeof window !== "undefined" && recoveryRedirect();
-const cloud = url && key && !recovering ? createClient(url, key) : null;
+const cloud = url && key && !recovering ? createClient(url, key, { auth: { detectSessionInUrl: detectSession } }) : null;
 const local = !url && !key && process.env.NODE_ENV === "development";
 // Signed-out visitors start on the home page. Email links, alerts and the installed app go straight to the form.
 function entrance() {
@@ -32,13 +33,17 @@ function entrance() {
     matchMedia("(display-mode: standalone)").matches ? "sign-in" : "home";
 }
 // Supabase reports a cancelled or failed Google or Microsoft sign-in in the return address.
-// If the provider hasn't verified the address, Supabase emails a confirmation link instead.
+// If the provider hasn't verified the address, Supabase emails a confirmation link to a new account.
+// It sends nothing when another account has the address, and only the description tells the two apart.
 function refused() {
   if (typeof window === "undefined") return "";
   const parts = [location.search, location.hash].map(part => new URLSearchParams(part.slice(1)));
   if (!parts.some(part => part.has("error"))) return "";
-  return parts.some(part => part.get("error_code") === "provider_email_needs_verification")
-    ? "Check your email for a link." : "Sign-in didn’t finish. Please try again.";
+  if (!parts.some(part => part.get("error_code") === "provider_email_needs_verification"))
+    return "Sign-in didn’t finish. Please try again.";
+  return parts.some(part => part.get("error_description")?.includes("email has been sent"))
+    ? "Check your email for a link."
+    : "This Google or Microsoft email isn’t verified. Sign in with your password, or select Reset password to set one.";
 }
 function sample(today) {
   const db = empty();
@@ -170,6 +175,8 @@ export default function Page() {
       if (recoveryRedirect()) location.replace("/reset-password" + location.search + location.hash);
     }
     if (recovering) return redirectRecovery();
+    // Next.js saved the address before Supabase read it. Its history listener is ready once these effects finish.
+    queueMicrotask(hideTokens);
     if (refused()) {
       // Reloading shouldn't repeat the message.
       const url = new URL(location.href);

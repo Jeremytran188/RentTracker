@@ -28,7 +28,9 @@ async function run() {
         return reply(profiles.get(email));
       }
       if (pathname === "/auth/v1/token") {
-        const { email } = request.postDataJSON();
+        const { email, password } = request.postDataJSON();
+        if (password === "wrong-password") return route.fulfill({ status: 400,
+          json: { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" } });
         account = profiles.get(email) || { email, id: email.split("@")[0], user_metadata: {} };
         profiles.set(email, account);
         return reply({ user: account, access_token: "mock-token", refresh_token: "mock-refresh", token_type: "bearer", expires_in: 3600 });
@@ -71,6 +73,9 @@ async function run() {
     await page.locator('html[lang="vi"] form').waitFor();
     assert.match(await page.locator(".tagline").innerText(), /tiền thuê/);
     assert.equal(await page.locator('[name="email"]').inputValue(), "draft@example.com");
+    await page.locator('[name="password"]').fill("wrong-password");
+    await page.locator("form .primary").click();
+    await page.getByText("Nếu bạn đã đăng ký bằng Google hoặc Microsoft").waitFor();
     await login(page, "alice", "vi");
     await page.locator("aside select").selectOption("ko");
     await page.locator('html[lang="ko"] aside select:enabled').waitFor();
@@ -121,7 +126,7 @@ async function run() {
     await confirmation.fill("demo-password");
     await signup.getByText("Passwords match.").waitFor();
     await signup.locator("form .primary").click();
-    await signup.getByText("User already registered").waitFor();
+    await signup.getByText("This email already has an account.").waitFor();
     assert.ok(!("confirmation" in registrations[0]));
     await signup.locator(".auth select").selectOption("zh-CN");
     await signup.locator('html[lang="zh-CN"] form').waitFor();

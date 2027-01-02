@@ -12,7 +12,7 @@ async function run() {
     const context = await browser.newContext({ locale: "en-US", serviceWorkers: "block" });
     context.setDefaultTimeout(12000);
     const page = await context.newPage();
-    const seen = { redirects: [], updates: [], providers: [], error: null };
+    const seen = { redirects: [], updates: [], providers: [], error: null, description: "The sign-in was refused" };
     page.on("pageerror", error => errors.push(error.message));
     await context.route("**/*", route => {
       const request = route.request();
@@ -27,7 +27,7 @@ async function run() {
         if (seen.error) {
           back.searchParams.set("error", "access_denied");
           back.searchParams.set("error_code", seen.error);
-          back.searchParams.set("error_description", "The sign-in was refused");
+          back.searchParams.set("error_description", seen.description);
           back.hash = "error=access_denied&error_code=" + seen.error;
         } else back.hash = "access_token=" + token(user) + "&refresh_token=mock-refresh&expires_in=3600&token_type=bearer";
         return route.fulfill({ contentType: "text/html", body: "<script>location.replace(" + JSON.stringify(back.href) + ")</script>" });
@@ -49,6 +49,9 @@ async function run() {
   const token = user => ["{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
     JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 }), "signature"]
     .map(part => Buffer.from(part).toString("base64url")).join(".");
+  // The tokens must not come back in the address bar or behind the Back button.
+  const addresses = page => page.evaluate(() => [location.href, ...navigation.entries().map(entry => entry.url)]);
+  const noTokens = async page => assert.ok(!(await addresses(page)).some(url => url.includes("access_token")));
   const google = page => page.getByRole("button", { name: "Google" });
   const microsoft = page => page.getByRole("button", { name: "Microsoft" });
   try {
@@ -74,7 +77,9 @@ async function run() {
     await page.locator('html[lang="ja"] aside').waitFor();
     assert.deepEqual(seen.redirects, [site + "/?invitation=abc", site + "/?invitation=abc"]);
     assert.deepEqual(seen.updates.map(update => update.data.language), ["ja"]);
-    assert.ok(!page.url().includes("access_token"));
+    await noTokens(page);
+    assert.equal(await page.locator(".profile span span").innerText(), "New");
+    assert.equal(await page.locator(".profile").getAttribute("title"), "new@example.com");
 
     // A saved language wins over the one shown on the sign-in screen. Register offers Google too.
     const known = await device({ id: "known", email: "known@example.com", user_metadata: { language: "ko" } });
@@ -83,14 +88,22 @@ async function run() {
     await known.page.getByRole("heading", { name: "Register", exact: true }).waitFor();
     await google(known.page).click();
     await known.page.locator('html[lang="ko"] aside').waitFor();
+    assert.equal(await known.page.locator(".profile span span").innerText(), "known@example.com");
+    await noTokens(known.page);
     assert.deepEqual(known.seen.redirects, [site + "/"]);
     assert.deepEqual(known.seen.updates, []);
     assert.deepEqual([...seen.providers, ...known.seen.providers], Array(3).fill(["google", null]));
 
-    // Microsoft asks for the email address. An unverified one gets a confirmation link, so say so.
+    // Microsoft asks for the email address. Supabase only emails a link to an unverified one if no other
+    // account has it. These are Supabase's own descriptions.
     const work = await device({ id: "work", email: "work@example.com", user_metadata: {} });
     await work.page.goto(site + "/?invitation=abc");
     work.seen.error = "provider_email_needs_verification";
+    work.seen.description = "Unverified email with azure. Verify the email with azure in order to sign in";
+    await microsoft(work.page).click();
+    await work.page.getByText("This Google or Microsoft email isn’t verified.").waitFor();
+    assert.equal(await work.page.getByText("Check your email for a link.").count(), 0);
+    work.seen.description = "Unverified email with azure. A confirmation email has been sent to your azure email";
     await microsoft(work.page).click();
     await work.page.getByText("Check your email for a link.").waitFor();
     assert.equal(await work.page.getByText(failed).count(), 0);
@@ -98,8 +111,9 @@ async function run() {
     work.seen.error = null;
     await microsoft(work.page).click();
     await work.page.locator("aside").waitFor();
-    assert.deepEqual(work.seen.redirects, [site + "/?invitation=abc", site + "/?invitation=abc"]);
-    assert.deepEqual(work.seen.providers, Array(2).fill(["azure", "email"]));
+    await noTokens(work.page);
+    assert.deepEqual(work.seen.redirects, Array(3).fill(site + "/?invitation=abc"));
+    assert.deepEqual(work.seen.providers, Array(3).fill(["azure", "email"]));
     assert.deepEqual(errors, []);
     console.log("Google and Microsoft sign-in checks passed");
   } finally {

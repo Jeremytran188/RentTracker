@@ -947,7 +947,8 @@
     "Continue with Google": "Tiếp tục với Google",
     "Continue with Microsoft": "Tiếp tục với Microsoft",
     "or": "hoặc",
-    "Sign-in didn’t finish. Please try again.": "Chưa đăng nhập được. Vui lòng thử lại."
+    "Sign-in didn’t finish. Please try again.": "Chưa đăng nhập được. Vui lòng thử lại.",
+    "This Google or Microsoft email isn’t verified. Sign in with your password, or select Reset password to set one.": "Email Google hoặc Microsoft này chưa được xác minh. Hãy đăng nhập bằng mật khẩu hoặc chọn Đặt lại mật khẩu để tạo mật khẩu."
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "Người này đã có quyền hoặc có lời mời đang chờ.",
@@ -979,9 +980,9 @@
     "Couldn’t load your portfolio. Check your connection and try again.": "Không thể tải dữ liệu cho thuê. Hãy kiểm tra kết nối và thử lại.",
     "Could not load or sync language.": "Không thể tải hoặc đồng bộ ngôn ngữ.",
     "This email isn’t registered. Select Register to create an account.": "Email này chưa được đăng ký. Chọn Đăng ký để tạo tài khoản.",
-    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "Email này có thể chưa được đăng ký hoặc mật khẩu không đúng. Nếu chưa có tài khoản, hãy chọn Đăng ký.",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "Email hoặc mật khẩu không đúng. Nếu bạn đã đăng ký bằng Google hoặc Microsoft, hãy dùng nút đó hoặc chọn Đặt lại mật khẩu. Nếu chưa có tài khoản, hãy chọn Đăng ký.",
     "Email not confirmed": "Email chưa xác minh",
-    "User already registered": "Tài khoản đã đăng ký",
+    "User already registered": "Email này đã có tài khoản. Hãy đăng nhập bằng Google, Microsoft hoặc mật khẩu. Nếu chưa có mật khẩu, hãy chọn Đặt lại mật khẩu.",
     "Request failed. Please try again.": "Yêu cầu thất bại. Vui lòng thử lại.",
     "Select participants.": "Chọn người tham gia.",
     "Positive shares must add up to the total.": "Mỗi phần phải dương và cộng lại bằng tổng số tiền.",

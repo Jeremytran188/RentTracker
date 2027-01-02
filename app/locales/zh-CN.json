@@ -947,7 +947,8 @@
     "Continue with Google": "使用 Google 账号继续",
     "Continue with Microsoft": "使用 Microsoft 账号继续",
     "or": "或",
-    "Sign-in didn’t finish. Please try again.": "登录未完成，请重试。"
+    "Sign-in didn’t finish. Please try again.": "登录未完成，请重试。",
+    "This Google or Microsoft email isn’t verified. Sign in with your password, or select Reset password to set one.": "此 Google 或 Microsoft 邮箱尚未验证。请使用密码登录，或选择“重置密码”来设置密码。"
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "此管理员已有权限或待处理邀请。",
@@ -979,9 +980,9 @@
     "Couldn’t load your portfolio. Check your connection and try again.": "无法加载您的房产数据。请检查网络连接后重试。",
     "Could not load or sync language.": "无法加载或同步语言。",
     "This email isn’t registered. Select Register to create an account.": "此邮箱尚未注册。请选择“注册”创建账号。",
-    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "此邮箱可能尚未注册，或密码有误。新用户请选择“注册”。",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "邮箱或密码有误。如果之前通过 Google 或 Microsoft 注册，请使用对应按钮，或选择“重置密码”。新用户请选择“注册”。",
     "Email not confirmed": "邮箱未验证",
-    "User already registered": "账户已注册",
+    "User already registered": "此邮箱已有账号。请使用 Google、Microsoft 或密码登录。没有密码？请选择“重置密码”。",
     "Request failed. Please try again.": "请求失败，请重试。",
     "Select participants.": "请选择参与者。",
     "Positive shares must add up to the total.": "各份须为正数，且之和等于总额。",

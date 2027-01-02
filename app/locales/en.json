@@ -947,7 +947,8 @@
     "Continue with Google": "Continue with Google",
     "Continue with Microsoft": "Continue with Microsoft",
     "or": "or",
-    "Sign-in didn’t finish. Please try again.": "Sign-in didn’t finish. Please try again."
+    "Sign-in didn’t finish. Please try again.": "Sign-in didn’t finish. Please try again.",
+    "This Google or Microsoft email isn’t verified. Sign in with your password, or select Reset password to set one.": "This Google or Microsoft email isn’t verified. Sign in with your password, or select Reset password to set one."
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "This manager already has access or a pending invitation.",
@@ -979,9 +980,9 @@
     "Couldn’t load your portfolio. Check your connection and try again.": "Couldn’t load your portfolio. Check your connection and try again.",
     "Could not load or sync language.": "Could not load or sync language.",
     "This email isn’t registered. Select Register to create an account.": "This email isn’t registered. Select Register to create an account.",
-    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "This email may be unregistered, or the password may be incorrect. New here? Select Register.",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "The email or password is incorrect. If you joined with Google or Microsoft, use that button or select Reset password. New here? Select Register.",
     "Email not confirmed": "Email not confirmed",
-    "User already registered": "User already registered",
+    "User already registered": "This email already has an account. Sign in with Google, Microsoft or your password. No password? Select Reset password.",
     "Request failed. Please try again.": "Request failed. Please try again.",
     "Select participants.": "Select participants.",
     "Positive shares must add up to the total.": "Positive shares must add up to the total.",

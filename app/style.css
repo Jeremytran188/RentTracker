@@ -183,6 +183,12 @@ nav button:last-child::before,
 .profile span {
   min-width: 0;
 }
+.profile span span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .profile small {
   color: var(--side-muted);
 }

@@ -947,7 +947,8 @@
     "Continue with Google": "Google で続行",
     "Continue with Microsoft": "Microsoft で続行",
     "or": "または",
-    "Sign-in didn’t finish. Please try again.": "ログインが完了しませんでした。もう一度お試しください。"
+    "Sign-in didn’t finish. Please try again.": "ログインが完了しませんでした。もう一度お試しください。",
+    "This Google or Microsoft email isn’t verified. Sign in with your password, or select Reset password to set one.": "この Google または Microsoft のメールアドレスは確認されていません。パスワードでログインするか、「パスワードをリセット」からパスワードを設定してください。"
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "この管理者には権限があるか招待中です。",
@@ -979,9 +980,9 @@
     "Couldn’t load your portfolio. Check your connection and try again.": "物件データを読み込めませんでした。接続を確認して再試行してください。",
     "Could not load or sync language.": "言語を読み込みまたは同期できません。",
     "This email isn’t registered. Select Register to create an account.": "このメールアドレスは未登録です。「登録」からアカウントを作成してください。",
-    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "メールアドレスが未登録か、パスワードが間違っています。初めての方は「登録」を選択してください。",
+    "This email may be unregistered, or the password may be incorrect. New here? Select Register.": "メールアドレスまたはパスワードが間違っています。Google または Microsoft で登録した方は、そのボタンを使うか「パスワードをリセット」を選択してください。初めての方は「登録」を選択してください。",
     "Email not confirmed": "メール未認証",
-    "User already registered": "登録済みです",
+    "User already registered": "このメールアドレスのアカウントは既にあります。Google、Microsoft、またはパスワードでログインしてください。パスワードがない場合は「パスワードをリセット」を選択してください。",
     "Request failed. Please try again.": "失敗しました。もう一度お試しください。",
     "Select participants.": "対象者を選んでください。",
     "Positive shares must add up to the total.": "分担額は正の値で合計を総額に合わせてください。",

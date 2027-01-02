@@ -7,6 +7,7 @@ import NewPasswordFields, { validateNewPassword } from "../new-password-fields";
 import { tr, serviceError } from "../i18n.mjs";
 import { LanguageContext, LanguageSelector, useLanguage, validationMessage } from "../language";
 import { Brand, ResetRequest } from "../password-recovery";
+import { detectSession } from "../session-url.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -30,7 +31,7 @@ async function openRecovery() {
   if (callback || !(deadline > Date.now())) clearRecovery();
   const { auth } = createClient(url, key, { auth: {
     storageKey, storage: sessionStorage, autoRefreshToken: false,
-    detectSessionInUrl: Boolean(valid),
+    detectSessionInUrl: valid && detectSession,
   } });
   try {
     const { error } = await auth.initialize();
@@ -44,7 +45,7 @@ async function openRecovery() {
     sessionStorage.setItem(expiryKey, String(expires));
     return { auth, userId: data.session.user.id, expires };
   } finally {
-    if (callback) history.replaceState(history.state, "", location.pathname);
+    if (callback) history.replaceState(null, "", location.pathname);
   }
 }
 
