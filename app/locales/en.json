@@ -943,7 +943,10 @@
     "Password": "Password",
     "Use at least 8 characters.": "Use at least 8 characters.",
     "Please wait…": "Please wait…",
-    "Back to workspace": "Back to workspace"
+    "Back to workspace": "Back to workspace",
+    "Continue with Google": "Continue with Google",
+    "or": "or",
+    "Sign-in didn’t finish. Please try again.": "Sign-in didn’t finish. Please try again."
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "This manager already has access or a pending invitation.",

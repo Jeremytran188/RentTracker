@@ -4,6 +4,12 @@ site_url = "https://rent-tracker-sigma.vercel.app"
 additional_redirect_urls = ["https://rent-tracker-sigma.vercel.app/", "https://rent-tracker-sigma.vercel.app/reset-password"]
 enable_signup = true
 
+# Set both variables before running config diff or config push.
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+
 [auth.email]
 enabled = true
 enable_confirmations = true

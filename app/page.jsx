@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
 import NewPasswordFields, { PasswordField, validateNewPassword } from "./new-password-fields";
+import GoogleSignIn from "./google-sign-in";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
 import Home from "./home";
@@ -30,6 +31,9 @@ function entrance() {
     location.hash.includes("error=") || navigator.standalone ||
     matchMedia("(display-mode: standalone)").matches ? "sign-in" : "home";
 }
+// Google and Supabase report a cancelled or failed sign-in in the return address.
+const refused = () => typeof window !== "undefined" &&
+  [location.search, location.hash].some(part => new URLSearchParams(part.slice(1)).has("error"));
 function sample(today) {
   const db = empty();
   for (const [i, name] of [
@@ -142,7 +146,7 @@ export default function Page() {
     [mode, setMode] = useState("Sign in"),
     [resetEmail, setResetEmail] = useState(""),
     [busy, setBusy] = useState(false),
-    [msg, setMessage] = useState(""),
+    [msg, setMessage] = useState(() => refused() ? "Sign-in didn’t finish. Please try again." : ""),
     [attempt, setAttempt] = useState(0),
     [state, setState] = useState(),
     [shared, setShared] = useState(null),
@@ -160,6 +164,14 @@ export default function Page() {
       if (recoveryRedirect()) location.replace("/reset-password" + location.search + location.hash);
     }
     if (recovering) return redirectRecovery();
+    if (refused()) {
+      // Reloading shouldn't repeat the message.
+      const url = new URL(location.href);
+      for (const name of ["error", "error_code", "error_description"]) url.searchParams.delete(name);
+      url.searchParams.set("sign-in", "");
+      url.hash = "";
+      history.replaceState(history.state, "", url);
+    }
     window.addEventListener("hashchange", redirectRecovery);
     const enter = () => setView(entrance());
     window.addEventListener("popstate", enter);
@@ -429,6 +441,10 @@ export default function Page() {
       ) : (
         <form onInvalid={validationMessage} onSubmit={authenticate}>
           <h1>{tr(mode)}</h1>
+          {mode !== "New password" && (
+            <GoogleSignIn auth={cloud.auth} language={language.code} disabled={busy}
+              onError={error => setMessage(error ? serviceError(error) : "")} />
+          )}
           {mode !== "New password" && (
             <label>
               {tr("Email")}

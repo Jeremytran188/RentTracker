@@ -272,6 +272,17 @@ The selected production database is the project referenced by this workspace's `
 
 The [production Auth configuration](scripts/production/supabase/config.toml) targets Supabase CLI 3.8.0. Inspect `supabase config diff --workdir scripts/production --remote=onvhriqsglthlzmtpuqd` before using `config push` with the same flags. Preserve any other required production redirects. Recheck the diff after applying.
 
+### Google sign-in
+
+**Continue with Google** on the sign-in and register forms uses the Google provider in Supabase Auth. Turn the provider on before you deploy the button. Until then, it opens a Supabase error page.
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), set up the consent screen for external users with the `email`, `profile` and `openid` scopes, then publish it. Only listed test users can sign in while it is in testing.
+2. Create an OAuth client of type **Web application**. Add `https://<project-ref>.supabase.co/auth/v1/callback` under **Authorized redirect URIs**. Production uses `https://onvhriqsglthlzmtpuqd.supabase.co/auth/v1/callback`.
+3. In Supabase, open **Authentication → Sign In / Providers → Google**, enable it and save the client ID and secret. To use `config push` instead, set `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET` in your shell first. Never commit the secret or add it to the app's environment.
+4. To try it on another address, such as http://localhost:3000, add that address followed by `/**` to the redirect URLs in Supabase. Otherwise Supabase returns to the Site URL.
+
+Supabase links a Google account to an existing RentTracker account with the same verified email, so the portfolio stays the same. Invitations work when the Google account uses the invited address. An account created with Google has no password until its owner sets one with **Settings → Account → Change password** or **Reset password**. With a Supabase-configured build running, `npm run test:google` checks the flow with Google and Supabase mocked.
+
 ### Live browser check
 
 Use a fresh disposable mailbox you control. Put `RENTTRACKER_TEST_URL` (canonical HTTPS origin without trailing slash), `RELEASE_EMAIL` and `RELEASE_PASSWORD` in ignored `.env.release.local`. With Edge installed, run these separately.

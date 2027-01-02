@@ -943,7 +943,10 @@
     "Password": "Mật khẩu",
     "Use at least 8 characters.": "Dùng ít nhất 8 ký tự.",
     "Please wait…": "Vui lòng chờ…",
-    "Back to workspace": "Quay về không gian làm việc"
+    "Back to workspace": "Quay về không gian làm việc",
+    "Continue with Google": "Tiếp tục với Google",
+    "or": "hoặc",
+    "Sign-in didn’t finish. Please try again.": "Chưa đăng nhập được. Vui lòng thử lại."
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "Người này đã có quyền hoặc có lời mời đang chờ.",

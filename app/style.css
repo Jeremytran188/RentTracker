@@ -1236,6 +1236,29 @@ input[type="checkbox"] { min-height: 0; }
 .auth form > button:not(.primary) {
   display: inline-flex;
 }
+.auth .google {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 16px;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--control);
+  color: var(--ink);
+}
+.auth .or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth .or::before,
+.auth .or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
 .auth small,
 .auth [role="status"] {
   margin-top: 8px;

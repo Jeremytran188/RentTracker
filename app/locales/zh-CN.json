@@ -943,7 +943,10 @@
     "Password": "密码",
     "Use at least 8 characters.": "至少使用8个字符。",
     "Please wait…": "请稍候…",
-    "Back to workspace": "返回工作区"
+    "Back to workspace": "返回工作区",
+    "Continue with Google": "使用 Google 账号继续",
+    "or": "或",
+    "Sign-in didn’t finish. Please try again.": "登录未完成，请重试。"
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "此管理员已有权限或待处理邀请。",

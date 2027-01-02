@@ -14,6 +14,7 @@
     "test:i18n-browser": "node tests/i18n-browser.js",
     "test:i18n-auth": "node tests/i18n-auth.js",
     "test:recovery": "node tests/password-recovery.js",
+    "test:google": "node tests/google-sign-in.js",
     "test:isolation": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.isolation.local --test tests/live/isolation.mjs"
   },
   "dependencies": {

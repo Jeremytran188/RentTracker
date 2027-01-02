@@ -943,7 +943,10 @@
     "Password": "パスワード",
     "Use at least 8 characters.": "8文字以上にしてください。",
     "Please wait…": "お待ちください…",
-    "Back to workspace": "作業画面に戻る"
+    "Back to workspace": "作業画面に戻る",
+    "Continue with Google": "Google で続行",
+    "or": "または",
+    "Sign-in didn’t finish. Please try again.": "ログインが完了しませんでした。もう一度お試しください。"
   },
   "shared-access": {
     "This manager already has access or a pending invitation.": "この管理者には権限があるか招待中です。",

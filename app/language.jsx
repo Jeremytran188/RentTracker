@@ -11,6 +11,19 @@ function stored(key, value) {
   } catch { return null; }
 }
 
+// Signing in with Google leaves the page. Keep the language for a new account until the return.
+const carried = "renttracker-sign-in-language";
+export function carryLanguage(code) {
+  try { sessionStorage.setItem(carried, code); } catch { /* The browser language applies instead. */ }
+}
+function takeLanguage() {
+  try {
+    const code = sessionStorage.getItem(carried);
+    sessionStorage.removeItem(carried);
+    return code;
+  } catch { return null; }
+}
+
 export function useLanguage(user, cloud) {
   const id = user?.id ?? "guest";
   const key = "renttracker-language:" + id;
@@ -24,6 +37,8 @@ export function useLanguage(user, cloud) {
     if (!resolved) return;
     const request = ++sequence.current;
     const local = stored(key);
+    const returned = takeLanguage();
+    if (user && returned) explicit.current = returned;
     // A choice made on this sign-in screen applies only to this login.
     const initial = user && !saved && !local && explicit.current;
     const code = preference(saved, local || initial, navigator.languages);
