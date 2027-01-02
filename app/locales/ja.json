@@ -1118,6 +1118,7 @@
     "Send invitation email": "招待メールを送信",
     "Invitation saved. Email is not configured on this server.": "招待を保存しました。サーバーのメール設定が完了していません。",
     "Invitation emailed to {{email}}.": "{{email}} に招待メールを送りました。",
+    "Email limit reached. Ask {{email}} to open Settings in RentTracker.": "メールの送信上限に達しました。{{email}} に RentTracker の設定を開くよう伝えてください。",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "送信を確認できません。{{email}} に RentTracker の設定を開くよう伝えてください。"
   },
   "home": {

@@ -207,7 +207,7 @@ A charge represents an amount owed; a payment represents money received. Allocat
 
 - [ ] Test on a phone and computer. *Desktop Edge and a 375-pixel viewport passed. Physical phone testing remains.*
 - [x] Ask a friend to add a property and record a payment; fix confusing steps.
-- [x] Deploy [RentTracker](https://rent-tracker-sigma.vercel.app) and configure the production Supabase URL and publishable key on Vercel.
+- [x] Deploy [RentTracker](https://renttrackerbyjeremy.vercel.app) and configure the production Supabase URL and publishable key on Vercel.
 - [x] Configure and verify production authentication URLs in Supabase. *The email confirmation link opened the deployed dashboard.*
 - [x] Confirm production database access policies are enabled. *Applied 002 and 003, reviewed seven policies, passed the SQL audit and verified two-owner isolation and anonymous denial.*
 - [x] Set up a backup and recovery approach. *The [daily Windows backup](README.md#backup-and-restore) passed its isolated restore drill. Off-site storage and full Auth recovery are outstanding.*

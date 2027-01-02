@@ -27,6 +27,7 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await pg.exec(await readFile("supabase/migrations/009_expense_records.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/010_manager_push.sql", "utf8"));
     await pg.exec(await readFile("supabase/migrations/011_remove_tenant_links.sql", "utf8"));
+    await pg.exec(await readFile("supabase/migrations/012_resend_invitation.sql", "utf8"));
     const recipients = async () => (await pg.query("select * from reminder_recipients()")).rows;
     const subscribe = owner => pg.query(
       "insert into email_reminders(owner,enabled,time_zone,language) values ($1,true,'Asia/Ho_Chi_Minh','vi')",
@@ -98,8 +99,17 @@ test("Postgres policies isolate two owners and validate links", async () => {
     await assert.rejects(claim(a), /permission denied/);
     await pg.exec("set role service_role");
     assert.equal(await claim(b), null);
-    assert.equal(await claim(a), "manager@example.org");
+    // A failed email can be sent again, up to three attempts for an invitation and ten an hour for its sender.
+    for (let i = 0; i < 3; i++) assert.equal(await claim(a), "manager@example.org");
     assert.equal(await claim(a), null);
+    await pg.exec("reset role; begin; update invitation_mail set invitation = gen_random_uuid()");
+    for (let i = 0; i < 3; i++) assert.equal(await claim(a), "manager@example.org");
+    await pg.exec("update invitation_mail set invitation = gen_random_uuid()");
+    await pg.query("insert into invitation_mail(invitation, sender) select gen_random_uuid(), $1 from generate_series(1, 4)", [a]);
+    assert.equal(await claim(a), null);
+    await pg.exec("update invitation_mail set claimed_at = now() - interval '2 hours'");
+    assert.equal(await claim(a), "manager@example.org");
+    await pg.exec("rollback");
     await pg.exec("set role authenticated");
     const accept = () => pg.query("select accept_portfolio($1)", [id]);
     await assert.rejects(accept(), /unavailable/);

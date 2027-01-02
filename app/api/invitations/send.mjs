@@ -39,7 +39,8 @@ export async function sendInvitation(request, env, http = fetch) {
     const link = new URL(env.RENTTRACKER_URL);
     link.searchParams.set("invitation", id);
     const message = await invitation(user.email, user.user_metadata?.language, link.href);
-    await deliver(env, gmailTransport(env), address, message, `invitation/${id}`, http);
+    // Resend drops a repeated key for 24 hours, which would swallow a second email. The claim above limits repeats.
+    await deliver(env, gmailTransport(env), address, message, `invitation/${id}/${crypto.randomUUID()}`, http);
     return new Response(null, { status: 204 });
   } catch {
     return new Response(null, { status: 502 });

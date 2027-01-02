@@ -1118,6 +1118,7 @@
     "Send invitation email": "Send invitation email",
     "Invitation saved. Email is not configured on this server.": "Invitation saved. Email is not configured on this server.",
     "Invitation emailed to {{email}}.": "Invitation emailed to {{email}}.",
+    "Email limit reached. Ask {{email}} to open Settings in RentTracker.": "Email limit reached. Ask {{email}} to open Settings in RentTracker.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker."
   },
   "home": {

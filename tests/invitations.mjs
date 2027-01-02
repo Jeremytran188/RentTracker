@@ -14,7 +14,7 @@ test("invitation uses the verified sender and database recipient only", async ()
     body: JSON.stringify({ id, email: "ignored@example.org" }),
   });
   let recipient = "manager@example.org";
-  const messages = [];
+  const messages = [], keys = [];
   const http = async (url, options) => {
     const path = new URL(url).pathname;
     if (path === "/auth/v1/user") return Response.json({
@@ -25,14 +25,17 @@ test("invitation uses the verified sender and database recipient only", async ()
       return Response.json(recipient);
     }
     messages.push(JSON.parse(options.body));
+    keys.push(new Headers(options.headers).get("Idempotency-Key"));
     return Response.json({ id });
   };
   assert.equal((await sendInvitation(new Request(env.RENTTRACKER_URL), env, http)).status, 401);
   assert.equal((await sendInvitation(request(), { ...env, RESEND_API_KEY: "" }, () => assert.fail("Unexpected network request"))).status, 503);
   assert.equal((await sendInvitation(request(), env, http)).status, 204);
+  assert.equal((await sendInvitation(request(), env, http)).status, 204);
+  assert.notEqual(keys[0], keys[1]); // Resend ignores a repeated key.
   recipient = null;
   assert.equal((await sendInvitation(request(), env, http)).status, 409);
-  assert.equal(messages.length, 1);
+  assert.equal(messages.length, 2);
   assert.deepEqual(messages[0].to, ["manager@example.org"]);
   assert.match(messages[0].html, /a&amp;b@example.org/);
   const link = env.RENTTRACKER_URL + "?invitation=" + id;

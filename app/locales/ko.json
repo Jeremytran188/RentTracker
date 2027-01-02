@@ -1118,6 +1118,7 @@
     "Send invitation email": "초대 이메일 보내기",
     "Invitation saved. Email is not configured on this server.": "초대를 저장했습니다. 서버 이메일 설정이 필요합니다.",
     "Invitation emailed to {{email}}.": "{{email}} 주소로 초대장을 보냈습니다.",
+    "Email limit reached. Ask {{email}} to open Settings in RentTracker.": "이메일 발송 한도에 도달했습니다. {{email}}님에게 RentTracker 설정을 열도록 알려주세요.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "발송 여부를 확인할 수 없습니다. {{email}}님에게 RentTracker 설정을 열도록 알려주세요."
   },
   "home": {

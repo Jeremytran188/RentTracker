@@ -49,7 +49,7 @@ function localized({ en, ...translations }) {
 }
 
 // The app that serves the logo's signature. Matches site_url in the Supabase configuration.
-const site = "https://rent-tracker-sigma.vercel.app";
+const site = "https://renttrackerbyjeremy.vercel.app";
 
 export function authTemplate(copy) {
   const field = index => localized(Object.fromEntries(Object.entries(copy).map(([code, row]) => [code, row[index]])));

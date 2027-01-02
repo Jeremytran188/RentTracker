@@ -146,7 +146,7 @@ New properties default to the currency of the last property you created. The das
 Keep email confirmation enabled in Supabase Auth. Invitations rely on verified addresses. Sharing applies to the entire portfolio, including future properties, tenant details and financial history. Managers can edit and export records. Only the owner can invite or revoke managers.
 
 1. Open **Settings → Shared access**, enter the manager's email and select **Send invitation email**. You can invite a manager before adding your first property.
-2. RentTracker emails new invitations in the owner’s language using the configured mail provider. Apply [004_invitation_mail.sql](supabase/migrations/004_invitation_mail.sql) and configure the provider, Supabase server credentials and RENTTRACKER_URL below. No cron job is needed for invitations. Each verified owner can trigger up to 10 emails per hour, once per invitation within its first hour. If delivery is unconfirmed, tell the manager directly. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
+2. RentTracker emails new invitations in the owner’s language using the configured mail provider. Apply [004_invitation_mail.sql](supabase/migrations/004_invitation_mail.sql) and configure the provider, Supabase server credentials and RENTTRACKER_URL below. No cron job is needed for invitations. Each verified owner can trigger up to 10 emails per hour, including up to three per invitation within its first hour. Apply [012_resend_invitation.sql](supabase/migrations/012_resend_invitation.sql) after 011, once an app version that includes it is live. Before that, **Resend invitation email** can't send a second email. If delivery is unconfirmed or the limit is reached, tell the manager directly. Within seven days, they can sign in with that verified address and choose **Settings → Shared with me → Accept invitation → Open portfolio**. Use **Refresh** if Settings was already open.
 3. **Return to my portfolio** or reload to switch back. The manager can **Leave** from their own Settings. The owner can remove a pending or expired invitation or **Revoke access**. Access follows the accepting account even if its email changes. The owner sees the original invitation address.
 
 Revocation blocks subsequent database reads and writes. It cannot recall records already displayed or exported. To check a hosted setup, use two test accounts, confirm a shared edit appears after reloading as the owner, then revoke access and confirm the manager can no longer save or reopen the portfolio.
@@ -198,12 +198,12 @@ Run `npm test` for local scheduling, database and delivery tests. Run `node test
 
 #### Manager invitation delivery
 
-Apply migration 004 and set the server variables below. Choose Gmail or Resend. Gmail takes precedence when either Gmail variable is set. Keep secrets out of source control and never use a `NEXT_PUBLIC_` prefix for them.
+Apply migrations 004 and 012 and set the server variables below. Choose Gmail or Resend. Gmail takes precedence when either Gmail variable is set. Keep secrets out of source control and never use a `NEXT_PUBLIC_` prefix for them.
 
 | Variable | Value |
 | --- | --- |
 | `SUPABASE_SECRET_KEY` | A dedicated [Supabase backend secret](https://supabase.com/docs/guides/getting-started/api-keys) for the same project as the public URL. This key bypasses row security. |
-| `RENTTRACKER_URL` | The HTTPS dashboard URL for the invitation. |
+| `RENTTRACKER_URL` | The HTTPS dashboard URL for the invitation. Production uses `https://renttrackerbyjeremy.vercel.app`. |
 | `GMAIL_USER` | Gmail option. Dedicated sender address ending in @gmail.com. |
 | `GMAIL_APP_PASSWORD` | Gmail option. A 16-character [Google app password](https://myaccount.google.com/apppasswords). Spaces are stripped. |
 | `RESEND_API_KEY` | Resend option. A sending key for a [verified domain](https://resend.com/docs/dashboard/domains/introduction). |
@@ -268,7 +268,7 @@ The selected production database is the project referenced by this workspace's `
    ```
 
 3. The [Vercel project](https://vercel.com/jeremytran188s-projects/rent-tracker) tracks the `master` branch. For a manual release, run `vercel link --scope jeremytran188s-projects --project rent-tracker` from a clean checkout, then `vercel deploy --prod --verify`. Production uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Rebuild after changing either value. Leave optional delivery disabled until its separate setup is complete.
-4. In [Supabase Auth URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls), set Site URL to `https://rent-tracker-sigma.vercel.app` and allow both the exact root URL and `https://rent-tracker-sigma.vercel.app/reset-password`. Keep email confirmation enabled. After deploying the app and applying the Auth configuration and templates, verify registration and recovery with a disposable test account. Confirm the recovery email opens the password form, changing the password requires a fresh sign-in, and reusing the link offers another request.
+4. In [Supabase Auth URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls), set Site URL to `https://renttrackerbyjeremy.vercel.app` and allow both the exact root URL and `https://renttrackerbyjeremy.vercel.app/reset-password`. Keep email confirmation enabled. After deploying the app and applying the Auth configuration and templates, verify registration and recovery with a disposable test account. Confirm the recovery email opens the password form, changing the password requires a fresh sign-in, and reusing the link offers another request. Update the Site URL whenever the app's domain changes. Otherwise registration, Google and Microsoft return to the old domain and lose the invitation link.
 
 The [production Auth configuration](scripts/production/supabase/config.toml) targets Supabase CLI 3.8.0. Inspect `supabase config diff --workdir scripts/production --remote=onvhriqsglthlzmtpuqd` before using `config push` with the same flags. Preserve any other required production redirects. Recheck the diff after applying.
 

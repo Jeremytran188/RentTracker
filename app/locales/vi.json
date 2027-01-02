@@ -1118,6 +1118,7 @@
     "Send invitation email": "Gửi email mời",
     "Invitation saved. Email is not configured on this server.": "Đã lưu lời mời. Máy chủ chưa được cấu hình để gửi email.",
     "Invitation emailed to {{email}}.": "Đã gửi lời mời đến {{email}}.",
+    "Email limit reached. Ask {{email}} to open Settings in RentTracker.": "Đã đạt giới hạn gửi email. Hãy nhờ {{email}} mở Cài đặt trong RentTracker.",
     "Email delivery unconfirmed. Ask {{email}} to open Settings in RentTracker.": "Chưa xác nhận được việc gửi email. Hãy nhờ {{email}} mở Cài đặt trong RentTracker."
   },
   "home": {
