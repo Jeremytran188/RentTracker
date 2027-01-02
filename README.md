@@ -272,16 +272,30 @@ The selected production database is the project referenced by this workspace's `
 
 The [production Auth configuration](scripts/production/supabase/config.toml) targets Supabase CLI 3.8.0. Inspect `supabase config diff --workdir scripts/production --remote=onvhriqsglthlzmtpuqd` before using `config push` with the same flags. Preserve any other required production redirects. Recheck the diff after applying.
 
-### Google sign-in
+### Google and Microsoft sign-in
 
-**Continue with Google** on the sign-in and register forms uses the Google provider in Supabase Auth. Turn the provider on before you deploy the button. Until then, it opens a Supabase error page.
+**Continue with Google** and **Continue with Microsoft** on the sign-in and register forms use the Google and Azure providers in Supabase Auth. Turn both providers on before you deploy the buttons. Until then, they open a Supabase error page.
+
+Both providers return to `https://<project-ref>.supabase.co/auth/v1/callback`. Production uses `https://onvhriqsglthlzmtpuqd.supabase.co/auth/v1/callback`.
+
+For Google:
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), set up the consent screen for external users with the `email`, `profile` and `openid` scopes, then publish it. Only listed test users can sign in while it is in testing.
-2. Create an OAuth client of type **Web application**. Add `https://<project-ref>.supabase.co/auth/v1/callback` under **Authorized redirect URIs**. Production uses `https://onvhriqsglthlzmtpuqd.supabase.co/auth/v1/callback`.
-3. In Supabase, open **Authentication → Sign In / Providers → Google**, enable it and save the client ID and secret. To use `config push` instead, set `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET` in your shell first. Never commit the secret or add it to the app's environment.
-4. To try it on another address, such as http://localhost:3000, add that address followed by `/**` to the redirect URLs in Supabase. Otherwise Supabase returns to the Site URL.
+2. Create an OAuth client of type **Web application**. Add the callback address under **Authorized redirect URIs**.
+3. In Supabase, open **Authentication → Sign In / Providers → Google**, enable it and save the client ID and secret.
 
-Supabase links a Google account to an existing RentTracker account with the same verified email, so the portfolio stays the same. Invitations work when the Google account uses the invited address. An account created with Google has no password until its owner sets one with **Settings → Account → Change password** or **Reset password**. With a Supabase-configured build running, `npm run test:google` checks the flow with Google and Supabase mocked.
+For Microsoft:
+
+1. In [Microsoft Entra](https://entra.microsoft.com), open **App registrations** and register an app. Under supported account types, choose any organizational directory and personal Microsoft accounts, so Outlook.com and work accounts can both sign in. Add the callback address as a **Web** redirect URI.
+2. Under **Certificates & secrets**, create a client secret and copy its **Value**, not its ID. Secrets expire. Set a reminder to replace it in Supabase before then, or Microsoft sign-in stops working.
+3. In the app's **Manifest**, add the `xms_edov` and `email` optional claims shown in the [Supabase guide](https://supabase.com/docs/guides/auth/social-login/auth-azure). They tell Supabase whether Microsoft verified the email address. If it didn't, Supabase emails a confirmation link and the app asks the person to check their email.
+4. In Supabase, open **Authentication → Sign In / Providers → Azure**, enable it and save the application (client) ID and the secret value. Set the Azure Tenant URL to `https://login.microsoftonline.com/common`.
+
+To use `config push` instead of the Supabase dashboard, set `SUPABASE_AUTH_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_GOOGLE_SECRET`, `SUPABASE_AUTH_AZURE_CLIENT_ID` and `SUPABASE_AUTH_AZURE_SECRET` in your shell first. Never commit the secrets or add them to the app's environment.
+
+To try either on another address, such as http://localhost:3000, add that address followed by `/**` to the redirect URLs in Supabase. Otherwise Supabase returns to the Site URL.
+
+Supabase links a Google or Microsoft account to an existing RentTracker account with the same verified email, so the portfolio stays the same. Invitations work when the account uses the invited address. An account created this way has no password until its owner sets one with **Settings → Account → Change password** or **Reset password**. With a Supabase-configured build running, `npm run test:providers` checks both flows with the providers and Supabase mocked.
 
 ### Live browser check
 

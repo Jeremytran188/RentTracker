@@ -11,7 +11,7 @@ function stored(key, value) {
   } catch { return null; }
 }
 
-// Signing in with Google leaves the page. Keep the language for a new account until the return.
+// Signing in with Google or Microsoft leaves the page. Keep the language for a new account until the return.
 const carried = "renttracker-sign-in-language";
 export function carryLanguage(code) {
   try { sessionStorage.setItem(carried, code); } catch { /* The browser language applies instead. */ }

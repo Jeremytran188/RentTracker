@@ -4,11 +4,18 @@ site_url = "https://rent-tracker-sigma.vercel.app"
 additional_redirect_urls = ["https://rent-tracker-sigma.vercel.app/", "https://rent-tracker-sigma.vercel.app/reset-password"]
 enable_signup = true
 
-# Set both variables before running config diff or config push.
+# Set all four provider variables before running config diff or config push.
 [auth.external.google]
 enabled = true
 client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+
+# Microsoft. The common tenant accepts work, school and personal accounts.
+[auth.external.azure]
+enabled = true
+client_id = "env(SUPABASE_AUTH_AZURE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_AZURE_SECRET)"
+url = "https://login.microsoftonline.com/common"
 
 [auth.email]
 enabled = true

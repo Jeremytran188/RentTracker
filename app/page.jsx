@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { Brand, ResetRequest, recoveryRedirect } from "./password-recovery";
 import NewPasswordFields, { PasswordField, validateNewPassword } from "./new-password-fields";
-import GoogleSignIn from "./google-sign-in";
+import ProviderSignIn from "./provider-sign-in";
 import Workspace from "./workspace";
 import SharedAccess from "./shared-access";
 import Home from "./home";
@@ -31,9 +31,15 @@ function entrance() {
     location.hash.includes("error=") || navigator.standalone ||
     matchMedia("(display-mode: standalone)").matches ? "sign-in" : "home";
 }
-// Google and Supabase report a cancelled or failed sign-in in the return address.
-const refused = () => typeof window !== "undefined" &&
-  [location.search, location.hash].some(part => new URLSearchParams(part.slice(1)).has("error"));
+// Supabase reports a cancelled or failed Google or Microsoft sign-in in the return address.
+// If the provider hasn't verified the address, Supabase emails a confirmation link instead.
+function refused() {
+  if (typeof window === "undefined") return "";
+  const parts = [location.search, location.hash].map(part => new URLSearchParams(part.slice(1)));
+  if (!parts.some(part => part.has("error"))) return "";
+  return parts.some(part => part.get("error_code") === "provider_email_needs_verification")
+    ? "Check your email for a link." : "Sign-in didn’t finish. Please try again.";
+}
 function sample(today) {
   const db = empty();
   for (const [i, name] of [
@@ -146,7 +152,7 @@ export default function Page() {
     [mode, setMode] = useState("Sign in"),
     [resetEmail, setResetEmail] = useState(""),
     [busy, setBusy] = useState(false),
-    [msg, setMessage] = useState(() => refused() ? "Sign-in didn’t finish. Please try again." : ""),
+    [msg, setMessage] = useState(refused),
     [attempt, setAttempt] = useState(0),
     [state, setState] = useState(),
     [shared, setShared] = useState(null),
@@ -442,7 +448,7 @@ export default function Page() {
         <form onInvalid={validationMessage} onSubmit={authenticate}>
           <h1>{tr(mode)}</h1>
           {mode !== "New password" && (
-            <GoogleSignIn auth={cloud.auth} language={language.code} disabled={busy}
+            <ProviderSignIn auth={cloud.auth} language={language.code} disabled={busy}
               onError={error => setMessage(error ? serviceError(error) : "")} />
           )}
           {mode !== "New password" && (
