@@ -1184,7 +1184,7 @@ function Portfolio({
     <div className="fx-options"><CurrencySelector preferences={preferences} /></div>;
   // Google and Microsoft give a name. Email and password accounts don't have one.
   const accountName = user.user_metadata?.full_name?.trim() || user.user_metadata?.name?.trim() || user.email;
-  const attention = showingOverview && <NeedsAttention {...{ db, today, go }} property={filters.property} />;
+  const attention = showingOverview && <NeedsAttention {...{ db, charges, today, go }} property={filters.property} />;
   return (
     <div className="shell">
       {menu && <div className="scrim" onClick={dismissMenu} />}

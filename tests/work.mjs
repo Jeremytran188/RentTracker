@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { withCurrencies, currencyLocked } from "../app/currency.mjs";
 import { canDelete } from "../app/record-lifecycle.mjs";
-import { ledger } from "../app/ledger.mjs";
+import { add, ledger } from "../app/ledger.mjs";
 import { cashFlow, cashMovement, direction } from "../app/cash-flow.mjs";
-import { canSplit, changeRepeat, costDate, costPayers, deadline, divideCost, dueLabel, expenseStatus, expenseTotals, hasAddedRequest, inventoryPurchase, missingProvider, noInvoice,
+import { canSplit, changeRepeat, costDate, costPayers, deadline, divideCost, dueLabel, expenseStatus, expenseTotals, hasAddedRequest, inventoryPurchase, latePayments, missingProvider, noInvoice,
   linkableRequests, matchesExpense, payment, reimbursement, rentals, repeatDefaults, repeatsDue, requestDate, requestLease, requestStatus, requestTimeline, sortExpenses, sortRequests, splitCost, statusLabel, toBill, unsplitCost, voidExpense, workRecord } from "../app/work.mjs";
 import { digest } from "../app/api/push/digest.mjs";
 
@@ -89,6 +89,17 @@ test("each person's first request is the first one they add themselves", () => {
   db = add(requestStatus(db, "q", "Completed", "owner"), "manager");
   assert.deepEqual(["owner", "manager"].map(actor => hasAddedRequest(db, actor)), [false, true]);
   assert.equal(hasAddedRequest(add(db, "owner"), "owner"), true);
+});
+
+test("a request counts as late while any payment for it is late", () => {
+  const cost = (id, fields) => ({ id, request: id, amount: 1000, share: 0, paid: today, due: "", ...fields });
+  const late = add(today, -1);
+  const db = { bills: [], expenses: [cost("paid", { due: late }), cost("tenant", { share: 1000 }), cost("settled", { share: 1000 }),
+    cost("due today", { share: 1000 }), cost("supplier", { paid: "", due: late }), cost("voided", { paid: "", due: late, voided: "Typo" }),
+    cost("", { paid: "", due: late }), cost("mixed", { paid: "", due: late }), cost("mixed", {})] };
+  const charge = (expense, due, left) => ({ expense, due, amount: 1000, left });
+  assert.deepEqual([...latePayments(db, today, [charge("tenant", late, 1000), charge("settled", late, 0), charge("due today", today, 1000)])],
+    ["tenant", "supplier", "mixed"]);
 });
 
 test("deadlines, inventory and shared costs, which bill the tenant when saved", async () => {

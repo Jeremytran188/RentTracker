@@ -192,15 +192,15 @@ async function run() {
     assert.deepEqual([desk.description, desk.date], ["Before the weekend", "2026-01-04"]);
     assert.deepEqual([desk.agreement, desk.tenant, desk.room, desk.property], [agreements[0].id, "t", "r", "p"]);
     await nav("Requests");
-    await page.getByText("Not recorded yet").waitFor();
-    await page.getByText(/ · Requested Jan 4, 2026$/).waitFor();
-    // Nobody pays until there is a cost. Details nobody filled in say so.
-    const costs = page.locator("article > section").filter({ hasText: /^Costs/ });
-    assert.match(await costs.innerText(), /^Costs\s+Add cost\s+Not recorded yet$/);
-    const facts = page.locator("article dl");
-    assert.match(await facts.innerText(), /Category\s+Purchase\s+Priority\s+Normal\s+Assigned to\s+Not set\s+Due date\s+Not set/);
+    // Only what was filled in shows, so a new request has no costs, history or empty details. A bare number is called a room.
+    await page.getByText(/^Oak · Room 101 · Sam$/).waitFor();
+    await page.getByText(/^Purchase · Requested Jan 4, 2026$/).waitFor();
+    const costs = page.getByRole("region", { name: "Costs", exact: true });
+    const expand = (title = /^Sam |^Paid by|^Landlord |^Water pump$/) => costs.getByRole("button", { name: title }).first().click();
+    assert.equal(await costs.count(), 0);
+    assert.equal(await page.locator("article details").count(), 0);
     // The button names the room whose list gets the item.
-    await button("Add to 101 inventory");
+    await button("Add to Room 101 inventory");
     await button("Save", dialog);
     assert.equal((await stored()).agreements[0].inventory[0].name, "Desk");
     await button("Add cost");
@@ -233,9 +233,14 @@ async function run() {
     await page.getByText("Tenant bill added").waitFor();
     const { bills } = await stored();
     assert.deepEqual(bills.map(b => [b.label, b.amount, b.due]), [["Desk", 150000, "2030-01-15"]]);
-    const shared = /^Costs · Shared with tenant\s+Add cost\s+Desk · Tenant share VND\s150,000 · /;
-    assert.match(await costs.innerText(), new RegExp(shared.source + "Unpaid · Due Jan 15, 2030\\s+VND\\s500,000$"));
-    await costs.locator("summary").click();
+    // One cost with the request's own name doesn't repeat it. The tenant's payment can be recorded without leaving.
+    assert.match(await costs.innerText(), /^Sam owes VND\s150,000 · Due Jan 15, 2030\s+VND\s500,000\s+Record payment$/);
+    const settle = page.getByRole("button", { name: "Record payment · Sam · Desk", exact: true });
+    await settle.click();
+    assert.equal((await field("amount").inputValue()).replace(/\D/g, ""), "150000");
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "hidden" });
+    await expand();
     assert.equal(await page.getByRole("button", { name: "Create tenant bill" }).count(), 0);
     await button("View tenant’s bill");
     await page.getByText("Expense reimbursement").waitFor();
@@ -245,10 +250,10 @@ async function run() {
     await button("Save", dialog);
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
     await nav("Requests");
-    assert.match(await costs.innerText(), new RegExp(shared.source + "Paid by tenant\\s+VND\\s500,000$"));
+    assert.match(await costs.innerText(), /^Sam paid VND\s150,000\s+VND\s500,000$/);
     await page.evaluate(saved => localStorage.setItem("renttracker-v1", saved), unpaid);
     await page.reload();
-    await costs.locator("summary").click();
+    await expand();
     await button("View tenant’s bill");
     // Cancelling the bill leaves the share waiting, and it can still be billed by hand.
     await button("Actions for Desk · Oak");
@@ -258,8 +263,8 @@ async function run() {
     await button("Confirm", dialog);
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
     await nav("Requests");
-    // The cost was shared, so it replaces the payer chosen on the request. One cost needs no total.
-    assert.match(await costs.innerText(), new RegExp(shared.source + "Unpaid\\s+VND\\s500,000$"));
+    // One cost needs no total.
+    assert.match(await costs.innerText(), /^Sam owes VND\s150,000\s+VND\s500,000\s+Create tenant bill$/);
     // Undo reverses it straight away. Reopen does the same later, once the message has gone.
     for (const back of ["Undo", "Reopen"]) {
       await button("Mark as done");
@@ -372,7 +377,7 @@ async function run() {
     assert.equal(await page.getByLabel("Status").count(), 0);
     await button("View all");
     await page.getByLabel("Status").waitFor();
-    await costs.locator("summary").click();
+    await expand();
     assert.equal(await page.getByRole("button", { name: "View request" }).count(), 0);
     assert.equal((await stored()).bills.at(-1).amount, 150000);
     await button("View tenant’s bill");
@@ -409,10 +414,10 @@ async function run() {
     await delivery.getByText(/Request: Desk/).waitFor();
     await choose("Desk delivery", "View request");
     await page.getByText("Showing one request").waitFor();
-    const timeline = page.locator("article details").filter({ has: page.getByText(/^Change history \(\d+\)$/) });
+    const timeline = page.locator("article details").filter({ has: page.getByText(/^History \(\d+\)$/) });
     assert.equal(await timeline.count(), 1);
-    // The two costs have different payers, so each one names its own.
-    assert.match(await costs.innerText(), /^Costs\s+Add cost\s+Desk · Shared with tenant · Tenant share VND\s150,000 · Unpaid · [\s\S]*Desk delivery · Landlord pays\s+VND\s70,000\s+Total\s+VND\s570,000$/);
+    // With two costs, each one has its name and who pays it.
+    assert.match(await costs.innerText(), /^Desk\s+Sam owes VND\s150,000 · Due today\s+VND\s500,000\s+Record payment\s+Desk delivery\s+Paid by landlord\s+VND\s70,000\s+Total\s+VND\s570,000$/);
     await timeline.locator("summary").click();
     assert.match(await timeline.innerText(),
       /You\s+Expense updated · Desk delivery · VND\s70,000\s+Amount: VND\s60,000 → VND\s70,000[\s\S]*Expense added · Desk delivery[\s\S]*Billed to tenant/);
@@ -470,7 +475,7 @@ async function run() {
     await field("assignee").fill("Kim");
     await button("Save", dialog);
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
-    const edits = page.locator("article details").filter({ has: page.getByText(/^Change history \(\d+\)$/) }).first();
+    const edits = page.locator("article details").filter({ has: page.getByText(/^History \(\d+\)$/) }).first();
     if (!await edits.evaluate(d => d.open)) await edits.locator("summary").click();
     assert.match(await edits.innerText(), /Edited\s+Priority: \w+ → Urgent\s+Assigned to: — → Kim/);
     await fit();
@@ -489,8 +494,18 @@ async function run() {
     await page.reload();
     await costs.getByText("Mistake").waitFor();
     const listed = await costs.innerText();
-    for (const line of [/Late · Landlord pays · Unpaid · Overdue \S+/, /Later · Landlord pays · Unpaid · Due \S+/,
-      /Mistake · Landlord pays · Voided/, /Total\s+VND\s503,000$/]) assert.match(listed, line);
+    for (const line of [/Late\s+Landlord hasn’t paid yet · [\d,]+ days late/, /Later\s+Landlord hasn’t paid yet · Due \S+/,
+      /Mistake\s+Landlord pays · Voided/, /Total\s+VND\s503,000$/]) assert.match(listed, line);
+    // The work is finished and had no due date, but the late payment keeps the request under Overdue, here and on Dashboard.
+    await page.getByRole("button", { name: /^Overdue\s*1$/ }).click();
+    await costs.getByText("Mistake").waitFor();
+    await button("Clear filters");
+    await button("Menu");
+    await nav("Dashboard");
+    await page.getByRole("button", { name: /^Overdue requests\s*1$/ }).click();
+    await costs.getByText("Mistake").waitFor();
+    assert.equal(await page.getByLabel("Status").inputValue(), "Overdue");
+    await button("Clear filters");
     await fit();
     // The next card slides under the pointer, so a double click must not finish that one too.
     await page.evaluate(() => {
@@ -545,11 +560,12 @@ async function run() {
     const language = page.locator(".shell .language select:visible");
     const dated = page.locator("article").filter({ has: page.getByRole("heading", { name: "Dated" }) });
     await dated.locator("summary").click();
-    for (const [code, due, late, expenses, unpaid] of [["ja", "期限", "期限切れ", "経費", "滞納"], ["ko", "기한", "기한 지남", "비용", "연체"]]) {
+    for (const [code, due, late, expenses, unpaid] of [["ja", "期限", "作業の期限切れ", "経費", "滞納"], ["ko", "기한", "작업 기한 지남", "비용", "연체"]]) {
       await language.selectOption(code);
       await page.locator('html[lang="' + code + '"] h1').waitFor();
       const text = await dated.innerText();
-      assert.match(text, new RegExp(due + "\\s+" + late + " · "));
+      assert.match(text, new RegExp("^Dated\\s+" + late + "\\n"));
+      assert.match(text, new RegExp(" · " + due + " \\d"));
       assert.match(text, new RegExp("\\n" + due + ": — → "));
       const shown = await page.locator("main").innerText();
       for (const word of [unpaid, "支払期日", "납부 기한"]) assert.ok(!shown.includes(word), code + " " + word);
@@ -620,7 +636,7 @@ async function run() {
     await page.reload();
     await nav("Requests");
     await page.setViewportSize({ width: 375, height: 740 });
-    await costs.locator("summary").click();
+    await expand();
     await fit();
     // The whole flow stays on the request. The button opens the cost with everyone in the property to choose from.
     await button("Split cost");
@@ -663,7 +679,8 @@ async function run() {
     assert.deepEqual([split.bills.length, split.expenses.length, split.expenses[0].bill, split.expenses[0].share],
       [1, 1, split.bills[0].id, 100001]);
     // The request shows who pays and what each of them owes.
-    assert.match(await costs.innerText(), /^Costs · Tenants pay\s+Add cost\s+Water pump · Unpaid · Due Jan 15, 2090/);
+    assert.match(await costs.innerText(), /^Water pump\s+VND\s100,001/);
+    assert.equal(await costs.getByRole("button", { name: /^Record payment · (Sam|Mia) · Water pump$/ }).count(), 2);
     await costs.getByText(/^Sam owes VND\s70,000 · Due Jan 15, 2090/).waitFor();
     await costs.getByText(/^Mia owes VND\s30,001 · Due Jan 15, 2090/).waitFor();
     assert.equal(await page.getByRole("button", { name: "Split cost" }).count(), 0);
@@ -701,8 +718,7 @@ async function run() {
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
     const paidBy = await stored();
     await nav("Requests");
-    assert.match(await costs.innerText(), /^Costs · Shared with tenants\s+Add cost\s+Water pump · Tenant share VND\s80,000 · Partially paid/);
-    await costs.locator("summary").click();
+    await expand();
     const payer = paidBy.agreements.find(a => a.id === paidBy.entries[0].agreement).tenant;
     const [paidName, owing] = payer === "t" ? ["Sam", "Mia"] : ["Mia", "Sam"];
     await costs.getByText(new RegExp("^" + paidName + " paid VND\\s40,000$")).waitFor();
@@ -722,7 +738,7 @@ async function run() {
       localStorage.setItem("renttracker-v1", JSON.stringify(saved));
     });
     await page.reload();
-    await costs.locator("summary").click();
+    await expand();
     await button("View bill");
     await button("Actions for Water pump · Oak");
     await button("Cancel bill");
@@ -734,7 +750,7 @@ async function run() {
     split = await stored();
     assert.deepEqual([split.expenses[0].bill, split.expenses[0].share, split.expenses[0].responsibility], ["", 0, "Landlord"]);
     await nav("Requests");
-    await costs.locator("summary").click();
+    await expand();
     await page.getByRole("button", { name: "Split cost" }).waitFor();
     // A new cost can be shared straight away, even without the request's own tenant.
     await button("Add cost");
@@ -747,7 +763,7 @@ async function run() {
     await page.getByText("Tenant bill added").waitFor();
     split = await stored();
     assert.deepEqual(split.bills.at(-1).shares, [{ agreement: "a2", amount: 20000 }, { agreement: "a3", amount: 20000 }]);
-    await costs.getByText(/Pump delivery · Shared with tenants · Tenant share VND\s40,000/).waitFor();
+    for (const name of ["Mia", "Noah"]) await costs.getByText(new RegExp("^" + name + " owes VND\\s20,000 · Due today$")).waitFor();
     // Someone who hasn't used requests yet is shown where they are, until they open the page.
     await page.evaluate(() => {
       const saved = JSON.parse(localStorage.getItem("renttracker-v1"));

@@ -15,7 +15,6 @@
 .card h2 svg { color: var(--muted); }
 .card p, .dialog p { color: var(--muted); margin: 8px 0; }
 .card .description { white-space: pre-wrap; color: var(--ink); }
-.card .owes { color: var(--ink); }
 .card .aside { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 .line { justify-content: space-between; padding-block: 4px; }
 .line[data-selected=true] { background: var(--tint); }
@@ -91,38 +90,46 @@
 .title h2 { flex-wrap: nowrap; min-width: 0; }
 .title svg, .title .badge { flex: none; }
 .buttons { display: flex; gap: 4px; }
-.buttons button, .costs button, .footer button { font-size: 13px; }
+.buttons button, .cost button, .footer button { font-size: 13px; }
 .buttons .tinted { background: white; color: var(--ink); border: 1px solid var(--control); }
 .buttons .tinted:hover { background: var(--raised); }
-.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; margin-block: 16px; }
-.facts dt { font-size: 13px; color: var(--muted); }
-.facts dd { font-weight: var(--strong); }
-.facts dd[data-empty=true] { font-weight: 400; color: var(--muted); }
-.facts [data-priority=High], .facts [data-priority=Urgent] { color: var(--soon); }
-.facts [data-priority=Urgent] { color: var(--late); }
-.costs, .footer { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 16px; }
-.costs h3 { margin: 0; }
-.costs h3 span { font-weight: 400; color: var(--muted); }
-.rows { background: var(--raised); border-radius: 8px; padding: 2px 16px; margin-top: 8px; }
-.rows > * + * { border-top: 1px solid var(--border); }
-.rows > .line { padding-block: 12px; }
-.rows > .line > strong:last-child { border-bottom: 3px double var(--ink); }
-.rows > .cost { margin: 0; padding: 0; }
-.rows > .cost:first-child { border-top: 0; }
-/* The triangle sits in the margin, so every amount lines up with the total. */
-.cost > summary { color: var(--ink); font-weight: 400; padding-block: 12px; margin-left: 16px; list-style-position: outside; }
-.cost > summary::marker { color: var(--green); }
-.cost > summary .line { flex-wrap: nowrap; align-items: start; padding: 0; }
-.cost > summary strong { white-space: nowrap; font-weight: var(--strong); }
-.cost[data-voided=true] > summary strong, .expense[data-voided=true] .sum strong { text-decoration: line-through; font-weight: 400; color: var(--muted); }
-.cost [data-payment] { color: var(--soon); }
-.cost [data-payment="Paid by tenant"], .cost [data-payment=Voided] { color: var(--muted); }
-.cost [data-payment=Overdue] { color: var(--late); }
-/* The button shares the first row with the history's heading, and an open history uses the full width below. */
-.footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-bottom: -8px; }
-.footer > details { grid-area: 1 / 1 / auto / -1; border: 0; padding: 0; margin: 0; }
-.footer > details > summary { padding-block: 8px; }
-.footer > button { grid-area: 1 / 2; align-self: start; }
+/* A tip sits right under the button it's about, so it comes before the details. */
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; }
+.head > :nth-child(n+3) { grid-column: 1 / -1; }
+.card .meta p { margin: 2px 0; }
+.meta [data-priority], .meta [data-due] { font-weight: var(--strong); }
+.meta :is([data-priority=High], [data-due="Due soon"]) { color: var(--soon); }
+.meta :is([data-priority=Urgent], [data-due=Overdue]) { color: var(--late); }
+.costs { background: var(--raised); border-radius: 8px; padding: 0 16px; margin-top: 16px; }
+.cost { padding-block: 12px; }
+.cost + .cost, .totals { border-top: 1px solid var(--border); }
+.payable { display: flex; align-items: center; gap: 4px 16px; }
+.payable + .payable { margin-top: 8px; }
+.payable > :first-child { flex: 1; min-width: 0; }
+.payable > strong { white-space: nowrap; }
+/* The name opens the rest of the cost. Its padding is pulled out so the text stays in line with the total. */
+.cost .toggle { font-size: 14px; text-align: left; color: var(--ink); padding: 2px 8px; margin: -2px -8px; gap: 4px; }
+.cost .toggle:hover { background: var(--track); }
+.cost .toggle svg { flex: none; color: var(--muted); transition: transform 150ms var(--ease); }
+.cost .toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.cost .toggle[data-tone] { font-weight: 400; }
+.card .owes { margin: 0; font-size: 13px; }
+.cost .toggle[data-tone=done] { color: var(--muted); }
+.cost .owes[data-tone=open] { color: var(--ink); }
+.cost :is(.toggle, .owes)[data-tone=soon] { color: var(--soon); }
+.cost :is(.toggle, .owes)[data-tone=late] { color: var(--late); }
+.cost[data-voided=true] .payable > strong, .expense[data-voided=true] .sum strong { text-decoration: line-through; font-weight: 400; color: var(--muted); }
+.opened { margin-top: 8px; }
+.card .opened p { margin: 4px 0; }
+.costs .totals { display: flex; justify-content: space-between; gap: 16px; padding-block: 10px; }
+.totals > :first-child { color: var(--muted); }
+/* The buttons share the first row with the history's heading, and an open history uses the full width below. */
+.footer { display: grid; margin: 8px 0 -8px; }
+.footer > div { grid-area: 1 / 1; z-index: 1; justify-self: start; align-self: start; display: flex; flex-wrap: wrap; gap: 4px; margin-left: -12px; max-width: calc(100% - 120px); }
+.footer button { text-align: left; }
+.footer button svg { flex: none; }
+.card .footer > details { grid-area: 1 / 1; border: 0; padding: 0; margin: 0; }
+.footer > details > summary { width: fit-content; margin-left: auto; padding-block: 8px; font-size: 13px; color: var(--muted); }
 .guide { display: flex; align-items: start; gap: 4px 12px; font-size: 14px; line-height: 1.45; }
 .dialog .guide p { flex: 1; margin: 0; color: var(--ink); }
 .guide button { flex: none; margin: -4px -8px -4px 0; padding: 4px 8px; font-size: 13px; }
@@ -148,12 +155,15 @@
   .sum { grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; text-align: left; }
   .sum > :first-child { grid-column: 1 / -1; }
   .debt button { min-height: 42px; }
-  .buttons { flex-basis: 100%; }
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .head .meta { grid-row: 2; }
+  .buttons { margin-top: 8px; }
   .buttons button { flex: 1; justify-content: center; }
-  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .footer { grid-template-columns: minmax(0, 1fr); }
-  .footer > details, .footer > button { grid-area: auto; }
-  .footer > button { justify-self: start; text-align: left; margin-left: -12px; }
+  /* The next step gets a row of its own, under the amount. */
+  .payable { flex-wrap: wrap; }
+  .payable > button { flex-basis: 100%; justify-content: center; margin-top: 4px; }
+  .footer > div, .card .footer > details { grid-area: auto; max-width: none; }
+  .footer > details > summary { margin-left: 0; }
   .guide { flex-direction: column; }
   .guide button { margin: 0 0 -4px -4px; }
   .grid { grid-template-columns: minmax(0,1fr); }

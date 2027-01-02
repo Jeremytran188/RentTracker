@@ -17,6 +17,10 @@ export function deadline(r, today) {
   if (r.due < today) return "Overdue";
   return r.due <= add(today, 7) ? "Due soon" : "";
 }
+// Requests with a payment that is late, from a tenant or to a supplier. The work can be finished by then, or have no
+// due date at all.
+export const latePayments = (db, today, charges) => new Set(db.expenses.filter(e => e.request &&
+  expenseStatus(e, today, charges) === "Overdue").map(e => e.request));
 // Filters and counts treat today as due soon. Labels say that it's today.
 export const dueLabel = (status, due, today) => status === "Due soon" && due === today ? "Due today" : status;
 // Some languages have separate words for a payment that is due or late, which would be wrong for a request.
