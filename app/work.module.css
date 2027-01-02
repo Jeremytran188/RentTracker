@@ -56,6 +56,15 @@
 .card [data-alert=true], .metrics [data-alert=true], .dialog [role=alert] { color: var(--late); }
 .badge { composes: tag from global; --dot: var(--green); white-space: nowrap; }
 .badge[data-muted=true] { --dot: var(--series); }
+/* A request has a green dot while it is open and a green checkmark once it is done. */
+.badge[data-status]::before { width: 8px; height: 8px; }
+.badge:is([data-status="Declined"], [data-status="Cancelled"]) { --dot: var(--series); }
+.badge[data-status="Completed"]::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 6.4l2.9 2.9 5.5-6.2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .badge[data-late=true] { color: var(--late); --dot: var(--late); }
 .badge[data-soon=true] { color: var(--soon); --dot: var(--soon); }
 .card details, .expense, .event { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }

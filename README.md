@@ -286,7 +286,7 @@ For Google:
 
 For Microsoft:
 
-1. In [Microsoft Entra](https://entra.microsoft.com), open **App registrations** and register an app. Under supported account types, choose any organizational directory and personal Microsoft accounts, so Outlook.com and work accounts can both sign in. Add the callback address as a **Web** redirect URI.
+1. Registering an app needs an Entra directory. A personal Microsoft account without one gets “Selected user account does not exist in tenant 'Microsoft Services'”. [Create an Azure account](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account) with it first. Then in [Microsoft Entra](https://entra.microsoft.com), open **App registrations** and register an app. Under supported account types, choose **Any Entra ID Tenant + Personal Microsoft accounts**, so Outlook.com and work accounts can both sign in. Add the callback address as a **Web** redirect URI.
 2. Under **Certificates & secrets**, create a client secret and copy its **Value**, not its ID. Secrets expire. Set a reminder to replace it in Supabase before then, or Microsoft sign-in stops working.
 3. In the app's **Manifest**, add the `xms_edov` and `email` optional claims shown in the [Supabase guide](https://supabase.com/docs/guides/auth/social-login/auth-azure). They tell Supabase whether Microsoft verified the email address. If it didn't, Supabase emails a confirmation link and the app asks the person to check their email.
 4. In Supabase, open **Authentication → Sign In / Providers → Azure**, enable it and save the application (client) ID and the secret value. Set the Azure Tenant URL to `https://login.microsoftonline.com/common`.

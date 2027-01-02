@@ -270,7 +270,7 @@ function Request({ r, db, charges, names, today, open, go, actor, setStatus, tip
   return <article className={s.card}>
     <div className={s.line}>
       <div className={s.title}><h2><Icon size={18}/>{r.title}</h2>
-        <span className={s.badge} data-muted={r.status !== "Completed"}>{tr(statusLabel(r))}</span></div>
+        <span className={s.badge} data-status={statusLabel(r)}>{tr(statusLabel(r))}</span></div>
       <div className={s.buttons}>
         {isOpen(r) ? <button className={s.tinted} {...pointed("done")} disabled={busy} onClick={e => mark(e, "Completed")}><Check size={16}/>{tr("Mark as done")}</button>
           : <button disabled={busy} onClick={e => mark(e, "New")}><RotateCcw size={16}/>{tr("Reopen")}</button>}
