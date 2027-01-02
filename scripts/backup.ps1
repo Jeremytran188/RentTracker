@@ -1,7 +1,9 @@
 param(
     [string]$Supabase = "supabase",
     [string]$VerifyFile,
-    [switch]$BeforeSharingMigration
+    [switch]$BeforeSharingMigration,
+    # Skip if a verified snapshot is newer than this. Lets the scheduled task check hourly.
+    [double]$MinHoursSinceLast = 0
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Security
@@ -12,6 +14,14 @@ $directory = Join-Path $env:LOCALAPPDATA "RentTracker\Backups\$project"
 if ($VerifyFile) {
     $path = (Resolve-Path -LiteralPath $VerifyFile).Path
 } else {
+    if ($MinHoursSinceLast -gt 0) {
+        $last = Get-ChildItem -LiteralPath $directory -Filter "*.dpapi" -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc | Select-Object -Last 1
+        if ($last -and $last.LastWriteTimeUtc -gt [DateTime]::UtcNow.AddHours(-$MinHoursSinceLast)) {
+            Write-Output "Skipped. Recent backup: $($last.FullName)"
+            exit 0
+        }
+    }
     $query = Join-Path $PSScriptRoot "snapshot.sql"
     if ($BeforeSharingMigration) {
         $query = Join-Path $PSScriptRoot "snapshot-before-sharing.sql"
@@ -28,7 +38,13 @@ if ($VerifyFile) {
     [IO.File]::WriteAllBytes($path, $encrypted)
 }
 
-$plain = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($path), $null, $scope)
-[Convert]::ToBase64String($plain) | node (Join-Path $PSScriptRoot "restore-check.mjs")
-if ($LASTEXITCODE -ne 0) { throw "Restore verification failed" }
+try {
+    $plain = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($path), $null, $scope)
+    [Convert]::ToBase64String($plain) | node (Join-Path $PSScriptRoot "restore-check.mjs")
+    if ($LASTEXITCODE -ne 0) { throw "Restore verification failed" }
+} catch {
+    # Keep the file for investigation, but never count it as a recent backup.
+    if (-not $VerifyFile) { Move-Item -LiteralPath $path -Destination "$path.unverified" }
+    throw
+}
 Write-Output "Verified $path"
